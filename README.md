@@ -3895,12 +3895,14 @@ sigue.
       mercadería (COD-010, segunda parte):** con `CampoPlata`, de a una pantalla por
       publicación porque son ventas y compras.
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
-      de Sandra en esa PC) para separar la PC del usuario. Y dos cosas que pesan al abrir la app
-      y que conviene cambiar de a una, de noche: la subida inicial pregunta al servidor la lista
-      entera de cada tabla en cada apertura (`empujarTodoLocal`: lee todos los documentos, cada
-      vez), cuando alcanzaría comparar cantidades y bajar la lista solo de la tabla que no
-      coincide; y el historial viejo (`historialProductos`), que no se escribe desde la versión 6
-      y se sigue escuchando entero.
+      de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
+      emulador reenvía tablas enteras y no sirve para el «con la app abierta». Y dos cosas para
+      hacer de a una, de noche, más por las lecturas que se pagan en Blaze que por velocidad
+      (sacar la subida inicial le ahorró menos de 1 s de 16 a la apertura en la prueba): la
+      subida inicial pregunta al servidor la lista entera de cada tabla en cada apertura
+      (`empujarTodoLocal`), cuando alcanzaría comparar cantidades y bajar la lista solo de la
+      tabla que no coincide; y el historial viejo (`historialProductos`), que no se escribe desde
+      la versión 6 y se sigue escuchando entero.
 
 - [ ] **Los feriados de 2027 y 2028** (`src/lib/feriados.ts`): revisar 2027 cuando salga el
       calendario oficial (puede haber un decreto que agregue o mueva alguno) y sumar 2028
