@@ -3,6 +3,7 @@ import type { Jornada, Movimiento, MovimientoProveedor, PedidoInsumo, Producto, 
 import {
   auditar,
   CONTROLES,
+  diferenciasDeLosCierres,
   hallazgosVisibles,
   revisionCompleta,
   puntajeSalud,
@@ -227,6 +228,12 @@ describe('auditar: productos', () => {
     expect(h?.monto).toBe(5000)
     expect(h?.soloOwner).toBe(true)
   })
+
+  it('no promete que cargando el costo se corrige solo (28/11, COD-006): las ventas hechas guardan el suyo', () => {
+    const h = buscar(auditar(datos({ ventas: [venta({ costoUnitario: null, total: 5000 })] })), 'ventas-sin-costo')
+    expect(h?.comoSeResuelve).not.toMatch(/se corrige solo/)
+    expect(h?.comoSeResuelve).toContain('las próximas ventas')
+  })
 })
 
 describe('auditar: proveedores y gastos', () => {
@@ -284,6 +291,20 @@ describe('auditar: proveedores y gastos', () => {
   it('no reclama un gasto que este negocio nunca tuvo', () => {
     const hallazgos = auditar(datos({ movimientosMesAnterior: [] }))
     expect(buscar(hallazgos, 'gastos-habituales-faltantes')).toBeUndefined()
+  })
+
+  it('UN GASTO PAGADO DEL CAJÓN DEL TURNO TAMBIÉN CUENTA (28/11, COD-006): un sueldo, por ejemplo', () => {
+    // Hasta el 28/11 miraba solo la caja grande, y el aviso no se iba.
+    const hallazgos = auditar(
+      datos({
+        movimientos: [movimiento({ tipo: 'EGRESO_CAJA', categoria: 'SUELDOS', jornadaId: 'j1' })],
+        movimientosMesAnterior: [movimiento({ categoria: 'SUELDOS' })],
+      }),
+    )
+    expect(buscar(hallazgos, 'gastos-habituales-faltantes')).toBeUndefined()
+    // Y lo que el mes pasado se pagó del cajón también se espera este mes.
+    const otro = auditar(datos({ movimientosMesAnterior: [movimiento({ tipo: 'EGRESO_CAJA', categoria: 'SUELDOS' })] }))
+    expect(buscar(otro, 'gastos-habituales-faltantes')?.detalle).toContain('SUELDOS')
   })
 
   it('si ya se cargo este mes, no molesta', () => {
@@ -616,7 +637,8 @@ describe('revisionCompleta', () => {
   it('lista todos los controles, tambien los que pasaron', () => {
     const hallazgos = auditar(datos())
     const revision = revisionCompleta(hallazgos)
-    expect(revision.length).toBe(CONTROLES.length)
+    // Menos los del equipo: quien está al mando los ve en otro control (28/11).
+    expect(revision.length).toBe(CONTROLES.filter((c) => !c.soloEquipo).length)
     expect(revision.every((c) => c.estado === 'bien')).toBe(true)
   })
 
@@ -712,13 +734,34 @@ describe('visto bueno del dueño sobre las diferencias de caja', () => {
     expect(hallazgos.map((h) => h.id)).not.toContain('caja-cierres-sin-visto-bueno')
   })
 
-  it('la diferencia autorizada sigue figurando en el resumen del mes', () => {
-    // El visto bueno no borra la diferencia: la deja con dueño.
-    const h = buscar(
-      auditar(datos({ jornadas: [cierre('2026-08-05', 3000, true)] })),
-      'caja-diferencias',
-    )
-    expect(h?.cantidad).toBe(1)
+  it('CON EL VISTO BUENO DEJA DE RECLAMARSE TAMBIÉN AL EQUIPO (28/11, COD-006): pasa a «Resueltas»', () => {
+    // Hasta el 28/11 «N cierres con diferencia este mes» seguía todo el mes
+    // aunque el dueño ya hubiera dado el visto bueno. La diferencia no se
+    // borra: queda en «Resueltas», con quién y cuándo (avisosResueltos.ts).
+    const hallazgos = auditar(datos({ jornadas: [cierre('2026-08-05', 3000, true), cierre('2026-08-06', -2000)] }))
+    const h = buscar(hallazgos, 'caja-diferencias')
+    expect([h?.cantidad, h?.monto]).toEqual([1, 2000])
+    expect(h?.titulo).toContain('sin revisar')
+    const todasRevisadas = auditar(datos({ jornadas: [cierre('2026-08-05', 3000, true)] }))
+    expect(buscar(todasRevisadas, 'caja-diferencias')).toBeUndefined()
+  })
+
+  it('quien está al mando no lo ve dos veces: le queda el del visto bueno, con la más grande', () => {
+    const todos = auditar(datos({ jornadas: [cierre('2026-08-05', 3000), cierre('2026-08-06', -5000)] }))
+    const delDueno = hallazgosVisibles(todos, true, ['caja'])
+    expect(delDueno.map((h) => h.id)).not.toContain('caja-diferencias')
+    expect(buscar(delDueno, 'caja-cierres-sin-visto-bueno')?.detalle).toContain('La más grande fue el 2026-08-06')
+    const delEquipo = hallazgosVisibles(todos, false, ['caja'])
+    expect(delEquipo.map((h) => h.id)).toContain('caja-diferencias')
+    expect(buscar(delEquipo, 'caja-diferencias')?.detalle).toContain('La más grande fue el 2026-08-06')
+    // Y en la revisión completa tampoco figura dos veces para el dueño.
+    expect(revisionCompleta(todos, true, ['caja']).map((c) => c.id)).not.toContain('caja-diferencias')
+    expect(revisionCompleta(todos, false, ['caja']).map((c) => c.id)).toContain('caja-diferencias')
+  })
+
+  it('las diferencias de los cierres: cada turno cerrado del mes que no dio justo, con su diferencia', () => {
+    const d = diferenciasDeLosCierres(datos({ jornadas: [cierre('2026-08-05', 3000, true), cierre('2026-08-06', 0), cierre('2026-08-07', -500)] }))
+    expect(d.map((x) => [x.jornada.id, x.diferencia])).toEqual([['2026-08-05', 3000], ['2026-08-07', -500]])
   })
 
   it('un cierre que dio justo no necesita visto bueno de nadie', () => {

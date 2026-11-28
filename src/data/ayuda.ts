@@ -102,10 +102,10 @@ export const AYUDA: EntradaAyuda[] = [
   {
     id: 'notificaciones',
     categoria: 'Primeros pasos',
-    pregunta: '¿Para qué sirve la campana 🔔 de arriba?',
+    pregunta: '¿Para qué sirve el mate 🧉 de arriba?',
     respuesta:
-      'Es la versión corta de la revisión automática que hace la app: muestra lo mismo que el Panel, separado en «Para hoy», «Esta semana» y «Cuando puedas». Tocando cada aviso te lleva directo a la pantalla donde se soluciona, ya filtrada.\n\nEl número rojo cuenta solo lo de hoy: lo urgente. Lo de la semana está adentro, y lo de mantenimiento (costos vencidos, precios sin remarcar) aparece resumido en una línea, porque es trabajo de a poco y no de hoy. Si querés ver el detalle completo, con el «qué hacer» de cada uno, entrá al Panel desde el botón de abajo de todo.',
-    palabrasClave: ['campana', 'avisos', 'alertas', 'numero rojo'],
+      'Es la versión corta de la revisión automática que hace la app (hasta el 28/11 era una campana 🔔). Adentro tiene dos pestañas.\n\n«Por resolver» muestra lo mismo que el Panel, separado en «Para hoy», «Esta semana» y «Cuando puedas». Tocando cada aviso te lleva directo a la pantalla donde se soluciona, ya filtrada.\n\n«Resueltas» muestra lo que se resolvió en las últimas dos semanas. Cuando el dato dice quién y cuándo (el visto bueno de una diferencia de caja), aparece; lo demás es lo que este aparato vio irse, con la hora en que lo vio. Lo resuelto no cuenta en el número.\n\nEl número rojo cuenta solo lo de hoy: lo urgente. Lo de la semana está adentro, y lo de mantenimiento (costos vencidos, precios sin remarcar) aparece resumido en una línea, porque es trabajo de a poco y no de hoy. Si querés ver el detalle completo, con el «qué hacer» de cada uno, entrá al Panel desde el botón de abajo de todo.',
+    palabrasClave: ['mate', 'campana', 'avisos', 'alertas', 'numero rojo', 'resueltas', 'por resolver'],
   },
 
   // ---------- Panel y pendientes ----------
@@ -150,8 +150,16 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Panel y pendientes',
     pregunta: 'Un aviso no lo puedo resolver ahora, ¿lo puedo posponer?',
     respuesta:
-      'Sí. Cada aviso que no sea urgente tiene un botón para posponerlo: "Recordar mañana" o "Recordar en una semana", según qué tan importante sea. Mientras tanto deja de aparecer en el Panel, en Mi día y en la campana.\n\nCuando llega la fecha vuelve solo, si el problema sigue estando. Si lo resolviste antes, no vuelve a aparecer nunca.\n\nLos avisos urgentes (los rojos) no se pueden posponer a propósito: son los que hacen perder plata todos los días.\n\nArriba de todo del Panel, si hay algo pospuesto, aparece un botón "Ver de nuevo" para traerlos todos de vuelta.',
+      'Sí. Cada aviso que no sea urgente tiene un botón para posponerlo: "Recordar mañana" o "Recordar en una semana", según qué tan importante sea. Mientras tanto deja de aparecer en el Panel, en Mi día y en el mate de arriba.\n\nPosponer vale para el aparato donde lo tocaste: en otro celular o en la compu el aviso sigue apareciendo hasta que se resuelva o lo pospongan ahí también.\n\nCuando llega la fecha vuelve solo, si el problema sigue estando. Si lo resolviste antes, no vuelve a aparecer nunca.\n\nLos avisos urgentes (los rojos) no se pueden posponer a propósito: son los que hacen perder plata todos los días.\n\nArriba de todo del Panel, si hay algo pospuesto, aparece un botón "Ver de nuevo" para traerlos todos de vuelta.',
     palabrasClave: ['posponer', 'recordar', 'mas tarde', 'silenciar', 'ocultar aviso'],
+  },
+  {
+    id: 'aviso-que-sigue',
+    categoria: 'Panel y pendientes',
+    pregunta: 'Resolví algo y el aviso sigue apareciendo. ¿Por qué?',
+    respuesta:
+      'Un aviso no se marca como resuelto: se va solo cuando el dato que lo causa se arregla. Si sigue, casi siempre es una de estas:\n\n· Lo pospusiste en otro aparato. Posponer vale solo para el aparato donde se tocó.\n· Este aparato no está recibiendo los cambios de los demás (aparece un cartel rojo arriba). Mientras tanto calcula con lo que tiene.\n· «N ventas del mes no tienen costo»: cargar el costo del producto corrige las ventas que vienen, no las que ya se hicieron, que guardan el costo que había al venderse. Ese aviso sigue hasta fin de mes. Completarles el costo está pendiente de que lo decida Emmanuel.\n\nHasta el 28/11 había dos más, que se arreglaron ese día: las diferencias de caja con el visto bueno de un dueño se seguían reclamando al equipo todo el mes (ahora van a «Resueltas», con quién y cuándo), y un gasto habitual pagado del cajón del turno (un sueldo, por ejemplo) se seguía pidiendo como si faltara.\n\nLo que se resolvió lo ves en el mate de arriba, en la pestaña «Resueltas».',
+    palabrasClave: ['sigue apareciendo', 'ya lo resolvi', 'no se va', 'aviso viejo', 'resuelto', 'resueltas', 'visto bueno', 'gasto habitual', 'sin costo'],
   },
   {
     id: 'mis-pendientes',
@@ -166,7 +174,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Panel y pendientes',
     pregunta: '¿Me puede avisar la app con una notificación?',
     respuesta:
-      'Sí, para las cosas urgentes. En "Mi día" hay un botón "Activar recordatorios": la primera vez el navegador te va a preguntar si permitís las notificaciones.\n\nDos cosas importantes para que no te sorprenda: avisa como mucho una vez por día por cada cosa (para no volverse molesto), y solo mientras la app está abierta — aunque sea minimizada o en otra pestaña. Con la app cerrada del todo no llega nada, porque la app funciona sola, sin un servidor que mande avisos.\n\nSi no las activás no perdés nada: los mismos avisos están siempre en el Panel, en Mi día y en la campana 🔔.',
+      'Sí, para las cosas urgentes. En "Mi día" hay un botón "Activar recordatorios": la primera vez el navegador te va a preguntar si permitís las notificaciones.\n\nDos cosas importantes para que no te sorprenda: avisa como mucho una vez por día por cada cosa (para no volverse molesto), y solo mientras la app está abierta — aunque sea minimizada o en otra pestaña. Con la app cerrada del todo no llega nada, porque la app funciona sola, sin un servidor que mande avisos.\n\nSi no las activás no perdés nada: los mismos avisos están siempre en el Panel, en Mi día y en el mate 🧉 de arriba.',
     palabrasClave: ['notificacion', 'recordatorio', 'aviso', 'alerta', 'permiso'],
   },
 
@@ -201,7 +209,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Usuarios y roles',
     pregunta: 'Soy empleado/a, ¿por qué no puedo borrar un producto directamente?',
     respuesta:
-      'Porque en vez de borrarse, un producto se "archiva" (deja de verse en el catálogo y en Caja, pero su historial de ventas y ediciones queda guardado para siempre). Un empleado puede pedir que se archive tocando "Solicitar archivado": eso le manda un aviso a los dueños en la campana 🔔, y cuando lo autorizan recién ahí se archiva. Es a propósito, para que nada se pierda por error.',
+      'Porque en vez de borrarse, un producto se "archiva" (deja de verse en el catálogo y en Caja, pero su historial de ventas y ediciones queda guardado para siempre). Un empleado puede pedir que se archive tocando "Solicitar archivado": eso le manda un aviso a los dueños en el mate 🧉 de arriba, y cuando lo autorizan recién ahí se archiva. Es a propósito, para que nada se pierda por error.',
     palabrasClave: ['no puedo borrar', 'solicitar', 'autorizacion'],
   },
   {
@@ -621,7 +629,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Qué significa "BAJO COSTO" en rojo al lado de un producto?',
     respuesta:
-      'Que el precio de venta es igual o menor que el precio de compra: cada vez que se vende ese producto, el local pierde plata. Casi siempre pasa porque el proveedor aumentó y el precio de venta quedó sin actualizar.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en la campana 🔔 y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
+      'Que el precio de venta es igual o menor que el precio de compra: cada vez que se vende ese producto, el local pierde plata. Casi siempre pasa porque el proveedor aumentó y el precio de venta quedó sin actualizar.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en el mate 🧉 de arriba y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
     palabrasClave: ['bajo costo', 'perdida', 'pierdo plata', 'margen negativo', 'vender a perdida'],
   },
   {
@@ -673,7 +681,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: 'Un producto dice "SIN STOCK", ¿qué significa y qué hago?',
     respuesta:
-      'Significa que ese producto lleva control de stock y llegó a cero (o a un número negativo). Aparece con un cartel rojo en Productos, en la campana 🔔 y en "Mi día", y desde ahí podés filtrar para ver todos los que están así de una sola vez.\n\nPara reponerlo: cargá lo que llegó en Proveedores → «📦 Ingreso de mercadería». El stock se suma solo y el cartel desaparece.\n\nSi el número quedó en negativo, quiere decir que se vendió más de lo que la app creía que había (por ejemplo, llegó mercadería y no se registró la compra). No es un error grave: se acomoda solo en cuanto registres la compra que faltaba.',
+      'Significa que ese producto lleva control de stock y llegó a cero (o a un número negativo). Aparece con un cartel rojo en Productos, en el mate 🧉 de arriba y en "Mi día", y desde ahí podés filtrar para ver todos los que están así de una sola vez.\n\nPara reponerlo: cargá lo que llegó en Proveedores → «📦 Ingreso de mercadería». El stock se suma solo y el cartel desaparece.\n\nSi el número quedó en negativo, quiere decir que se vendió más de lo que la app creía que había (por ejemplo, llegó mercadería y no se registró la compra). No es un error grave: se acomoda solo en cuanto registres la compra que faltaba.',
     palabrasClave: ['sin stock', 'agotado', 'se acabo', 'reponer', 'faltante', 'stock negativo'],
     requiereSeccion: 'productos',
   },

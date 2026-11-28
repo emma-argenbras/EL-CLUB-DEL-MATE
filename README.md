@@ -3128,6 +3128,42 @@ Probado también con 8 pruebas de la búsqueda, rotas a propósito de 12 maneras
 (dos necesitaron un caso más: el exacto que por nombre iría después, y el nombre que empieza
 contra el que solo lo contiene).
 
+## Avisos que no se iban, y el mate con «Resueltas» (28/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-006): en el Panel y en la campana seguían apareciendo
+cosas que ya se habían resuelto.
+
+**Por qué pasaba.** Un aviso no se marca como resuelto: se va cuando el dato que lo causa se
+arregla. Se revisaron los controles uno por uno y aparecieron tres que no se iban aunque se
+hiciera lo que pedían:
+
+- **«N cierres con diferencia de caja este mes»** (el que ve el equipo) contaba también las
+  diferencias que un dueño ya había revisado con el visto bueno, y seguía todo el mes. Ahora
+  cuenta solo las que faltan revisar; quien está al mando las ve en «esperan tu visto bueno»
+  (una sola vez, con la más grande), y las revisadas pasan a «Resueltas».
+- **«Falta cargar un gasto habitual»** miraba solo lo pagado desde la caja grande: un sueldo
+  pagado del cajón del turno seguía reclamándose. Ahora cuenta los dos.
+- **«N ventas del mes no tienen costo»** decía que cargando el costo «el reporte se corrige
+  solo», y no: cada venta guarda el costo que había al venderse. Ahora el texto dice lo que
+  pasa. Completarles el costo a esas ventas toca muchas ventas de una y es una decisión de
+  negocio: queda para que la decida Emmanuel.
+
+Y dos que no son de un control: **posponer vale solo para el aparato donde se toca** (la Ayuda
+ahora lo dice), y **un aparato que no recibe** calcula con lo que tiene (ya tiene su cartel).
+
+**El mate.** El ícono de arriba es un mate 🧉 y adentro tiene dos pestañas
+(`componentes/Notificaciones.tsx`):
+
+- **Por resolver**: lo de siempre, por plazo.
+- **Resueltas** (`lib/avisosResueltos.ts`), las últimas dos semanas: los vistos buenos de las
+  diferencias, con quién y cuándo, y lo que este aparato vio irse, con la hora en que lo vio
+  (quién lo arregló no se sabe). Se guarda en el aparato solo el título de cada aviso, sin
+  montos. Lo resuelto no cuenta en el número.
+
+Probado con 18 pruebas nuevas o cambiadas (rotas a propósito de 16 maneras: 15 en rojo y una
+equivalente, que se simplificó) y en el navegador contra los emuladores
+(`pruebas/e2e/avisos-mate.cjs`), con el dueño y con la empleada.
+
 ## Un precio puesto a mano pone al día la rentabilidad (28/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-009): en la ficha del producto, el precio sale del costo y
