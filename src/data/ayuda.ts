@@ -1097,6 +1097,14 @@ export const AYUDA: EntradaAyuda[] = [
     ],
   },
   {
+    id: 'app-lenta',
+    categoria: 'Sincronización y respaldo',
+    pregunta: 'La app va lenta en la PC del local. ¿Se puede hacer algo?',
+    respuesta:
+      'Se está trabajando en eso desde el 28/11. Ese día se arreglaron tres cosas que la frenaban, sobre todo al abrirla: volvía a guardar todo lo que ya tenía cada vez que se abría, el control automático (el Panel, los avisos y «Mi día») lo hacía cada pantalla por su cuenta, y la pantalla se volvía a dibujar entera con cada cosa que llegaba del servidor. En una PC común, al abrir la app queda trabada bastante menos rato que antes.\n\nLo que todavía falta es lo de con la app abierta, cuando otro aparato vende: con cada venta que llega, la app tarda en procesarla, y más cuanto más grande es la base. Es lo próximo.\n\nMientras tanto: tocá «Actualizar» cuando la app lo ofrezca, así tenés siempre lo último. Y si va lenta, avisale a Emmanuel con qué usuario y en qué aparato: sirve para saber si es la PC o la sesión.',
+    palabrasClave: ['lenta', 'lento', 'tarda', 'se traba', 'se cuelga', 'pc del local', 'excel', 'demora'],
+  },
+  {
     id: 'no-esta-recibiendo',
     categoria: 'Sincronización y respaldo',
     pregunta: 'Apareció un cartel: «Este aparato no está recibiendo los cambios de …». ¿Qué hago?',

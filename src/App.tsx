@@ -78,6 +78,10 @@ const NAV_POR_SECCION: Record<SeccionId, ItemMenu> = {
 // Actualizaciones de la lista de precios traidas de la BASE DE DATOS.
 const LISTAS_DE_PRECIOS = ['2026-08']
 
+// Lo que los avisos de arriba usan del estado de la nube, y nada más: la
+// hora de la última tanda recibida cambia con cada una, y no se muestra acá.
+const CAMPOS_DE_LOS_AVISOS = ['sinSubir', 'retenidos', 'turnosSinSubir', 'sinRecibir', 'rechazos'] as const
+
 export default function App() {
   const [listo, setListo] = useState(false)
   const [paso, setPaso] = useState('')
@@ -95,7 +99,7 @@ export default function App() {
   // formularios no quedan estirados de punta a punta.
   // Exacta: /caja-grande no es /caja.
   const anchoCompleto = PANTALLAS_ANCHAS.includes(ruta)
-  const estadoNube = useEstadoNube()
+  const estadoNube = useEstadoNube(CAMPOS_DE_LOS_AVISOS)
 
   useEffect(() => {
     if (nubeConfigurada) {

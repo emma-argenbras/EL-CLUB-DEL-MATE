@@ -89,7 +89,7 @@ async function ponerReglas(texto) {
  * que la app siembra al abrirse (el catalogo): contra un servidor vacio
  * lo subiria entero, que en el servidor real no pasa porque ya esta.
  */
-async function entrar(ctx, email, password = 'clave123') {
+async function entrar(ctx, email, password = 'clave123', espera = 60000) {
   const p = await ctx.newPage()
   p.on('pageerror', (e) => console.log(`ERROR DE PAGINA (${email}):`, e.message))
   await p.goto(URL)
@@ -108,7 +108,7 @@ async function entrar(ctx, email, password = 'clave123') {
   await p.locator('input[placeholder="tu-mail@elclubdelmate.com"]').fill(email)
   await p.locator('input[placeholder="Mínimo 6 caracteres"]').fill(password)
   await p.locator('button', { hasText: 'Entrar' }).click()
-  await p.locator('main.contenido').waitFor({ timeout: 60000 })
+  await p.locator('main.contenido').waitFor({ timeout: espera })
   await p.waitForTimeout(6000)
   return p
 }

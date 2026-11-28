@@ -3128,6 +3128,51 @@ Probado también con 8 pruebas de la búsqueda, rotas a propósito de 12 maneras
 (dos necesitaron un caso más: el exacto que por nombre iría después, y el nombre que empieza
 contra el que solo lo contiene).
 
+## La app lenta con la sesión de la empleada: primera parte (28/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-011): con el usuario de Gabriela la PC del local iba lenta
+en todo, no solo al buscar, y por eso volvían al Excel.
+
+**Cómo se midió** (`pruebas/e2e/lentitud.cjs`, contra los emuladores): la sesión de la empleada
+en la Caja, con una base parecida a la del local (1.400 productos, 481 turnos, 2.000 ventas,
+2.500 renglones de historial; todo inventado), la CPU frenada 6 veces (una PC común) y otro
+aparato vendiendo mientras ella busca. Se cuenta el tiempo que el navegador queda trabado
+(tareas de más de 50 ms) en dos momentos: al volver a abrir la app en una PC que ya tiene todo, y
+con la app abierta mientras llegan ventas de otro aparato.
+
+**Qué se encontró y qué cambió:**
+
+- **Al abrir la app se volvía a escribir todo.** Cada tabla llega entera del servidor y se
+  guardaba fila por fila aunque fuera lo mismo que ya había; cada escritura hacía recalcular las
+  pantallas abiertas. Ahora lo que ya está tal cual no se escribe (`aplicarRemotos.ts`, sin
+  contar la hora de guardado que pone cada aparato).
+- **El control automático lo corría cada pantalla por su cuenta** (el Panel, la campana y
+  «Mi día»), con cada cambio y adentro del dibujado. Ahora es uno solo para toda la app, junta
+  las ráfagas de cambios y no se despierta por tablas que no mira
+  (`lib/auditoriaCompartida.ts`). Si la app queda abierta de un día para el otro, se recalcula
+  al cambiar el día.
+- **Cada tanda que llegaba del servidor redibujaba la pantalla entera**, aunque solo cambiara la
+  hora de la última recepción. Ahora la app mira solo lo que muestran sus avisos
+  (`useEstadoNube(campos)`).
+
+**Lo que se ganó, al volver a abrir la app** (el primer minuto): **21,3 s trabada antes, 16,3 s
+ahora**; 102 tareas largas antes, 60 ahora; la más larga, de 2,0 s a 1,7 s. El buscador sigue
+respondiendo en milisegundos.
+
+**La app abierta mientras otro aparato vende** no se pudo medir bien con los emuladores: en la
+prueba queda trabada cerca de 24 de cada 54 segundos, con o sin historial, pero en esa ventana
+el emulador mandó 19 MB por 8 ventas (cada venta pesa uno o dos KB) sin que la app le pidiera
+nada (cero pedidos de volver a escuchar una tabla). Es el emulador reenviando tablas enteras; el
+servidor de verdad manda solo lo que cambió. El perfil muestra ese tiempo adentro de Firebase,
+procesando lo reenviado. Lo que sí es de la app en ese momento (el control automático, el
+redibujado, las escrituras iguales) es lo que se achicó arriba. Para separar la PC del usuario
+falta la prueba cruzada: el usuario de Sandra en la PC del local.
+
+Probado con 22 pruebas nuevas (lo igual no se escribe, lo distinto sí, campos que se van, filas
+repetidas en una tanda, el cambio de día, el estado de la nube), rotas a propósito de 14 maneras
+y las 14 en rojo. La prueba que ya existía de «editar el mismo producto que está bajando»
+agarró un error del primer intento: lo que bajaba se volvía a subir.
+
 ## Productos: el buscador primero (28/11)
 
 Pedido de Sandra (Bandeja Code, COD-005): los avisos del catálogo (sin precio, costo vencido,
@@ -3875,8 +3920,16 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 
 ## Próximos pasos
 
-Lo que está pendiente de verdad, al 20/11/2026. Lo de arriba de la lista es lo que
+Lo que está pendiente de verdad, al 28/11/2026. Lo de arriba de la lista es lo que
 sigue.
+
+- [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
+      de Sandra en esa PC) para separar la PC del usuario. Y dos cosas que pesan al abrir la app
+      y que conviene cambiar de a una, de noche: la subida inicial pregunta al servidor la lista
+      entera de cada tabla en cada apertura (`empujarTodoLocal`: lee todos los documentos, cada
+      vez), cuando alcanzaría comparar cantidades y bajar la lista solo de la tabla que no
+      coincide; y el historial viejo (`historialProductos`), que no se escribe desde la versión 6
+      y se sigue escuchando entero.
 
 - [ ] **Los feriados de 2027 y 2028** (`src/lib/feriados.ts`): revisar 2027 cuando salga el
       calendario oficial (puede haber un decreto que agregue o mueva alguno) y sumar 2028
