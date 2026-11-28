@@ -15,6 +15,7 @@ import {
   type Proveedor,
 } from '../db/db'
 import { costoDesactualizado } from '../lib/calculos'
+import { costoAumentado, motivoDelAumento, productosElegidos, textoDeConfirmacionAumento, textoDelAumentoHecho } from '../lib/aumentoCostos'
 import { ETIQUETA_CUENTA, FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
 import { idDeProveedor } from '../lib/idProveedor'
 import { enlaceWhatsApp, soloDigitos } from '../lib/whatsapp'
@@ -351,6 +352,8 @@ function DetalleProveedor({
   const alMando = estaAlMando(useSesion().perfil)
   const [ficha, setFicha] = useState<FichaProveedor>(() => fichaDe(proveedor))
   const [porcentaje, setPorcentaje] = useState('')
+  // Los productos que NO se aumentan (28/11): todos marcados de entrada.
+  const [destildados, setDestildados] = useState<Set<string>>(() => new Set())
   const [mensaje, setMensaje] = useState('')
 
   const ordenados = [...productos].sort((a, b) => a.descripcion.localeCompare(b.descripcion, 'es'))
@@ -464,35 +467,29 @@ function DetalleProveedor({
   async function aplicarAumento() {
     const pct = leerNumero(porcentaje)
     if (!pct) return
-    const factor = 1 + pct / 100
+    const elegidos = productosElegidos(conCosto, destildados)
+    if (elegidos.length === 0) return
+    if (!confirm(textoDeConfirmacionAumento(proveedor.nombre, pct, elegidos, conCosto.length))) return
 
-    const caro = conCosto.reduce((a, b) => (b.precioCompra! > a.precioCompra! ? b : a))
-    const ejemplo = `Por ejemplo, ${caro.descripcion}: de ${plata(caro.precioCompra!)} a ${plata(Math.round(caro.precioCompra! * factor * 100) / 100)}.`
-    const verbo = pct > 0 ? 'aumentar' : 'bajar'
-    const cuantos =
-      conCosto.length === 1
-        ? 'el costo de 1 producto'
-        : `el costo de los ${conCosto.length} productos`
-    if (
-      !confirm(
-        `Vas a ${verbo} ${cuantos} de "${proveedor.nombre}" un ${Math.abs(pct)}%.\n\n${ejemplo}\n\nNo se puede deshacer de una: habría que corregir cada producto a mano.`,
-      )
-    )
-      return
-
-    const motivo = `Aumento ${pct > 0 ? '+' : ''}${pct}% a ${proveedor.nombre}`
-    await conMotivo(motivo, async () => {
+    await conMotivo(motivoDelAumento(proveedor.nombre, pct, elegidos.length, conCosto.length), async () => {
       await db.transaction('rw', db.productos, async () => {
-        for (const p of conCosto) {
-          const nuevo = Math.round((p.precioCompra! * factor) * 100) / 100
-          await db.productos.update(p.codigo, { precioCompra: nuevo, fechaCompra: hoyISO() })
+        for (const p of elegidos) {
+          await db.productos.update(p.codigo, { precioCompra: costoAumentado(p.precioCompra!, pct), fechaCompra: hoyISO() })
         }
       })
     })
-    setMensaje(
-      `Se actualizó el costo de ${conCosto.length} productos (+${pct}%). Los ${sinCosto.length} sin costo cargado quedaron igual — hay que cargarlos a mano.`,
-    )
+    setMensaje(textoDelAumentoHecho(pct, elegidos.length, conCosto.length - elegidos.length, sinCosto.length))
     setPorcentaje('')
+    setDestildados(new Set())
+  }
+
+  function alternarElegido(codigo: string) {
+    setDestildados((prev) => {
+      const nuevo = new Set(prev)
+      if (nuevo.has(codigo)) nuevo.delete(codigo)
+      else nuevo.add(codigo)
+      return nuevo
+    })
   }
 
   return (
@@ -630,11 +627,42 @@ function DetalleProveedor({
 
       {conCosto.length > 0 && (
         <div className="tarjeta">
-          <p className="tarjeta-titulo">Aumentar todos los costos de este proveedor</p>
+          <p className="tarjeta-titulo">Aumentar los costos de este proveedor</p>
           <p className="silencio" style={{ marginBottom: 10 }}>
-            Útil cuando el proveedor te avisa una lista nueva con un aumento parejo. Se aplica
-            sobre los {conCosto.length} productos que ya tienen costo cargado.
+            Útil cuando el proveedor te avisa una lista nueva con un aumento. Se aplica a los productos
+            marcados, que tienen costo cargado. Si no aumentó todo, destildá los que quedan igual.
           </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <span className="silencio" style={{ flex: 1 }} aria-live="polite">
+              Se aplica a {productosElegidos(conCosto, destildados).length} de {conCosto.length}
+            </span>
+            <button className="boton-chico" style={{ width: 'auto', flex: 'none' }} onClick={() => setDestildados(new Set())}>
+              Todos
+            </button>
+            <button className="boton-chico" style={{ width: 'auto', flex: 'none' }} onClick={() => setDestildados(new Set(conCosto.map((p) => p.codigo)))}>
+              Ninguno
+            </button>
+          </div>
+          <ul className="lista" aria-label="Productos a los que se aplica el aumento" style={{ maxHeight: 320, overflowY: 'auto', marginBottom: 10 }}>
+            {conCosto.map((p) => (
+              <li className="item" key={p.codigo} style={{ padding: '6px 0' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, fontWeight: 400, margin: 0 }}>
+                  <input
+                    type="checkbox"
+                    style={{ width: 'auto' }}
+                    checked={!destildados.has(p.codigo)}
+                    onChange={() => alternarElegido(p.codigo)}
+                  />
+                  <span style={{ minWidth: 0 }}>
+                    <span className="item-titulo">{p.descripcion}</span>
+                    <span className="item-sub" style={{ display: 'block' }}>
+                      {p.codigo} · costo {plata(p.precioCompra)}
+                    </span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
           <div className="grilla grilla-2">
             <div className="campo">
               <label htmlFor="pct">Aumento (%)</label>
@@ -651,7 +679,7 @@ function DetalleProveedor({
                 className="boton-principal"
                 style={{ width: '100%' }}
                 onClick={aplicarAumento}
-                disabled={!porcentaje}
+                disabled={!porcentaje || productosElegidos(conCosto, destildados).length === 0}
               >
                 Aplicar
               </button>

@@ -3080,6 +3080,27 @@ Probado:
   el conteo del historial, el historial tiene los 3 «creó» con el motivo, las ventas siguen
   siendo las mismas, el aviso del Panel desaparece y no hay ningún rechazo.
 
+## Aumentar los costos solo a los productos elegidos (28/11)
+
+Pedido de Sandra (Bandeja Code, COD-002): el aumento en bloque de un proveedor se aplicaba a
+todos sus productos con costo, y a veces el proveedor no aumenta todo.
+
+- La tarjeta se llama ahora **«Aumentar los costos de este proveedor»** y muestra sus productos
+  con costo, con una casilla cada uno, **todos marcados de entrada**. «Todos» y «Ninguno»
+  marcan o destildan de una, y arriba dice «Se aplica a N de M». Sin ninguno marcado, «Aplicar»
+  no se puede tocar.
+- La pregunta de siempre sigue: cuántos de cuántos («2 de los 4 productos (los que dejaste
+  marcados)») y el ejemplo con el más caro de los marcados.
+- En el historial sigue agrupado, y si fue a una parte lo dice: «Aumento +10% a PROVEEDOR A (2 de
+  4 productos)».
+- Al terminar dice qué quedó igual: los que no se marcaron y los que no tienen costo.
+- La cuenta y los textos, en `src/lib/aumentoCostos.ts`.
+
+Probado con 5 pruebas (rotas a propósito de 10 maneras, las 10 en rojo) y en el navegador
+contra los emuladores con la encargada (`pruebas/e2e/aumento.cjs`): de 4 productos se destildan
+2, se aplica un 10 %, en el servidor suben solo los 2 marcados y el historial lo dice. Con la
+pantalla rota a propósito para que aplique a todos, la prueba muestra los 4 cambiados.
+
 ## El buscador de la Caja, rápido en la PC del local (28/11)
 
 Pedido de Sandra (Bandeja Code, COD-004): con la sesión de Gabriela, buscar un producto en la
