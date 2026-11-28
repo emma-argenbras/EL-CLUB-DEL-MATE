@@ -3080,6 +3080,33 @@ Probado:
   el conteo del historial, el historial tiene los 3 «creó» con el motivo, las ventas siguen
   siendo las mismas, el aviso del Panel desaparece y no hay ningún rechazo.
 
+## El buscador de la Caja, rápido en la PC del local (28/11)
+
+Pedido de Sandra (Bandeja Code, COD-004): con la sesión de Gabriela, buscar un producto en la
+Caja de la PC del local tardaba mucho.
+
+**Qué pasaba.** El buscador (`BuscadorProducto`, el mismo de la venta sin código, el ingreso de
+mercadería y el cambio) recorría en cada tecla la tabla de productos de la base del aparato con
+un cursor, registro por registro, hasta juntar 25. Con un código o un nombre que tienen pocos,
+eran los 1.400 productos en cada tecla, y una tecla no esperaba a la anterior. Además tomaba los
+25 primeros que encontraba y recién ahí ordenaba: el código exacto podía quedar afuera.
+
+**Qué cambió** (`src/lib/buscarProductos.ts`): el catálogo se lee una vez (y otra solo cuando
+cambia algo) y cada tecla busca en memoria. Al volver a abrir el buscador después de una venta,
+busca en la última lectura mientras se lee de nuevo. El orden: el código exacto, después los
+códigos que empiezan con lo escrito, después los nombres que empiezan igual y el resto por
+nombre, ordenando todos los que coinciden antes de cortar en 25.
+
+**Medido** en el navegador contra los emuladores (`pruebas/e2e/buscador.cjs`): 1.400
+productos, la sesión de la empleada, la CPU frenada 6 veces (una PC común) y escribiendo como
+una persona. Lo que tarda en aparecer el resultado correcto después de la última tecla, en el
+peor de cinco búsquedas: **851 ms antes, 10 ms ahora**. Enter sigue eligiendo el código
+exacto.
+
+Probado también con 8 pruebas de la búsqueda, rotas a propósito de 12 maneras y las 12 en rojo
+(dos necesitaron un caso más: el exacto que por nombre iría después, y el nombre que empieza
+contra el que solo lo contiene).
+
 ## Productos: el buscador primero (28/11)
 
 Pedido de Sandra (Bandeja Code, COD-005): los avisos del catálogo (sin precio, costo vencido,

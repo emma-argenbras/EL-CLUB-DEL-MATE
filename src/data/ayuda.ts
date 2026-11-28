@@ -301,8 +301,8 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Caja',
     pregunta: '¿Cómo cargo una venta?',
     respuesta:
-      'Con el turno abierto, en la pestaña "Ventas" escribí el código o el nombre del producto en el buscador. Elegí el que corresponda de la lista, revisá la cantidad y el precio (se completa solo con el precio de venta cargado), elegí el medio de pago, y tocá "Agregar". La venta queda en la lista de abajo, y los totales de arriba se actualizan solos.\n\nEn la compu se cobra distinto: todo desde el ticket, en tres columnas. Ver «¿Cómo se cobra en la compu?».',
-    palabrasClave: ['vender', 'buscar producto', 'cobrar'],
+      'Con el turno abierto, en la pestaña "Ventas" escribí el código o el nombre del producto en el buscador. Elegí el que corresponda de la lista, revisá la cantidad y el precio (se completa solo con el precio de venta cargado), elegí el medio de pago, y tocá "Agregar". La venta queda en la lista de abajo, y los totales de arriba se actualizan solos.\n\nEl buscador muestra primero el código exacto, después los códigos que empiezan con lo que escribiste y después los nombres que empiezan igual. Con el código exacto escrito, Enter lo elige sin tocar la lista. Responde al instante aunque el catálogo tenga más de mil productos.\n\nEn la compu se cobra distinto: todo desde el ticket, en tres columnas. Ver «¿Cómo se cobra en la compu?».',
+    palabrasClave: ['vender', 'buscar producto', 'cobrar', 'buscador lento', 'tarda en buscar'],
     requiereSeccion: 'caja',
   },
   {
