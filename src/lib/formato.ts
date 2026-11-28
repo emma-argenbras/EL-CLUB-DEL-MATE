@@ -18,6 +18,20 @@ export function plata(valor: number | null | undefined, centavos = false): strin
   return centavos ? pesosConCentavos.format(valor) : pesos.format(valor)
 }
 
+/**
+ * Lo que muestra un campo de plata cuando no se está escribiendo en él
+ * (28/11, COD-010): «$ 1.234.567», y con decimales «$ 1.234,56». Lo
+ * guardado sigue siendo lo que se escribió; esto es solo cómo se ve.
+ * Vacío queda vacío, y lo que no se entiende como número se muestra tal
+ * cual, para que se vea qué se escribió mal.
+ */
+export function plataDelCampo(texto: string | null | undefined): string {
+  if (texto === null || texto === undefined || String(texto).trim() === '') return ''
+  const valor = leerNumero(String(texto))
+  if (valor === null) return String(texto)
+  return Number.isInteger(valor) ? pesos.format(valor) : pesosConCentavos.format(valor)
+}
+
 export function porcentaje(valor: number | null | undefined, decimales = 1): string {
   if (valor === null || valor === undefined || !Number.isFinite(valor)) return '—'
   return `${valor.toFixed(decimales).replace('.', ',')} %`

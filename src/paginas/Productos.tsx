@@ -57,6 +57,7 @@ import FichaProducto from '../componentes/FichaProducto'
 import { useEsCompu } from '../lib/useEsCompu'
 import { resumenDeAvisos, textoDelResumen } from '../lib/avisosProductos'
 import { rentabilidadDelPrecio } from '../lib/rentabilidadDelPrecio'
+import CampoPlata from '../componentes/CampoPlata'
 
 /** Las alertas que se pueden usar para filtrar el catalogo. */
 type Filtro =
@@ -1037,13 +1038,7 @@ function FormularioProducto({
         <div className="grilla grilla-2">
           <div className="campo">
             <label htmlFor="p-compra">Precio de compra</label>
-            <input
-              id="p-compra"
-              inputMode="decimal"
-              value={precioCompra}
-              onChange={(e) => setPrecioCompra(e.target.value)}
-              placeholder="0"
-            />
+            <CampoPlata id="p-compra" value={precioCompra} onChange={setPrecioCompra} placeholder="0" />
           </div>
           <div className="campo">
             <label htmlFor="p-fecha">Fecha de compra</label>
@@ -1073,11 +1068,10 @@ function FormularioProducto({
           </div>
           <div className="campo">
             <label htmlFor="p-venta">Precio de venta</label>
-            <input
+            <CampoPlata
               id="p-venta"
-              inputMode="decimal"
               value={precioVenta}
-              onChange={(e) => setPrecioVenta(e.target.value)}
+              onChange={setPrecioVenta}
               onFocus={() => setPrecioAlEntrar(precioVenta)}
               onBlur={() => {
                 // Un precio escrito a mano pone al día la rentabilidad

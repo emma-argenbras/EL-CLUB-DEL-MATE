@@ -100,6 +100,14 @@ export const AYUDA: EntradaAyuda[] = [
     palabrasClave: ['boton actualizar', 'chequear version', 'buscar version', 'refrescar'],
   },
   {
+    id: 'montos-con-signo',
+    categoria: 'Primeros pasos',
+    pregunta: '¿Por qué los montos se ven con $ y puntos cuando salgo del campo?',
+    respuesta:
+      'Desde el 28/11, los campos donde se escribe plata se leen como plata: escribís 45000 y, al pasar al campo siguiente, se ve «$ 45.000». Con centavos, «$ 1.234,50». Cuando volvés a tocar el campo aparece el número tal cual, para corregirlo cómodo.\n\nEs solo cómo se ve: lo que se guarda es el mismo número que escribiste. Podés escribirlo como te salga: 45000, 45.000 o $ 45.000 dan lo mismo, y para los centavos va la coma (1234,50).\n\nPor ahora está en Productos, Gastos, Vencimientos, Sueldos, el pago a un proveedor, la caja grande y la revisión de costos. La Caja, el ticket, el cambio y el ingreso de mercadería vienen después, de a uno.',
+    palabrasClave: ['signo pesos', 'puntos', 'miles', 'formato', 'centavos', 'coma', 'monto', 'como escribo un monto'],
+  },
+  {
     id: 'notificaciones',
     categoria: 'Primeros pasos',
     pregunta: '¿Para qué sirve el mate 🧉 de arriba?',

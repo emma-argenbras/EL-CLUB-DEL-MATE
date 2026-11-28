@@ -23,6 +23,7 @@ import { fechaLinda, hoyISO, leerNumero, normalizar, plata } from '../lib/format
 import { egresoIgual, preguntaPagoRepetido } from '../lib/egresoRepetido'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando } from '../sync/permisos'
+import CampoPlata from '../componentes/CampoPlata'
 
 export default function Proveedores() {
   const [params] = useSearchParams()
@@ -981,13 +982,7 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
         </div>
         <div className="campo">
           <label htmlFor="p-monto-pago">Monto</label>
-          <input
-            id="p-monto-pago"
-            inputMode="decimal"
-            value={monto}
-            onChange={(e) => setMonto(e.target.value)}
-            placeholder="0"
-          />
+          <CampoPlata id="p-monto-pago" value={monto} onChange={setMonto} placeholder="0" />
         </div>
       </div>
 

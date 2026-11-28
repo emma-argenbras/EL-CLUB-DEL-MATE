@@ -18,6 +18,7 @@ import {
   type ResultadoGuardar,
 } from '../db/revisarCostos'
 import { useSinGuardar } from '../lib/sinGuardar'
+import CampoPlata from '../componentes/CampoPlata'
 
 /** Lo que paso con cada renglon despues de guardar. */
 type Estado = { tipo: 'guardado'; texto: string } | { tipo: 'error'; texto: string }
@@ -390,9 +391,7 @@ export default function RevisionCostos() {
                 {/* En una sola fila: se corrigen de a cien y cada
                     renglon que ocupa el doble es el doble de scroll. */}
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
-                  <input
-                    type="text"
-                    inputMode="decimal"
+                  <CampoPlata
                     enterKeyHint="next"
                     placeholder="Costo nuevo"
                     aria-label={`Costo nuevo de ${p.codigo}`}
@@ -402,8 +401,8 @@ export default function RevisionCostos() {
                       if (el) entradas.current.set(p.codigo, el)
                       else entradas.current.delete(p.codigo)
                     }}
-                    onChange={(e) => {
-                      setBorradores((b) => ({ ...b, [p.codigo]: e.target.value }))
+                    onChange={(texto) => {
+                      setBorradores((b) => ({ ...b, [p.codigo]: texto }))
                       setEstados((x) => ({ ...x, [p.codigo]: undefined as never }))
                     }}
                     onKeyDown={(e) => {
