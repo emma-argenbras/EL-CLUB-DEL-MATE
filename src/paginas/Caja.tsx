@@ -838,13 +838,7 @@ function PanelVentas({
                 </div>
                 <div className="campo">
                   <label htmlFor="precio">Precio unitario</label>
-                  <input
-                    id="precio"
-                    inputMode="decimal"
-                    value={precio}
-                    onChange={(e) => setPrecio(e.target.value)}
-                    placeholder="0"
-                  />
+                  <CampoPlata id="precio" value={precio} onChange={setPrecio} placeholder="0" />
                 </div>
               </div>
 
