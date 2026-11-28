@@ -67,6 +67,7 @@ import {
 import { ETIQUETA_ROL } from '../sync/permisos'
 import { horaDe, nombreTurno, preguntaAlAbrirTurno, turnoSegunHora } from '../lib/turnoSegunHora'
 import { cambiarTurno, otroTurno as elOtroTurno } from '../db/cambiarTurno'
+import CampoPlata from '../componentes/CampoPlata'
 
 export default function Caja() {
   const [fecha, setFecha] = useState(hoyISO())
@@ -1347,13 +1348,7 @@ function PanelEgresos({
 
           <div className="campo">
             <label htmlFor="monto-egreso">Monto</label>
-            <input
-              id="monto-egreso"
-              inputMode="decimal"
-              value={monto}
-              onChange={(e) => setMonto(e.target.value)}
-              placeholder="0"
-            />
+            <CampoPlata id="monto-egreso" value={monto} onChange={setMonto} placeholder="0" />
           </div>
 
           {tipo === 'EGRESO_CAJA' && (
