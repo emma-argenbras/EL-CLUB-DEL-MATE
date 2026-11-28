@@ -621,8 +621,18 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Qué significa "BAJO COSTO" en rojo al lado de un producto?',
     respuesta:
-      'Que el precio de venta es igual o menor que el precio de compra: cada vez que se vende ese producto, el local pierde plata. Casi siempre pasa porque el proveedor aumentó y el precio de venta quedó sin actualizar.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo, tanto en Productos como en la campana 🔔. Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
+      'Que el precio de venta es igual o menor que el precio de compra: cada vez que se vende ese producto, el local pierde plata. Casi siempre pasa porque el proveedor aumentó y el precio de venta quedó sin actualizar.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en la campana 🔔 y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
     palabrasClave: ['bajo costo', 'perdida', 'pierdo plata', 'margen negativo', 'vender a perdida'],
+  },
+  {
+    id: 'avisos-de-productos',
+    categoria: 'Productos',
+    pregunta: '¿Dónde están los avisos de Productos (sin precio, costo vencido, bajo costo…)?',
+    respuesta:
+      'Abajo del buscador, en una sola línea: «N avisos del catálogo · M urgentes». Tocá «Ver los avisos» para abrirlos, y en cada uno «Ver esos productos» para filtrar la lista. «Ocultar los avisos» los vuelve a plegar.\n\nAntes estaban arriba de todo y quien atendía el mostrador tenía que bajar para llegar a buscar. Ahora el buscador va primero, y los avisos los ve solo quien está al mando: son trabajo de administración, no del mostrador.\n\nSi llegás a Productos desde un aviso del Panel, ya vienen abiertos y con el filtro puesto.',
+    palabrasClave: ['avisos', 'alertas', 'buscador', 'sin precio', 'costo vencido', 'bajo costo', 'sin stock', 'ver esos productos'],
+    soloOwner: true,
+    requiereSeccion: 'productos',
   },
   {
     id: 'de-donde-salen-los-precios',

@@ -3080,6 +3080,25 @@ Probado:
   el conteo del historial, el historial tiene los 3 «creó» con el motivo, las ventas siguen
   siendo las mismas, el aviso del Panel desaparece y no hay ningún rechazo.
 
+## Productos: el buscador primero (28/11)
+
+Pedido de Sandra (Bandeja Code, COD-005): los avisos del catálogo (sin precio, costo vencido,
+bajo costo, sin stock…) estaban arriba del buscador para todos, y quien atiende el mostrador
+tenía que bajar para buscar un producto.
+
+- **El buscador va primero**, para todos, en la compu y en el celular.
+- **Los avisos los ve solo quien está al mando**, abajo del buscador y plegados en una línea:
+  «5 avisos del catálogo · 4 urgentes» (`src/lib/avisosProductos.ts`). «Ver los avisos» los
+  abre y cada uno sigue con «Ver esos productos». Si se llega desde un aviso del Panel, ya vienen
+  abiertos y con el filtro puesto.
+- Para la empleada la pantalla ya no recorre el catálogo entero diez veces para contar avisos
+  que no ve.
+
+Probado con 2 pruebas del resumen (rotas a propósito de 7 maneras, las 7 en rojo) y en el
+navegador contra los emuladores (`pruebas/e2e/productos.cjs`), con la empleada y el dueño, en
+la compu y en el celular. Con el control de quién lo ve sacado a propósito, la prueba muestra la
+línea de avisos a la empleada.
+
 ## Dueños que entran solo a mirar (20/11)
 
 Sebastián y Elena van a entrar a ver el Panel y los Reportes, sin cargar, editar ni borrar
