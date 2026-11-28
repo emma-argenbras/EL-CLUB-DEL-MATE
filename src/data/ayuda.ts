@@ -612,8 +612,8 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Qué es la "rentabilidad objetivo"?',
     respuesta:
-      'Es el porcentaje que se le quiere ganar a un producto sobre su costo. Por ejemplo, 130% significa que el precio de venta sugerido es el costo multiplicado por 2,3. Cargando el costo y la rentabilidad, la app calcula sola un precio de venta sugerido que podés usar con un toque, o cambiar a mano. Ese precio sugerido siempre se redondea para arriba, a un múltiplo de 100 — nunca queda un número con sueltos ni un centavo de menos, para que sea fácil de cobrar.',
-    palabrasClave: ['markup', 'ganancia', 'porcentaje', 'redondeo', 'redondear', 'numero facil de cobrar'],
+      'Es el porcentaje que se le quiere ganar a un producto sobre su costo. Por ejemplo, 130% significa que el precio de venta sugerido es el costo multiplicado por 2,3. Cargando el costo y la rentabilidad, la app calcula sola un precio de venta sugerido que podés usar con un toque, o cambiar a mano. Ese precio sugerido siempre se redondea para arriba, a un múltiplo de 100 — nunca queda un número con sueltos ni un centavo de menos, para que sea fácil de cobrar.\n\nTambién al revés: si escribís el precio de venta a mano, al salir del campo la rentabilidad se pone sola en lo que da ese precio sobre el costo. Así el producto no queda marcado como «precio atrasado» por una rentabilidad vieja. La app te avisa cuánto quedó y cuánto era antes, con un botón para dejar la de antes si preferís. Si el precio no supera el costo no la toca: eso lo avisa el margen.',
+    palabrasClave: ['markup', 'ganancia', 'porcentaje', 'redondeo', 'redondear', 'numero facil de cobrar', 'precio a mano', 'precio manual', 'precio atrasado'],
     requiereSeccion: 'productos',
   },
   {
