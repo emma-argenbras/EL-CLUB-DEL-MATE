@@ -3019,6 +3019,25 @@ Probado también con 8 pruebas de la búsqueda, rotas a propósito de 12 maneras
 (dos necesitaron un caso más: el exacto que por nombre iría después, y el nombre que empieza
 contra el que solo lo contiene).
 
+## Un precio puesto a mano pone al día la rentabilidad (28/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-009): en la ficha del producto, el precio sale del costo y
+la rentabilidad («Usar»), pero si se escribía un precio a mano la rentabilidad quedaba la vieja,
+y el producto aparecía como «precio atrasado» por una rentabilidad que ya no se quería.
+
+- Al salir del campo «Precio de venta», si se escribió un precio, la rentabilidad se pone sola
+  en lo que da ese precio sobre el costo, redondeada para abajo
+  (`src/lib/rentabilidadDelPrecio.ts`). Con precios chicos, donde el redondeo a la centena del
+  precio sugerido pesa, baja lo justo para que no quede marcado como atrasado.
+- Un aviso dice cuánto quedó y cuánto era antes, con un botón para dejar la de antes. Si después
+  se escribe la rentabilidad a mano, el aviso se va.
+- Entrar y salir del campo sin cambiar nada no la toca, y un precio que no supera el costo
+  tampoco (eso ya lo avisa el margen). «Usar» el precio sugerido no la cambia.
+
+Probado con 5 pruebas (rotas a propósito de 4 maneras, las 4 en rojo) y en el navegador
+contra los emuladores (`pruebas/e2e/rentabilidad.cjs`): un producto atrasado, precio a mano,
+«Dejar 160 %», un precio bajo el costo, y al guardar deja de figurar en «precio atrasado».
+
 ## La app lenta con la sesión de la empleada: primera parte (28/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-011): con el usuario de Gabriela la PC del local iba lenta

@@ -56,6 +56,7 @@ import { CompartirCatalogo, CompartirProducto } from '../componentes/BotonWhatsA
 import FichaProducto from '../componentes/FichaProducto'
 import { useEsCompu } from '../lib/useEsCompu'
 import { resumenDeAvisos, textoDelResumen } from '../lib/avisosProductos'
+import { rentabilidadDelPrecio } from '../lib/rentabilidadDelPrecio'
 
 /** Las alertas que se pueden usar para filtrar el catalogo. */
 type Filtro =
@@ -765,6 +766,11 @@ function FormularioProducto({
     producto?.precioVenta != null ? String(producto.precioVenta) : '',
   )
   const [fechaCompra, setFechaCompra] = useState(producto?.fechaCompra ?? '')
+  // COD-009 (28/11): el precio con que se entró al campo, para saber al
+  // salir si se escribió uno a mano; y la rentabilidad que había antes de
+  // ponerla al día, para poder volver.
+  const [precioAlEntrar, setPrecioAlEntrar] = useState<string | null>(null)
+  const [rentabilidadAntes, setRentabilidadAntes] = useState<string | null>(null)
   const [comprobando, setComprobando] = useState(false)
   // Los que ya existen con esta descripcion. Se recalcula mientras
   // escribe, asi el aviso aparece antes de guardar y no despues.
@@ -1057,7 +1063,11 @@ function FormularioProducto({
               id="p-rent"
               inputMode="decimal"
               value={rentabilidad}
-              onChange={(e) => setRentabilidad(e.target.value)}
+              onChange={(e) => {
+                setRentabilidad(e.target.value)
+                // La escribió a mano: el aviso de que se puso sola ya no va.
+                setRentabilidadAntes(null)
+              }}
               placeholder="130"
             />
           </div>
@@ -1068,6 +1078,19 @@ function FormularioProducto({
               inputMode="decimal"
               value={precioVenta}
               onChange={(e) => setPrecioVenta(e.target.value)}
+              onFocus={() => setPrecioAlEntrar(precioVenta)}
+              onBlur={() => {
+                // Un precio escrito a mano pone al día la rentabilidad
+                // (COD-009): si no, el producto queda como «precio
+                // atrasado» por una rentabilidad que ya no se quiere.
+                const escrito = precioAlEntrar !== null && precioVenta !== precioAlEntrar
+                setPrecioAlEntrar(null)
+                if (!escrito) return
+                const nueva = rentabilidadDelPrecio(leerNumero(precioVenta), leerNumero(precioCompra))
+                if (nueva === null || nueva === leerNumero(rentabilidad)) return
+                setRentabilidadAntes(rentabilidad)
+                setRentabilidad(String(nueva))
+              }}
               placeholder="0"
               disabled={!nuevo && !esOwner}
             />
@@ -1093,6 +1116,23 @@ function FormularioProducto({
               </button>
             </span>
           </div>
+        )}
+
+        {rentabilidadAntes !== null && rentabilidad !== rentabilidadAntes && (
+          <p className="aviso" role="status" style={{ margin: '8px 0' }}>
+            Con el precio que pusiste, la rentabilidad quedó en {rentabilidad} %
+            {rentabilidadAntes ? ` (antes ${rentabilidadAntes} %)` : ''}: así no aparece como precio
+            atrasado.{' '}
+            <button
+              className="boton-chico"
+              onClick={() => {
+                setRentabilidad(rentabilidadAntes)
+                setRentabilidadAntes(null)
+              }}
+            >
+              {rentabilidadAntes ? `Dejar ${rentabilidadAntes} %` : 'Dejarla vacía'}
+            </button>
+          </p>
         )}
 
         {margen !== null && ventaNum && compraNum && (
