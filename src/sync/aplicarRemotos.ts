@@ -39,6 +39,61 @@ import { aClaveLocal } from './claves'
  */
 export const TANDA = 200
 
+/**
+ * Si dos valores tal como los guarda la base (texto, números, listas,
+ * objetos comunes) son iguales. Ante cualquier otra cosa —una fecha, un
+ * objeto de Firebase— dice que no: en la duda se guarda.
+ */
+export function mismoContenido(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) {
+    return typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b)
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    return a.every((x, i) => mismoContenido(x, b[i]))
+  }
+  const comun = (o: object) => {
+    const p = Object.getPrototypeOf(o)
+    return p === Object.prototype || p === null
+  }
+  if (!comun(a) || !comun(b)) return false
+  const ka = Object.keys(a)
+  const kb = Object.keys(b)
+  if (ka.length !== kb.length) return false
+  return ka.every(
+    (k) => Object.prototype.hasOwnProperty.call(b, k) &&
+      mismoContenido((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
+  )
+}
+
+/**
+ * Las marcas que pone este aparato al guardar cualquier fila (ver los
+ * ganchos de db.ts): `actualizadoEn` es la hora en que se guardo ACA
+ * --la del servidor se pisa siempre--, y `creadoEn` y `creadoPor` se
+ * conservan cuando lo que llega no los trae. No dicen nada del dato.
+ */
+const MARCAS_DE_ESTE_APARATO = new Set(['actualizadoEn', 'creadoEn', 'creadoPor'])
+
+/**
+ * Si guardar lo que llego del servidor no cambiaria nada de lo que ya hay
+ * en este aparato: mismos datos, sin contar las marcas de arriba.
+ */
+export function yaEstaGuardado(guardado: unknown, datos: Record<string, unknown> | null): boolean {
+  if (!datos || typeof guardado !== 'object' || guardado === null || Array.isArray(guardado)) return false
+  const fila = guardado as Record<string, unknown>
+  for (const [campo, valor] of Object.entries(datos)) {
+    if (campo === 'actualizadoEn') continue
+    if (!Object.prototype.hasOwnProperty.call(fila, campo) || !mismoContenido(fila[campo], valor)) return false
+  }
+  // Lo que hay aca y no vino: guardar lo sacaria, salvo las marcas.
+  for (const [campo, valor] of Object.entries(fila)) {
+    if (campo in datos || MARCAS_DE_ESTE_APARATO.has(campo) || valor === undefined) continue
+    return false
+  }
+  return true
+}
+
 export interface CambioRemoto {
   tipo: 'added' | 'modified' | 'removed'
   /** El nombre del documento en el servidor (escapado si la clave tenía barra). */
@@ -66,8 +121,19 @@ export async function aplicarCambiosRemotos(
   const anotarFallo = (cambio: CambioRemoto, e: unknown) =>
     fallos.push({ id: cambio.id, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })
 
+  // La clave de cada fila sale de sus datos (codigo en productos, id en
+  // las demas). Si no es un nombre de campo simple, no se compara.
+  const campoClave = typeof t.schema.primKey.keyPath === 'string' ? t.schema.primKey.keyPath : null
+
   /** Guarda un cambio. Va adentro de una transaccion remota (ver comoRemoto). */
-  const guardar = async (cambio: CambioRemoto) => {
+  const guardar = async (cambio: CambioRemoto, yaGuardado?: unknown) => {
+    // Si ya esta tal cual, no se escribe (28/11, COD-011). Cada vez que
+    // se abre la app, cada tabla llega entera --miles de ventas, el
+    // historial completo-- y se volvia a escribir fila por fila aunque
+    // fuera lo mismo que habia. Cada escritura hace que las pantallas
+    // abiertas vuelvan a leer y calcular: con la base del local y una
+    // PC comun, la app quedaba trabada un buen rato despues de abrirla.
+    if (cambio.tipo !== 'removed' && yaEstaGuardado(yaGuardado, cambio.datos)) return
     if (cambio.tipo === 'removed') {
       // El id viene escapado si la clave tenia barra: se desescapa
       // para borrar la fila local correcta.
@@ -105,6 +171,22 @@ export async function aplicarCambiosRemotos(
     paraGuardar.push(cambio)
   }
 
+  /**
+   * Las claves de la tanda que se pueden comparar con lo guardado: undefined
+   * si es un borrado, si no se sabe su clave o si la fila se repite en la
+   * tanda (lo leido al principio ya no valdria para la segunda vez).
+   */
+  const clavesParaComparar = (tanda: CambioRemoto[]): (string | number | undefined)[] => {
+    if (!campoClave) return tanda.map(() => undefined)
+    const claves = tanda.map((c) => {
+      const k = c.tipo === 'removed' ? undefined : c.datos?.[campoClave]
+      return typeof k === 'string' || typeof k === 'number' ? k : undefined
+    })
+    const vistas = new Map<string | number, number>()
+    for (const k of claves) if (k !== undefined) vistas.set(k, (vistas.get(k) ?? 0) + 1)
+    return claves.map((k) => (k !== undefined && vistas.get(k) === 1 ? k : undefined))
+  }
+
   for (let i = 0; i < paraGuardar.length; i += TANDA) {
     const tanda = paraGuardar.slice(i, i + TANDA)
     const fallosDeLaTanda: [CambioRemoto, unknown][] = []
@@ -113,9 +195,19 @@ export async function aplicarCambiosRemotos(
       // documento era lo que hacia lento el arranque. Cada cambio sigue
       // por su cuenta: el que falla se anota y los demas se guardan.
       await comoRemoto(t, async () => {
-        for (const cambio of tanda) {
+        // Lo que ya hay de cada una, leido de una vez. Se espera directo
+        // la lectura de Dexie, sin funciones async en el medio: con una
+        // de por medio, las escrituras que siguen quedaban fuera de esta
+        // transaccion, ya no contaban como remotas y se volvian a subir
+        // (lo agarro la prueba «editar el MISMO producto…»).
+        const claves = clavesParaComparar(tanda)
+        const aLeer = claves.filter((k): k is string | number => k !== undefined)
+        const leidas = aLeer.length > 0 ? await t.bulkGet(aLeer) : []
+        const guardado = new Map(aLeer.map((k, j) => [k, leidas[j]]))
+        for (const [j, cambio] of tanda.entries()) {
           try {
-            await guardar(cambio)
+            const k = claves[j]
+            await guardar(cambio, k === undefined ? undefined : guardado.get(k))
           } catch (e) {
             fallosDeLaTanda.push([cambio, e])
           }

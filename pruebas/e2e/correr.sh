@@ -20,7 +20,7 @@ if [ ! -f "$T/dist/index.html" ] || [ -n "${RECONSTRUIR:-}" ]; then
   echo "armando el paquete de prueba…"
   VITE_FIREBASE_EMULADOR=1 VITE_FIREBASE_API_KEY=fake-key VITE_FIREBASE_PROJECT_ID=demo-ecdm \
     VITE_FIREBASE_APP_ID=fake-app VITE_FIREBASE_AUTH_DOMAIN=localhost \
-    npx vite build --outDir "$T/dist" > "$T/build.log" 2>&1 || { tail -20 "$T/build.log"; exit 1; }
+    npx vite build --outDir "$T/dist" ${SIN_MINIFICAR:+--minify false} > "$T/build.log" 2>&1 || { tail -20 "$T/build.log"; exit 1; }
 fi
 
 cp firestore.rules "$T/emu/reglas.rules"
