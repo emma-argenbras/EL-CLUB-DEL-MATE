@@ -55,6 +55,7 @@ import { estaAlMando } from '../sync/permisos'
 import { CompartirCatalogo, CompartirProducto } from '../componentes/BotonWhatsApp'
 import FichaProducto from '../componentes/FichaProducto'
 import { useEsCompu } from '../lib/useEsCompu'
+import { resumenDeAvisos, textoDelResumen } from '../lib/avisosProductos'
 
 /** Las alertas que se pueden usar para filtrar el catalogo. */
 type Filtro =
@@ -121,6 +122,8 @@ export default function Productos() {
   // boton tenia que acordarse de apagar todos los demas a mano; con
   // cinco alertas eso ya no cerraba.
   const [filtro, setFiltro] = useState<Filtro>(filtroDeLaURL(parametros))
+  // Los avisos vienen plegados (28/11), salvo si se llega con uno elegido.
+  const [verAvisos, setVerAvisos] = useState(filtro !== null)
   // El filtro por proveedor va aparte del de alertas: son dos preguntas
   // distintas ("que proveedor" y "que problema") y se combinan.
   const [proveedorFiltro, setProveedorFiltro] = useState<string>(
@@ -217,7 +220,10 @@ export default function Productos() {
     return encontrados
   }, [consulta, filtro, verArchivados, filtrando, proveedorFiltro, fichasPorId])
 
+  // Solo para quien está al mando, que es quien los ve (28/11): para el
+  // mostrador era recorrer el catálogo entero diez veces para nada.
   const conteoAlertas = useLiveQuery(async () => {
+    if (!esOwner) return null
     const todos = await db.productos.filter(productoVisible).toArray()
     return {
       desactualizados: todos.filter((p) => costoDesactualizado(p)).length,
@@ -231,7 +237,7 @@ export default function Productos() {
       stockNegativo: todos.filter(stockEnNegativo).length,
       sinNombre: todos.filter(sinNombrePropio).length,
     }
-  }, [])
+  }, [esOwner])
   // Las ventas sin codigo y las de productos comodin, para resolverlas
   // desde su pagina (ver lib/ventaSinCodigo.ts).
   const porResolver = useLiveQuery(async () => {
@@ -254,6 +260,22 @@ export default function Productos() {
   const sinPrecio = conteoAlertas?.sinPrecio
   const stockNegativo = conteoAlertas?.stockNegativo
   const sinNombre = conteoAlertas?.sinNombre
+  const resumen = conteoAlertas
+    ? textoDelResumen(
+        resumenDeAvisos({
+          bajoCosto: conteoAlertas.bajoCosto,
+          costoSospechoso: conteoAlertas.costoSospechoso,
+          repetidos: conteoAlertas.repetidos,
+          sinPrecio: conteoAlertas.sinPrecio,
+          stockNegativo: conteoAlertas.stockNegativo,
+          precioAtrasado: conteoAlertas.precioAtrasado,
+          sinStock: conteoAlertas.agotados,
+          precioViejo: conteoAlertas.precioViejo,
+          sinNombre: conteoAlertas.sinNombre,
+          costoViejo: conteoAlertas.desactualizados,
+        }),
+      )
+    : null
 
   async function aprobarSolicitud(p: Producto) {
     const queda = p.stock !== null && p.stock !== undefined && p.stock > 0
@@ -311,89 +333,96 @@ export default function Productos() {
         <CompartirCatalogo chico />
       </div>
 
-      {esOwner && porResolver && (porResolver.sinCodigo > 0 || porResolver.deComodines > 0) && (
-        <div className="aviso aviso-ojo">
-          {porResolver.sinCodigo > 0 && (
-            <>
-              <strong>{porResolver.sinCodigo}</strong>{' '}
-              {porResolver.sinCodigo === 1 ? 'venta se cargó' : 'ventas se cargaron'} sin código.{' '}
-            </>
+      <div className="tarjeta">
+        <input
+          value={consulta}
+          onChange={(e) => setConsulta(e.target.value)}
+          placeholder="Buscar por código o nombre…"
+          inputMode="search"
+          disabled={verArchivados}
+        />
+        <select
+          aria-label="Filtrar por proveedor"
+          style={{ marginTop: 8 }}
+          value={proveedorFiltro}
+          onChange={(e) => setProveedorFiltro(e.target.value)}
+          disabled={verArchivados}
+        >
+          <option value="">Todos los proveedores</option>
+          <option value={FILTRO_SIN_PROVEEDOR}>— Sin proveedor asignado —</option>
+          {cuantosFantasmas > 0 && (
+            <option value={FILTRO_FANTASMA}>
+              — Proveedor inexistente ({cuantosFantasmas}) —
+            </option>
           )}
-          {porResolver.deComodines > 0 && (
-            <>
-              <strong>{porResolver.deComodines}</strong>{' '}
-              {porResolver.deComodines === 1 ? 'venta es' : 'ventas son'} de productos comodín
-              (sin proveedor, costo ni precio).{' '}
-            </>
-          )}
-          No dicen qué salió: no tienen margen ni mueven stock.{' '}
-          <Link to="/ventas-sin-codigo">Ver y resolver →</Link>
-        </div>
-      )}
-      {esOwner && solicitudes && solicitudes.length > 0 && (
-        <div className="tarjeta">
-          <p className="tarjeta-titulo">
-            {solicitudes.length} {solicitudes.length === 1 ? 'solicitud' : 'solicitudes'} de
-            archivado pendiente{solicitudes.length === 1 ? '' : 's'}
-          </p>
-          <ul className="lista">
-            {solicitudes.map((p) => (
-              <li className="item" key={p.codigo} style={{ alignItems: 'flex-start' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div className="item-titulo">{p.descripcion}</div>
-                  <div className="item-sub">
-                    {p.codigo} · pedido por {p.solicitudBorrado?.porNombre}
-                    {p.solicitudBorrado?.cuando
-                      ? ` · ${fechaLinda(new Date(p.solicitudBorrado.cuando).toISOString().slice(0, 10))}`
-                      : ''}
-                    {p.solicitudBorrado?.motivo ? ` · "${p.solicitudBorrado.motivo}"` : ''}
-                  </div>
-                  {/* Lo que hay que mirar antes de decidir: si queda
-                      stock, archivarlo es dejar de poder venderlo. */}
-                  <div className="item-sub">
-                    Se vende a {plata(p.precioVenta)} · costo {plata(p.precioCompra)} ·{' '}
-                    {p.stock === null || p.stock === undefined
-                      ? 'stock sin llevar'
-                      : `quedan ${p.stock}`}
-                    {precioBajoCosto(p) && (
-                      <span className="chip chip-alerta" style={{ marginLeft: 6 }}>
-                        BAJO COSTO
-                      </span>
-                    )}
-                  </div>
-                  {!p.descontinuado && (
-                    <p className="silencio" style={{ margin: '6px 0 0' }}>
-                      Si todavía queda stock para vender, conviene{' '}
-                      <button
-                        className="boton-chico"
-                        onClick={() => setEditando(p)}
-                        style={{ padding: '2px 6px', minHeight: 0 }}
-                      >
-                        marcarlo como descontinuado
-                      </button>{' '}
-                      en vez de archivarlo: deja de pedir costo nuevo pero se puede seguir
-                      vendiendo.
-                    </p>
-                  )}
-                </div>
-                <div className="botonera" style={{ flexShrink: 0 }}>
-                  <button className="boton-chico" onClick={() => rechazarSolicitud(p)}>
-                    Rechazar
-                  </button>
-                  <button
-                    className="boton-chico boton-peligro"
-                    onClick={() => aprobarSolicitud(p)}
-                  >
-                    Archivar
-                  </button>
-                </div>
-              </li>
+          {(proveedores ?? [])
+            .filter((prov) => prov.activo !== false || prov.id === proveedorFiltro)
+            .map((prov) => (
+              <option key={prov.id} value={prov.id}>
+                {prov.nombre}
+                {prov.activo === false ? ' (inactivo)' : ''}
+              </option>
             ))}
-          </ul>
+        </select>
+        {proveedorFiltro === FILTRO_FANTASMA && (
+          <div className="aviso aviso-ojo" style={{ marginTop: 8, marginBottom: 0 }}>
+            Estos productos tienen cargado un proveedor cuya ficha no existe. No figuran como
+            "sin proveedor" y tampoco aparecen dentro de ningún proveedor, así que no se los
+            encuentra de otra forma. Entrá a cada uno y elegile el proveedor que corresponde.
+          </div>
+        )}
+        {proveedorFiltro === FILTRO_FANTASMA &&
+          asociados.map((mensaje, i) => (
+            <div className="aviso aviso-ok" key={i}>
+              {mensaje}
+            </div>
+          ))}
+        {proveedorFiltro === FILTRO_FANTASMA &&
+          (fantasmas ?? []).map((f) => (
+            <AsociarFantasma
+              key={f.nombre ?? 'sin-nombre'}
+              nombre={f.nombre}
+              productos={f.productos}
+              proveedores={proveedores ?? []}
+              onHecho={(mensaje) => setAsociados((prev) => [...prev, mensaje])}
+            />
+          ))}
+        {proveedorFiltro === FILTRO_FANTASMA &&
+          (fantasmas ?? []).length === 0 &&
+          asociados.length > 0 && (
+            <div className="aviso aviso-ok">
+              No queda ningún producto con un proveedor inexistente. 🎉
+            </div>
+          )}
+        <div className="botonera" style={{ marginTop: 10 }}>
+          <button className="boton-principal" onClick={() => setCreando(true)}>
+            + Producto nuevo
+          </button>
+        </div>
+        <p className="silencio" style={{ marginTop: 8, marginBottom: 0 }}>
+          {verArchivados
+            ? 'Mostrando productos archivados'
+            : `${total ?? '…'} productos en el catálogo${filtro ? ` · ${DESCRIPCION_FILTRO[filtro]}` : ''}`}
+          {esOwner && (
+            <>
+              {' · '}
+              <button className="boton-chico" onClick={() => setVerArchivados(!verArchivados)}>
+                {verArchivados ? 'Ver catálogo activo' : 'Ver archivados'}
+              </button>
+            </>
+          )}
+        </p>
+      </div>
+
+      {esOwner && !verArchivados && resumen && (
+        <div className="aviso aviso-ojo" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{resumen}</span>
+          <button className="boton-chico" onClick={() => setVerAvisos(!verAvisos)} aria-expanded={verAvisos}>
+            {verAvisos ? 'Ocultar los avisos' : 'Ver los avisos'}
+          </button>
         </div>
       )}
-
-      {!verArchivados && (
+      {esOwner && !verArchivados && verAvisos && (
         <>
           <Alerta
             n={bajoCosto}
@@ -517,86 +546,87 @@ export default function Productos() {
         </>
       )}
 
-      <div className="tarjeta">
-        <input
-          value={consulta}
-          onChange={(e) => setConsulta(e.target.value)}
-          placeholder="Buscar por código o nombre…"
-          inputMode="search"
-          disabled={verArchivados}
-        />
-        <select
-          aria-label="Filtrar por proveedor"
-          style={{ marginTop: 8 }}
-          value={proveedorFiltro}
-          onChange={(e) => setProveedorFiltro(e.target.value)}
-          disabled={verArchivados}
-        >
-          <option value="">Todos los proveedores</option>
-          <option value={FILTRO_SIN_PROVEEDOR}>— Sin proveedor asignado —</option>
-          {cuantosFantasmas > 0 && (
-            <option value={FILTRO_FANTASMA}>
-              — Proveedor inexistente ({cuantosFantasmas}) —
-            </option>
-          )}
-          {(proveedores ?? [])
-            .filter((prov) => prov.activo !== false || prov.id === proveedorFiltro)
-            .map((prov) => (
-              <option key={prov.id} value={prov.id}>
-                {prov.nombre}
-                {prov.activo === false ? ' (inactivo)' : ''}
-              </option>
-            ))}
-        </select>
-        {proveedorFiltro === FILTRO_FANTASMA && (
-          <div className="aviso aviso-ojo" style={{ marginTop: 8, marginBottom: 0 }}>
-            Estos productos tienen cargado un proveedor cuya ficha no existe. No figuran como
-            "sin proveedor" y tampoco aparecen dentro de ningún proveedor, así que no se los
-            encuentra de otra forma. Entrá a cada uno y elegile el proveedor que corresponde.
-          </div>
-        )}
-        {proveedorFiltro === FILTRO_FANTASMA &&
-          asociados.map((mensaje, i) => (
-            <div className="aviso aviso-ok" key={i}>
-              {mensaje}
-            </div>
-          ))}
-        {proveedorFiltro === FILTRO_FANTASMA &&
-          (fantasmas ?? []).map((f) => (
-            <AsociarFantasma
-              key={f.nombre ?? 'sin-nombre'}
-              nombre={f.nombre}
-              productos={f.productos}
-              proveedores={proveedores ?? []}
-              onHecho={(mensaje) => setAsociados((prev) => [...prev, mensaje])}
-            />
-          ))}
-        {proveedorFiltro === FILTRO_FANTASMA &&
-          (fantasmas ?? []).length === 0 &&
-          asociados.length > 0 && (
-            <div className="aviso aviso-ok">
-              No queda ningún producto con un proveedor inexistente. 🎉
-            </div>
-          )}
-        <div className="botonera" style={{ marginTop: 10 }}>
-          <button className="boton-principal" onClick={() => setCreando(true)}>
-            + Producto nuevo
-          </button>
-        </div>
-        <p className="silencio" style={{ marginTop: 8, marginBottom: 0 }}>
-          {verArchivados
-            ? 'Mostrando productos archivados'
-            : `${total ?? '…'} productos en el catálogo${filtro ? ` · ${DESCRIPCION_FILTRO[filtro]}` : ''}`}
-          {esOwner && (
+      {esOwner && porResolver && (porResolver.sinCodigo > 0 || porResolver.deComodines > 0) && (
+        <div className="aviso aviso-ojo">
+          {porResolver.sinCodigo > 0 && (
             <>
-              {' · '}
-              <button className="boton-chico" onClick={() => setVerArchivados(!verArchivados)}>
-                {verArchivados ? 'Ver catálogo activo' : 'Ver archivados'}
-              </button>
+              <strong>{porResolver.sinCodigo}</strong>{' '}
+              {porResolver.sinCodigo === 1 ? 'venta se cargó' : 'ventas se cargaron'} sin código.{' '}
             </>
           )}
-        </p>
-      </div>
+          {porResolver.deComodines > 0 && (
+            <>
+              <strong>{porResolver.deComodines}</strong>{' '}
+              {porResolver.deComodines === 1 ? 'venta es' : 'ventas son'} de productos comodín
+              (sin proveedor, costo ni precio).{' '}
+            </>
+          )}
+          No dicen qué salió: no tienen margen ni mueven stock.{' '}
+          <Link to="/ventas-sin-codigo">Ver y resolver →</Link>
+        </div>
+      )}
+      {esOwner && solicitudes && solicitudes.length > 0 && (
+        <div className="tarjeta">
+          <p className="tarjeta-titulo">
+            {solicitudes.length} {solicitudes.length === 1 ? 'solicitud' : 'solicitudes'} de
+            archivado pendiente{solicitudes.length === 1 ? '' : 's'}
+          </p>
+          <ul className="lista">
+            {solicitudes.map((p) => (
+              <li className="item" key={p.codigo} style={{ alignItems: 'flex-start' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div className="item-titulo">{p.descripcion}</div>
+                  <div className="item-sub">
+                    {p.codigo} · pedido por {p.solicitudBorrado?.porNombre}
+                    {p.solicitudBorrado?.cuando
+                      ? ` · ${fechaLinda(new Date(p.solicitudBorrado.cuando).toISOString().slice(0, 10))}`
+                      : ''}
+                    {p.solicitudBorrado?.motivo ? ` · "${p.solicitudBorrado.motivo}"` : ''}
+                  </div>
+                  {/* Lo que hay que mirar antes de decidir: si queda
+                      stock, archivarlo es dejar de poder venderlo. */}
+                  <div className="item-sub">
+                    Se vende a {plata(p.precioVenta)} · costo {plata(p.precioCompra)} ·{' '}
+                    {p.stock === null || p.stock === undefined
+                      ? 'stock sin llevar'
+                      : `quedan ${p.stock}`}
+                    {precioBajoCosto(p) && (
+                      <span className="chip chip-alerta" style={{ marginLeft: 6 }}>
+                        BAJO COSTO
+                      </span>
+                    )}
+                  </div>
+                  {!p.descontinuado && (
+                    <p className="silencio" style={{ margin: '6px 0 0' }}>
+                      Si todavía queda stock para vender, conviene{' '}
+                      <button
+                        className="boton-chico"
+                        onClick={() => setEditando(p)}
+                        style={{ padding: '2px 6px', minHeight: 0 }}
+                      >
+                        marcarlo como descontinuado
+                      </button>{' '}
+                      en vez de archivarlo: deja de pedir costo nuevo pero se puede seguir
+                      vendiendo.
+                    </p>
+                  )}
+                </div>
+                <div className="botonera" style={{ flexShrink: 0 }}>
+                  <button className="boton-chico" onClick={() => rechazarSolicitud(p)}>
+                    Rechazar
+                  </button>
+                  <button
+                    className="boton-chico boton-peligro"
+                    onClick={() => aprobarSolicitud(p)}
+                  >
+                    Archivar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="tarjeta">
         {!resultados ? (
