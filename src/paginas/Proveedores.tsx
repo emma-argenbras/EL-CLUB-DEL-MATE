@@ -712,16 +712,15 @@ function DetalleProveedor({
                       <div className="item-sub">{p.codigo}</div>
                     </td>
                     <td className="num">
-                      <input
+                      <CostoEnLaTabla
                         // La key incluye el precio: si se actualiza desde afuera
-                        // (aumento en bloque), React vuelve a montar el input con
+                        // (aumento en bloque), React vuelve a montar el campo con
                         // el valor nuevo en vez de dejar el viejo pisado.
                         key={`${p.codigo}-${p.precioCompra ?? 'sin'}`}
-                        defaultValue={p.precioCompra ?? ''}
-                        placeholder="—"
-                        inputMode="decimal"
-                        style={{ width: 100, textAlign: 'right', padding: '6px 8px' }}
-                        onBlur={(e) => actualizarCosto(p.codigo, e.target.value)}
+                        codigo={p.codigo}
+                        descripcion={p.descripcion}
+                        costo={p.precioCompra ?? null}
+                        onGuardar={actualizarCosto}
                       />
                     </td>
                     <td>
@@ -1037,5 +1036,40 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
         </button>
       </div>
     </div>
+  )
+}
+
+/**
+ * El costo de un producto en la tabla del proveedor (28/11, COD-010): se
+ * ve en pesos y se guarda al salir del campo, solo si se escribió algo.
+ * Hasta ese día se guardaba en cada salida, aunque no se hubiera tocado:
+ * pasar por el campo renovaba la fecha de compra (y dejaba un renglón en
+ * el historial) sin que nadie hubiera revisado el costo. Escribir el mismo
+ * número sí la renueva: es confirmarlo.
+ */
+function CostoEnLaTabla({
+  codigo,
+  descripcion,
+  costo,
+  onGuardar,
+}: {
+  codigo: string
+  descripcion: string
+  costo: number | null
+  onGuardar: (codigo: string, texto: string) => void
+}) {
+  const inicial = costo != null ? String(costo) : ''
+  const [texto, setTexto] = useState(inicial)
+  return (
+    <CampoPlata
+      value={texto}
+      onChange={setTexto}
+      placeholder="—"
+      aria-label={`Costo de ${descripcion}`}
+      style={{ width: 110, textAlign: 'right', padding: '6px 8px' }}
+      onBlur={() => {
+        if (texto !== inicial) onGuardar(codigo, texto)
+      }}
+    />
   )
 }

@@ -3039,8 +3039,15 @@ argentino también donde se escribe, no solo donde se muestra.
   precio en pesos al lado), el monto de cada medio de pago (también el que se completa solo),
   el «paga con» del vuelto, el precio de la venta simple y el del cambio
   (`pruebas/e2e/plata-ticket.cjs`: la venta se guarda con los números de siempre).
-- **Lo que falta (compras):** el ingreso de mercadería y los costos de la tabla de un proveedor
-  (ese campo guarda al salir, con otro mecanismo).
+- **Cuarta parte, las compras:** el costo de cada renglón y el flete del ingreso de mercadería,
+  y la tabla de costos de un proveedor (`pruebas/e2e/plata-compras.cjs`). Ese costo se guarda
+  al salir del campo y **solo si se escribió algo**: hasta el 28/11 se guardaba en cada salida,
+  aunque no se hubiera tocado, y pasar por el campo renovaba la fecha de compra (y dejaba un
+  renglón en el historial) sin que nadie revisara el costo. Escribir el mismo número sí la
+  renueva: es confirmarlo.
+- **Al entrar al campo se selecciona el número.** El texto cambia de «$ 2.000» a «2000» y el
+  navegador perdía la selección: llegando con Tab y escribiendo, lo nuevo se agregaba al final
+  («20001500»). Lo encontró la prueba del ingreso de mercadería.
 
 Probado con 4 pruebas de cómo se ve (rotas a propósito de 4 maneras, las 4 en rojo; una
 necesitó el caso de un campo con solo espacios) y en el navegador contra los emuladores
@@ -3897,8 +3904,6 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 Lo que está pendiente de verdad, al 28/11/2026. Lo de arriba de la lista es lo que
 sigue.
 
-- [ ] **Los montos en pesos en el ingreso de mercadería y en la tabla de costos de un proveedor
-      (COD-010, lo que falta):** con `CampoPlata`, en una publicación aparte porque son compras.
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
       emulador reenvía tablas enteras y no sirve para el «con la app abierta». Y dos cosas para

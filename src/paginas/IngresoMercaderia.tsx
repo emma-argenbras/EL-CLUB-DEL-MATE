@@ -27,6 +27,7 @@ import { useSinGuardar } from '../lib/sinGuardar'
 import { estaAlMando } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import BuscadorProducto from '../componentes/BuscadorProducto'
+import CampoPlata from '../componentes/CampoPlata'
 
 /**
  * Ingreso de mercaderia (puntos 10 y 11 del pedido del 06/11): lo que
@@ -420,11 +421,10 @@ export default function IngresoMercaderia() {
                       </div>
                       <div className="campo">
                         <label htmlFor={`ing-costo-${i}`}>Costo c/u</label>
-                        <input
+                        <CampoPlata
                           id={`ing-costo-${i}`}
-                          inputMode="decimal"
                           value={l.costoUnitario}
-                          onChange={(e) => cambiarLinea(l.codigo, { costoUnitario: e.target.value })}
+                          onChange={(texto) => cambiarLinea(l.codigo, { costoUnitario: texto })}
                           placeholder="0"
                         />
                       </div>
@@ -472,13 +472,7 @@ export default function IngresoMercaderia() {
               <div className="grilla grilla-2" style={{ marginTop: 8 }}>
                 <div className="campo">
                   <label htmlFor="ing-flete">Cuánto salió el flete</label>
-                  <input
-                    id="ing-flete"
-                    inputMode="decimal"
-                    value={flete}
-                    onChange={(e) => setFlete(e.target.value)}
-                    placeholder="0"
-                  />
+                  <CampoPlata id="ing-flete" value={flete} onChange={setFlete} placeholder="0" />
                 </div>
                 <div className="campo">
                   <label htmlFor="ing-transporte">Transporte</label>
