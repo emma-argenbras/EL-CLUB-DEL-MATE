@@ -3019,6 +3019,28 @@ Probado también con 8 pruebas de la búsqueda, rotas a propósito de 12 maneras
 (dos necesitaron un caso más: el exacto que por nombre iría después, y el nombre que empieza
 contra el que solo lo contiene).
 
+## Los montos se ven en pesos en los campos: primera parte (28/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-010): que todo lo que sea plata se lea en formato
+argentino también donde se escribe, no solo donde se muestra.
+
+- **`componentes/CampoPlata.tsx`**: mientras se escribe muestra lo escrito, tal cual; al salir
+  del campo se ve «$ 1.234.567», o «$ 1.234,56» con centavos (`plataDelCampo` en
+  `lib/formato.ts`). **Lo guardado no cambia**: el valor sigue siendo el texto escrito y cada
+  pantalla lo lee como siempre con `leerNumero`, que ya entendía puntos de miles, coma decimal
+  y el signo. Lo que no se entiende como número se muestra tal cual, para que se vea el error.
+- **Dónde, en esta parte:** el precio de compra y de venta de la ficha del producto, el monto de
+  un gasto, de un vencimiento y de su pago, el sueldo acordado, el pago a un proveedor, el pase
+  de la caja grande y el costo nuevo de la revisión de costos.
+- **Lo que falta (segunda parte, de a uno porque son ventas y compras):** la Caja (egresos,
+  arqueo), el ticket, el cambio, el ingreso de mercadería y los costos de la tabla de un
+  proveedor (ese campo guarda al salir, con otro mecanismo).
+
+Probado con 4 pruebas de cómo se ve (rotas a propósito de 4 maneras, las 4 en rojo; una
+necesitó el caso de un campo con solo espacios) y en el navegador contra los emuladores
+(`pruebas/e2e/campos-plata.cjs`): se escribe, se ve en pesos al salir, vuelve al número al
+entrar, y lo que se guarda en la base es el número.
+
 ## Avisos que no se iban, y el mate con «Resueltas» (28/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-006): en el Panel y en la campana seguían apareciendo
@@ -3869,6 +3891,9 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 Lo que está pendiente de verdad, al 28/11/2026. Lo de arriba de la lista es lo que
 sigue.
 
+- [ ] **Los montos en pesos en los campos de la Caja, el ticket, el cambio y el ingreso de
+      mercadería (COD-010, segunda parte):** con `CampoPlata`, de a una pantalla por
+      publicación porque son ventas y compras.
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Y dos cosas que pesan al abrir la app
       y que conviene cambiar de a una, de noche: la subida inicial pregunta al servidor la lista

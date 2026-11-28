@@ -26,6 +26,7 @@ import {
   type TipoMovimiento,
 } from '../db/db'
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
+import CampoPlata from '../componentes/CampoPlata'
 
 export default function Gastos() {
   const perfil = useSesion().perfil
@@ -400,13 +401,7 @@ function FormularioGasto({
         </div>
         <div className="campo">
           <label htmlFor="g-monto">Monto</label>
-          <input
-            id="g-monto"
-            inputMode="decimal"
-            value={monto}
-            onChange={(e) => setMonto(e.target.value)}
-            placeholder="0"
-          />
+          <CampoPlata id="g-monto" value={monto} onChange={setMonto} placeholder="0" />
         </div>
       </div>
 

@@ -33,6 +33,7 @@ import {
 import { nubeConfigurada } from '../sync/config'
 import { ETIQUETA_ROL, puedeDefinirSueldos, puedeTocarUsuarioConRol, tieneMiSueldo } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
+import CampoPlata from '../componentes/CampoPlata'
 
 export const MOTIVO_SUELDOS = 'Ordenado desde Sueldos'
 
@@ -705,14 +706,7 @@ function TarjetaPersona({
               <label htmlFor={`sueldo-${persona.id}`}>
                 {cada === 'semana' ? 'Monto por semana' : 'Sueldo por mes'}
               </label>
-              <input
-                id={`sueldo-${persona.id}`}
-                inputMode="decimal"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                placeholder="0"
-                autoFocus
-              />
+              <CampoPlata id={`sueldo-${persona.id}`} value={monto} onChange={setMonto} placeholder="0" autoFocus />
             </div>
             <div className="campo">
               <label htmlFor={`desde-${persona.id}`}>

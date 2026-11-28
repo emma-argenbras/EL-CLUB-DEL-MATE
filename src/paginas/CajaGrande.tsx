@@ -6,6 +6,7 @@ import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, mesActualISO, pl
 import { cajaVirtual, saldoDeCuenta } from '../lib/cajaGrande'
 import ArqueoCaja from '../componentes/ArqueoCaja'
 import { useSesion } from '../sync/useSesion'
+import CampoPlata from '../componentes/CampoPlata'
 
 /**
  * La caja grande, con su saldo (punto 13 del pedido del 06/11).
@@ -197,7 +198,7 @@ export default function CajaGrande() {
             </div>
             <div className="campo">
               <label htmlFor="monto-pase">Monto</label>
-              <input id="monto-pase" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="0" />
+              <CampoPlata id="monto-pase" value={monto} onChange={setMonto} placeholder="0" />
             </div>
           </div>
           <button className="boton-principal" onClick={() => void guardarPase()} disabled={(leerNumero(monto) ?? 0) <= 0}>

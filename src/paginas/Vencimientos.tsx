@@ -33,6 +33,7 @@ import {
 import { duenosParaRetiro } from '../lib/sueldos'
 import { fechaLinda, hoyISO, leerNumero, plata } from '../lib/formato'
 import { useCambiosSinGuardar } from '../lib/sinGuardar'
+import CampoPlata from '../componentes/CampoPlata'
 
 /**
  * La agenda de pagos que se repiten (punto 18 del pedido del 06/11). La
@@ -352,7 +353,7 @@ function PagarVencimiento({
       <div className="grilla grilla-2">
         <div className="campo">
           <label htmlFor={`pv-monto-${v.id}`}>Cuánto se pagó ({queSePaga})</label>
-          <input id={`pv-monto-${v.id}`} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} />
+          <CampoPlata id={`pv-monto-${v.id}`} value={monto} onChange={setMonto} />
         </div>
         <div className="campo">
           <label htmlFor={`pv-fecha-${v.id}`}>Fecha</label>
@@ -484,7 +485,7 @@ function FormularioVencimiento({
         </div>
         <div className="campo">
           <label htmlFor="v-monto">{enCuotas ? 'Monto de cada cuota (aprox.)' : 'Monto aproximado'}</label>
-          <input id="v-monto" inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} placeholder="Opcional" />
+          <CampoPlata id="v-monto" value={monto} onChange={setMonto} placeholder="Opcional" />
         </div>
       </div>
       <div className="grilla grilla-2">
