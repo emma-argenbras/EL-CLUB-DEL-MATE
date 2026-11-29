@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { db, productoVisible, type Producto } from '../db/db'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, type Producto } from '../db/db'
 import { normalizar, plata } from '../lib/formato'
+import { buscarEnCatalogo, prepararCatalogo } from '../lib/buscarProductos'
 import { esComodin, problemaDescripcionSuelta } from '../lib/ventaSinCodigo'
 
 interface Props {
@@ -31,6 +33,9 @@ function productoSuelto(descripcion: string): Producto {
   }
 }
 
+/** El catálogo de la última vez que se leyó, para el próximo buscador que se abra. */
+let ultimaLectura: Producto[] | undefined
+
 /**
  * Buscador de productos por codigo o por nombre.
  * Sirve escribir "mate calabaza" o el codigo exacto: si el codigo
@@ -38,7 +43,6 @@ function productoSuelto(descripcion: string): Producto {
  */
 export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
   const [texto, setTexto] = useState('')
-  const [resultados, setResultados] = useState<Producto[]>([])
   const [abierto, setAbierto] = useState(false)
   const [marcado, setMarcado] = useState(0)
   const contenedor = useRef<HTMLDivElement>(null)
@@ -48,41 +52,15 @@ export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
     if (autoFoco) entrada.current?.focus()
   }, [autoFoco])
 
-  useEffect(() => {
-    const consulta = normalizar(texto)
-    if (consulta.length < 2) {
-      setResultados([])
-      return
-    }
-    let cancelado = false
-    const partes = consulta.split(/\s+/).filter(Boolean)
-
-    db.productos
-      .filter(
-        (p) =>
-          p.activo !== false &&
-          productoVisible(p) &&
-          partes.every((parte) => p.busqueda.includes(parte)),
-      )
-      .limit(25)
-      .toArray()
-      .then((encontrados) => {
-        if (cancelado) return
-        // Primero el codigo exacto, despues los que empiezan igual.
-        encontrados.sort((a, b) => {
-          const exactoA = normalizar(a.codigo) === consulta ? 0 : 1
-          const exactoB = normalizar(b.codigo) === consulta ? 0 : 1
-          if (exactoA !== exactoB) return exactoA - exactoB
-          return a.descripcion.localeCompare(b.descripcion, 'es')
-        })
-        setResultados(encontrados)
-        setMarcado(0)
-      })
-
-    return () => {
-      cancelado = true
-    }
-  }, [texto])
+  // El catálogo se lee una vez, y otra solo si cambia algo; cada tecla busca
+  // en memoria (28/11, ver lib/buscarProductos.ts).
+  // Mientras se lee de nuevo (al volver a abrir el buscador después de una
+  // venta), se busca en la última lectura: no se espera para escribir.
+  const leidos = useLiveQuery(() => db.productos.toArray(), [])
+  if (leidos) ultimaLectura = leidos
+  const productos = leidos ?? ultimaLectura
+  const catalogo = useMemo(() => prepararCatalogo(productos ?? []), [productos])
+  const resultados = useMemo(() => buscarEnCatalogo(catalogo, texto), [catalogo, texto])
 
   useEffect(() => {
     function afuera(evento: MouseEvent) {
@@ -97,7 +75,6 @@ export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
   function elegir(producto: Producto) {
     onElegir(producto)
     setTexto('')
-    setResultados([])
     setAbierto(false)
     entrada.current?.focus()
   }
@@ -127,6 +104,7 @@ export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
         value={texto}
         onChange={(e) => {
           setTexto(e.target.value)
+          setMarcado(0)
           setAbierto(true)
         }}
         onFocus={() => setAbierto(true)}
@@ -158,7 +136,7 @@ export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
           ))}
         </div>
       )}
-      {abierto && texto.length >= 2 && resultados.length === 0 && (
+      {abierto && normalizar(texto).length >= 2 && productos !== undefined && resultados.length === 0 && (
         <div className="sugerencias">
           <div className="sugerencia silencio">Sin resultados para “{texto}”</div>
           {/* La descripcion tiene que decir que es: «saldos» o «varios»
