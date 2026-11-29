@@ -3032,9 +3032,12 @@ argentino también donde se escribe, no solo donde se muestra.
 - **Dónde, en esta parte:** el precio de compra y de venta de la ficha del producto, el monto de
   un gasto, de un vencimiento y de su pago, el sueldo acordado, el pago a un proveedor, el pase
   de la caja grande y el costo nuevo de la revisión de costos.
-- **Lo que falta (segunda parte, de a uno porque son ventas y compras):** la Caja (egresos,
-  arqueo), el ticket, el cambio, el ingreso de mercadería y los costos de la tabla de un
-  proveedor (ese campo guarda al salir, con otro mecanismo).
+- **Segunda parte:** el monto de un egreso de la Caja (`pruebas/e2e/plata-egreso.cjs`). Las
+  monedas del arqueo quedan como están: ya muestran su subtotal en pesos al lado, y el campo se
+  lee en cada tecla, así que con el formato no se podrían escribir los centavos con coma.
+- **Lo que falta (de a uno porque son ventas y compras):** el precio de una venta en la Caja, el
+  ticket, el cambio, el ingreso de mercadería y los costos de la tabla de un proveedor (ese
+  campo guarda al salir, con otro mecanismo).
 
 Probado con 4 pruebas de cómo se ve (rotas a propósito de 4 maneras, las 4 en rojo; una
 necesitó el caso de un campo con solo espacios) y en el navegador contra los emuladores
@@ -3891,8 +3894,8 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 Lo que está pendiente de verdad, al 28/11/2026. Lo de arriba de la lista es lo que
 sigue.
 
-- [ ] **Los montos en pesos en los campos de la Caja, el ticket, el cambio y el ingreso de
-      mercadería (COD-010, segunda parte):** con `CampoPlata`, de a una pantalla por
+- [ ] **Los montos en pesos en el precio de una venta, el ticket, el cambio y el ingreso de
+      mercadería (COD-010, lo que falta):** con `CampoPlata`, de a una pantalla por
       publicación porque son ventas y compras.
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
