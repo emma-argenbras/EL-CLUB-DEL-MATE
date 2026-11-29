@@ -5,11 +5,13 @@ import { CLAVE_ULTIMA_SYNC } from '../sync/motor'
 import { hoyISO, mesActualISO } from './formato'
 import {
   auditar,
+  diferenciasDeLosCierres,
   hallazgosVisibles,
   type DatosAuditoria,
   type Hallazgo,
 } from './auditoria'
 import { alCambiarElDia, crearAuditoriaCompartida, tocaLasTablas } from './auditoriaCompartida'
+import { seguirLosResueltos, vistosBuenosDelMes, type AvisoResuelto } from './avisosResueltos'
 import { seccionesVisibles } from '../sync/sesion'
 import { obtenerEstadoNube, suscribirseAEstadoNube } from '../sync/estado'
 import { useSesion } from '../sync/useSesion'
@@ -44,6 +46,8 @@ export interface ResultadoAuditoria {
   hallazgos: Hallazgo[]
   /** Cuantos hay guardados para mas adelante. */
   pospuestos: number
+  /** Lo resuelto que esta persona puede ver, lo más nuevo primero (COD-006). */
+  resueltos: AvisoResuelto[]
   /**
    * Lo que se le paso al motor. La revision completa lo usa para saber
    * que controles no se pudieron correr, que es distinto de que hayan
@@ -130,6 +134,8 @@ interface Calculado {
   entrada: DatosAuditoria
   todos: Hallazgo[]
   silenciados: Set<string>
+  /** Lo resuelto (COD-006): los vistos buenos del mes y lo que este aparato vio irse. */
+  resueltos: AvisoResuelto[]
 }
 
 /** Del estado de la nube, solo lo que el control usa. */
@@ -162,7 +168,11 @@ const auditoriaCompartida = crearAuditoriaCompartida<Leidos, Calculado>(
         mes: d.mes,
         idsRetenidos: new Set(nube.retenidos.map((t) => t.id)),
       }
-      return { entrada, todos: auditar(entrada), silenciados: d.silenciados }
+      const todos = auditar(entrada)
+      const resueltos = [...vistosBuenosDelMes(diferenciasDeLosCierres(entrada)), ...seguirLosResueltos(todos, Date.now())].sort(
+        (a, b) => b.cuando - a.cuando,
+      )
+      return { entrada, todos, silenciados: d.silenciados, resueltos }
     },
     escucharDatos: (alCambiar) => {
       const oyente = (partes: Record<string, unknown>) => {
@@ -208,12 +218,13 @@ export function useAuditoria(): ResultadoAuditoria {
   const calculado = useSyncExternalStore(auditoriaCompartida.suscribir, auditoriaCompartida.obtener)
 
   return useMemo(() => {
-    if (!calculado) return { cargando: true, hallazgos: [], pospuestos: 0, datos: undefined }
+    if (!calculado) return { cargando: true, hallazgos: [], pospuestos: 0, resueltos: [], datos: undefined }
     const mios = hallazgosVisibles(calculado.todos, esOwner, secciones)
     return {
       cargando: false,
       hallazgos: mios.filter((h) => !calculado.silenciados.has(h.id)),
       pospuestos: mios.filter((h) => calculado.silenciados.has(h.id)).length,
+      resueltos: hallazgosVisibles(calculado.resueltos, esOwner, secciones),
       // La revision completa lo necesita para saber que controles no
       // se pudieron correr (por ejemplo, la nube sin configurar).
       datos: calculado.entrada,

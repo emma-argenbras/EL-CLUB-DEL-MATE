@@ -208,7 +208,7 @@ export default function App() {
           <NavLink to="/ayuda" className="boton-ayuda" aria-label="Ayuda">
             ?
           </NavLink>
-          {/* La campana es el resumen de los pendientes del negocio. En
+          {/* El mate de arriba (la campana hasta el 28/11) es el resumen de los pendientes del negocio. En
               el celular del salon no es informacion util: nadie va a
               resolver un costo vencido entre dos clientes, y el numerito
               rojo arriba de todo es exactamente el ruido que este modo

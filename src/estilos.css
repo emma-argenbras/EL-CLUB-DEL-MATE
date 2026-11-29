@@ -116,6 +116,16 @@ body {
   padding: 0 3px;
 }
 
+/* Las dos pestañas del mate (28/11): «Por resolver» y «Resueltas». */
+.pestanas-avisos {
+  padding: 10px 12px 0;
+  margin-bottom: 0;
+}
+
+.notificacion.resuelta .item-titulo {
+  color: var(--tinta-suave);
+}
+
 .panel-notificaciones {
   position: absolute;
   top: calc(100% + 8px);

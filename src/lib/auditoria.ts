@@ -66,6 +66,11 @@ export interface Hallazgo {
   soloOwner?: boolean
   /** Sin esa seccion habilitada no lo puede resolver, asi que no se le muestra. */
   requiereSeccion?: SeccionId
+  /**
+   * Solo para quien no está al mando (28/11): quien está al mando ve lo
+   * mismo en otro aviso, con lo que tiene que hacer él.
+   */
+  soloEquipo?: boolean
 }
 
 export interface DatosAuditoria {
@@ -132,6 +137,26 @@ function diasEntre(a: string, b: string): number {
   return Math.round((otro - uno) / 86400000)
 }
 
+
+/**
+ * Cada turno cerrado del mes con su diferencia de caja (lo contado menos
+ * lo que debería haber). Solo los que no dieron justo.
+ */
+export function diferenciasDeLosCierres(datos: DatosAuditoria): { jornada: Jornada; diferencia: number }[] {
+  const resultado: { jornada: Jornada; diferencia: number }[] = []
+  for (const jornada of datos.jornadas) {
+    if (jornada.estado !== 'cerrado' || !jornada.fecha.startsWith(datos.mes) || !jornada.arqueoCierre) continue
+    const resumen = resumirJornada(
+      jornada.cajaInicial,
+      datos.ventasPorJornada.get(jornada.id) ?? [],
+      datos.movimientosPorJornada.get(jornada.id) ?? [],
+    )
+    const diferencia = totalArqueo(jornada.arqueoCierre) - resumen.cierreEsperado
+    if (diferencia !== 0) resultado.push({ jornada, diferencia })
+  }
+  return resultado
+}
+
 function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   // --- Turnos que quedaron abiertos de dias anteriores ---
   const abiertosViejos = datos.jornadas
@@ -185,65 +210,46 @@ function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   }
 
   // --- Diferencias de caja en los cierres del mes ---
-  const cerradasDelMes = datos.jornadas.filter(
-    (j) => j.estado === 'cerrado' && j.fecha.startsWith(datos.mes) && j.arqueoCierre,
-  )
-  let conDiferencia = 0
-  let sumaAbsoluta = 0
-  let peor: { jornada: Jornada; diferencia: number } | null = null
-  let sinVistoBueno = 0
-  let sumaSinVistoBueno = 0
-
-  for (const jornada of cerradasDelMes) {
-    const resumen = resumirJornada(
-      jornada.cajaInicial,
-      datos.ventasPorJornada.get(jornada.id) ?? [],
-      datos.movimientosPorJornada.get(jornada.id) ?? [],
-    )
-    const diferencia = totalArqueo(jornada.arqueoCierre) - resumen.cierreEsperado
-    if (diferencia === 0) continue
-    conDiferencia++
-    sumaAbsoluta += Math.abs(diferencia)
-    if (!peor || Math.abs(diferencia) > Math.abs(peor.diferencia)) peor = { jornada, diferencia }
-    if (!jornada.cierreAutorizado) {
-      sinVistoBueno++
-      sumaSinVistoBueno += Math.abs(diferencia)
-    }
-  }
-
   // Una diferencia que el dueño ya miro y dio por buena deja de ser un
   // pendiente: sigue existiendo, pero ya tiene dueño. Lo que hay que
-  // reclamar es la que todavia nadie reviso.
-  if (sinVistoBueno > 0) {
+  // reclamar es la que todavia nadie reviso. Hasta el 28/11 el aviso del
+  // equipo («N cierres con diferencia este mes») las contaba igual y no se
+  // iba en todo el mes (COD-006); ahora las revisadas están en «Resueltas»,
+  // con quién y cuándo (ver lib/avisosResueltos.ts).
+  const sinRevisar = diferenciasDeLosCierres(datos).filter((c) => !c.jornada.cierreAutorizado)
+  if (sinRevisar.length > 0) {
+    const suma = sinRevisar.reduce((t, c) => t + Math.abs(c.diferencia), 0)
+    const peor = sinRevisar.reduce((a, b) => (Math.abs(b.diferencia) > Math.abs(a.diferencia) ? b : a))
+    const signo = peor.diferencia > 0 ? '+' : ''
+    const laMasGrande = `La más grande fue el ${peor.jornada.fecha} (${signo}${plata(peor.diferencia)}): si sobra puede haber una venta sin cargar, si falta un egreso sin registrar.`
     hallazgos.push({
       id: 'caja-cierres-sin-visto-bueno',
       modulo: 'caja',
       nivel: 'importante',
-      titulo: `${sinVistoBueno} ${plural(sinVistoBueno, 'cierre con diferencia espera', 'cierres con diferencia esperan')} tu visto bueno`,
-      detalle: `Suman ${plata(sumaSinVistoBueno)}. Darles el visto bueno no cambia la diferencia: deja la constancia de que la miró un dueño, con quién y cuándo.`,
+      titulo: `${sinRevisar.length} ${plural(sinRevisar.length, 'cierre con diferencia espera', 'cierres con diferencia esperan')} tu visto bueno`,
+      detalle: `Suman ${plata(suma)}. ${laMasGrande} Darles el visto bueno no cambia la diferencia: deja la constancia de que la miró un dueño, con quién y cuándo.`,
       comoSeResuelve:
         'Entrá a Caja: arriba de todo están los cierres pendientes, con lo que anotó quien cerró el turno.',
       ruta: '/caja',
-      cantidad: sinVistoBueno,
-      monto: sumaSinVistoBueno,
+      cantidad: sinRevisar.length,
+      monto: suma,
       soloOwner: true,
       requiereSeccion: 'caja',
     })
-  }
-
-  if (peor && conDiferencia > 0) {
-    const signo = peor.diferencia > 0 ? '+' : ''
+    // Lo mismo, para el equipo: buscar lo que quedó sin anotar.
     hallazgos.push({
       id: 'caja-diferencias',
       modulo: 'caja',
-      nivel: sumaAbsoluta >= 20000 ? 'importante' : 'aviso',
-      titulo: `${conDiferencia} ${plural(conDiferencia, 'cierre con diferencia', 'cierres con diferencia')} de caja este mes`,
-      detalle: `Suman ${plata(sumaAbsoluta)} de diferencia. La más grande fue el ${peor.jornada.fecha} (${signo}${plata(peor.diferencia)}): si sobra puede haber una venta sin cargar, si falta un egreso sin registrar.`,
-      comoSeResuelve: 'Revisá esos turnos en Caja y buscá la venta o el egreso que quedó sin anotar.',
+      nivel: suma >= 20000 ? 'importante' : 'aviso',
+      titulo: `${sinRevisar.length} ${plural(sinRevisar.length, 'cierre con diferencia', 'cierres con diferencia')} de caja sin revisar este mes`,
+      detalle: `Suman ${plata(suma)} de diferencia. ${laMasGrande}`,
+      comoSeResuelve:
+        'Revisá esos turnos en Caja y buscá la venta o el egreso que quedó sin anotar. Cuando un dueño le da el visto bueno, pasa a «Resueltas».',
       ruta: '/caja',
-      cantidad: conDiferencia,
-      monto: sumaAbsoluta,
+      cantidad: sinRevisar.length,
+      monto: suma,
       requiereSeccion: 'caja',
+      soloEquipo: true,
     })
   }
 
@@ -671,7 +677,11 @@ function auditarVentas(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
     nivel: 'importante',
     titulo: `${sinCosto.length} ${plural(sinCosto.length, 'venta del mes no tiene', 'ventas del mes no tienen')} costo cargado`,
     detalle: `Son ${plata(monto)} que entran completos como ganancia en el reporte, así que el margen del mes sale más alto de lo real.`,
-    comoSeResuelve: 'Cargá el precio de compra de esos productos en Productos; el reporte se corrige solo.',
+    // Hasta el 28/11 decía que cargando el costo «el reporte se corrige
+    // solo», y no: cada venta guarda el costo que había al venderse, así
+    // que el aviso seguía todo el mes (COD-006).
+    comoSeResuelve:
+      'Cargá el precio de compra de esos productos en Productos: así las próximas ventas ya salen con costo. Las que ya se hicieron guardan el costo que había al venderse (ninguno), así que este aviso sigue hasta fin de mes. Completarles el costo es una decisión que está pendiente con Emmanuel.',
     ruta: '/reportes',
     cantidad: sinCosto.length,
     monto,
@@ -840,16 +850,12 @@ function auditarGastos(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   const enLaAgenda = new Set<string>(
     (datos.vencimientos ?? []).filter((v) => v.activo !== false).map((v) => v.categoria),
   )
-  const categoriasDelMes = new Set(
-    datos.movimientos
-      .filter((m) => m.tipo === 'GASTO_CAJA_GRANDE' && m.categoria)
-      .map((m) => m.categoria as string),
-  )
-  const categoriasMesAnterior = new Set(
-    datos.movimientosMesAnterior
-      .filter((m) => m.tipo === 'GASTO_CAJA_GRANDE' && m.categoria)
-      .map((m) => m.categoria as string),
-  )
+  // Lo pagado desde la caja grande y lo pagado del cajón del turno (un
+  // sueldo, por ejemplo). Hasta el 28/11 miraba solo la caja grande, y un
+  // gasto pagado del cajón seguía reclamándose todo el mes (COD-006).
+  const esGasto = (m: Movimiento) => (m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA') && !!m.categoria
+  const categoriasDelMes = new Set(datos.movimientos.filter(esGasto).map((m) => m.categoria as string))
+  const categoriasMesAnterior = new Set(datos.movimientosMesAnterior.filter(esGasto).map((m) => m.categoria as string))
 
   // Solo se avisa por lo que efectivamente se pago el mes pasado: asi no
   // reclama un gasto que este negocio no tiene.
@@ -968,13 +974,14 @@ export function auditar(datosCompletos: DatosAuditoria): Hallazgo[] {
  * numeros de ganancia si es empleado, y sin las secciones que tenga
  * apagadas. Mostrarle algo que no puede arreglar solo genera ruido.
  */
-export function hallazgosVisibles(
-  hallazgos: Hallazgo[],
+export function hallazgosVisibles<T extends Pick<Hallazgo, 'soloOwner' | 'requiereSeccion' | 'soloEquipo'>>(
+  hallazgos: T[],
   esOwner: boolean,
   secciones: SeccionId[],
-): Hallazgo[] {
+): T[] {
   return hallazgos.filter((h) => {
     if (h.soloOwner && !esOwner) return false
+    if (h.soloEquipo && esOwner) return false
     if (h.requiereSeccion && !esOwner && !secciones.includes(h.requiereSeccion)) return false
     return true
   })
@@ -1011,6 +1018,8 @@ export const CONTROLES: {
   bien: string
   soloOwner?: boolean
   requiereSeccion?: SeccionId
+  /** Como en el hallazgo: quien está al mando lo ve en otro control. */
+  soloEquipo?: boolean
   /**
    * Cuando devuelve true, el control no se pudo correr. Un control que
    * no corrio NO es un control que dio bien: mostrarlo con un tilde
@@ -1032,8 +1041,9 @@ export const CONTROLES: {
     id: 'caja-diferencias',
     modulo: 'caja',
     que: 'Que la caja contada al cerrar coincida con lo que debería haber',
-    bien: 'Todos los cierres del mes dieron exactos',
+    bien: 'No hay diferencias de caja sin revisar en el mes',
     requiereSeccion: 'caja',
+    soloEquipo: true,
   },
   {
     id: 'caja-pedidos-cierre',
@@ -1271,6 +1281,7 @@ export function revisionCompleta(
   const porId = new Map(hallazgos.map((h) => [h.id, h]))
   return CONTROLES.filter((c) => {
     if (c.soloOwner && !esOwner) return false
+    if (c.soloEquipo && esOwner) return false
     if (c.requiereSeccion && secciones && !secciones.includes(c.requiereSeccion)) return false
     return true
   }).map((c) => {
