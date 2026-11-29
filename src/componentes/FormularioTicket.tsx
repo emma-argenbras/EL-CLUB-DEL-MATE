@@ -10,7 +10,7 @@ import {
   type RenglonTicket,
 } from '../db/ticket'
 import { sinStock } from '../lib/calculos'
-import { horaAhora, leerNumero, plata } from '../lib/formato'
+import { horaAhora, leerNumero, plata, plataDelCampo } from '../lib/formato'
 import { useSinGuardar } from '../lib/sinGuardar'
 import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, recargoDe } from '../lib/tarjetas'
 import {
@@ -20,6 +20,7 @@ import {
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
 import MasVendidos from './MasVendidos'
+import CampoPlata from './CampoPlata'
 
 /**
  * Cargar un ticket en Caja: un cliente que se lleva varios productos y
@@ -274,11 +275,10 @@ export default function FormularioTicket({
                     <label htmlFor={`pago-monto-${p.clave}`}>
                       {p.auto && pagos.length > 1 ? 'Monto (lo que falta)' : 'Monto'}
                     </label>
-                    <input
+                    <CampoPlata
                       id={`pago-monto-${p.clave}`}
-                      inputMode="decimal"
                       value={p.auto ? String(montoAuto) : p.monto}
-                      onChange={(e) => cambiarPago(p.clave, { monto: e.target.value, auto: false })}
+                      onChange={(texto) => cambiarPago(p.clave, { monto: texto, auto: false })}
                       placeholder="0"
                     />
                   </div>
@@ -334,13 +334,7 @@ export default function FormularioTicket({
           {efectivo > 0 && (
             <div className="campo" style={{ marginTop: 12 }}>
               <label htmlFor="paga-con">Paga con (para el vuelto)</label>
-              <input
-                id="paga-con"
-                inputMode="decimal"
-                value={pagaCon}
-                onChange={(e) => setPagaCon(e.target.value)}
-                placeholder={String(efectivo)}
-              />
+              <CampoPlata id="paga-con" value={pagaCon} onChange={setPagaCon} placeholder={plataDelCampo(String(efectivo))} />
               {conCuanto > 0 && (
                 <div className={vuelto < 0 ? 'item-sub negativo' : 'item-sub'}>
                   {vuelto >= 0 ? (
@@ -563,12 +557,11 @@ function RenglonDelTicket({
             </button>
           </div>
           <label className="ticket-precio">
-            <span className="silencio">c/u $</span>
-            <input
+            <span className="silencio">c/u</span>
+            <CampoPlata
               aria-label={`Precio unitario de ${producto.descripcion}`}
-              inputMode="decimal"
               value={linea.precio}
-              onChange={(e) => onCambiar({ precio: e.target.value })}
+              onChange={(texto) => onCambiar({ precio: texto })}
               placeholder="0"
             />
           </label>
@@ -590,11 +583,10 @@ function RenglonDelTicket({
         </div>
         <div className="campo">
           <label htmlFor={`precio-${linea.clave}`}>Precio unitario</label>
-          <input
+          <CampoPlata
             id={`precio-${linea.clave}`}
-            inputMode="decimal"
             value={linea.precio}
-            onChange={(e) => onCambiar({ precio: e.target.value })}
+            onChange={(texto) => onCambiar({ precio: texto })}
             placeholder="0"
           />
         </div>

@@ -9,6 +9,7 @@ import {
 import { horaAhora, leerNumero, plata } from '../lib/formato'
 import { useSinGuardar } from '../lib/sinGuardar'
 import BuscadorProducto from './BuscadorProducto'
+import CampoPlata from './CampoPlata'
 
 /**
  * Cargar un cambio de producto en Caja: lo que trae el cliente, lo que
@@ -205,12 +206,7 @@ function Lado({
             </div>
             <div className="campo">
               <label>{etiquetaPrecio}</label>
-              <input
-                inputMode="decimal"
-                value={precio}
-                onChange={(e) => setPrecio(e.target.value)}
-                placeholder="0"
-              />
+              <CampoPlata value={precio} onChange={setPrecio} placeholder="0" />
             </div>
           </div>
         </>
