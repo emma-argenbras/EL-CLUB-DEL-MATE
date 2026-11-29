@@ -1,0 +1,40 @@
+// Aumentar los costos solo a los productos elegidos (28/11, pedido de Sandra).
+// La encargada destilda dos productos del proveedor, aplica el aumento y se
+// mira qué quedó en el servidor y en el historial. Montos inventados.
+const { chromium } = require('playwright')
+const A = require('./ayudas.cjs')
+const CAP = A.CAPTURAS
+const hoy = A.dia(0)
+const prod = (codigo, desc, costo, extra = {}) => ({ id: codigo, codigo, descripcion: desc, proveedor: 'PROVEEDOR A', proveedorId: 'prov-a', fechaCompra: costo == null ? null : '2026-10-01', precioCompra: costo, rentabilidad: 1.3, precioVenta: 2000, fechaPrecioVenta: hoy, busqueda: `${codigo.toLowerCase()} ${desc.toLowerCase()}`, stock: 5, activo: true, ...extra })
+
+;(async () => {
+  const sandra = await A.crearUsuario('sandra@prueba.test')
+  await A.poner(`usuarios/${sandra}`, { id: sandra, email: 'sandra@prueba.test', nombre: 'Sandra', rol: 'encargado', activo: true })
+  await A.sembrar('proveedores', [{ id: 'prov-a', nombre: 'PROVEEDOR A', activo: true, contacto: null, notas: null, alias: [] }])
+  await A.sembrar('productos', [prod('A1', 'MATE UNO', 1000), prod('A2', 'MATE DOS', 2000), prod('A3', 'MATE TRES', 1500), prod('A4', 'MATE CUATRO', 500), prod('A5', 'MATE SIN COSTO', null)])
+  const b = await chromium.launch()
+  const p = await A.entrar(await b.newContext({ timezoneId: 'America/Argentina/Cordoba', locale: 'es-AR', viewport: { width: 1280, height: 900 } }), 'sandra@prueba.test')
+  const preguntas = []
+  p.on('dialog', async (d) => { preguntas.push(d.message()); await d.accept() })
+  await p.goto(A.URL + '#/proveedores?ver=prov-a'); await p.waitForTimeout(3000)
+  const tarjeta = p.locator('.tarjeta', { hasText: 'Aumentar los costos de este proveedor' })
+  const lista = tarjeta.locator('ul[aria-label="Productos a los que se aplica el aumento"]')
+  console.log('LISTA:', (await lista.locator('li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ')).join(' / '))
+  console.log('CUÁNTOS:', await tarjeta.locator('[aria-live]').innerText())
+  await tarjeta.locator('button', { hasText: 'Ninguno' }).click()
+  await tarjeta.locator('#pct').fill('10')
+  console.log('con «Ninguno»:', await tarjeta.locator('[aria-live]').innerText(), '· Aplicar habilitado:', await tarjeta.locator('button', { hasText: 'Aplicar' }).isEnabled())
+  await tarjeta.locator('button', { hasText: 'Todos' }).click()
+  for (const nombre of ['MATE DOS', 'MATE CUATRO']) await lista.locator('li', { hasText: nombre }).locator('input[type=checkbox]').uncheck()
+  console.log('destildando dos:', await tarjeta.locator('[aria-live]').innerText())
+  await p.screenshot({ path: `${CAP}/aumento-elegidos.png`, fullPage: false })
+  await tarjeta.locator('button', { hasText: 'Aplicar' }).click(); await p.waitForTimeout(2500)
+  console.log('PREGUNTA:\n' + preguntas.join('\n---\n'))
+  console.log('MENSAJE:', await p.locator('.aviso-ok').first().innerText())
+  const enServidor = Object.fromEntries((await A.listar('productos')).map((x) => [x.codigo, `${x.precioCompra} (${x.fechaCompra ?? 'sin fecha'})`]))
+  console.log('SERVIDOR:', JSON.stringify(enServidor))
+  console.log('HISTORIAL:', [...new Set((await A.listar('historial')).filter((h) => h.tabla === 'productos').map((h) => `${h.clave}.${h.campo}: ${h.motivo}`))].sort().join(' ; '))
+  console.log('CUÁNTOS después:', await tarjeta.locator('[aria-live]').innerText())
+  console.log('\nRECHAZOS anotados en el servidor:', (await A.listar('rechazos')).length)
+  await b.close()
+})().catch((e) => { console.error('FALLO:', e); process.exit(1) })
