@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { haceCuanto, leerNumero } from './formato'
+import { haceCuanto, leerNumero, plataDelCampo } from './formato'
 
 describe('haceCuanto', () => {
   const ahora = new Date('2026-08-21T20:00:00Z').getTime()
@@ -57,5 +57,34 @@ describe('leerNumero', () => {
   it('vacío o basura da null', () => {
     expect(leerNumero('')).toBeNull()
     expect(leerNumero('abc')).toBeNull()
+  })
+})
+
+describe('plataDelCampo (COD-010)', () => {
+  // Intl pone un espacio duro después del signo: se compara sin eso.
+  const ver = (t: string | null) => plataDelCampo(t).replace(/\s/g, ' ')
+
+  it('muestra pesos con puntos de miles, y coma para los centavos', () => {
+    expect(ver('1234567')).toBe('$ 1.234.567')
+    expect(ver('1234,56')).toBe('$ 1.234,56')
+    expect(ver('1234.5')).toBe('$ 1.234,50')
+  })
+
+  it('lo ya escrito con puntos o con signo se lee igual (no se vuelve a formatear mal)', () => {
+    expect(ver('1.500')).toBe('$ 1.500')
+    expect(ver('$ 31.000,50')).toBe('$ 31.000,50')
+  })
+
+  it('lo que se muestra se vuelve a leer como el mismo número', () => {
+    for (const t of ['1234567', '1234,56', '1.500', '0', '45000']) {
+      expect(leerNumero(plataDelCampo(t))).toBe(leerNumero(t))
+    }
+  })
+
+  it('vacío queda vacío, y lo que no es un número se muestra tal cual', () => {
+    expect(plataDelCampo('')).toBe('')
+    expect(plataDelCampo('   ')).toBe('')
+    expect(plataDelCampo(null)).toBe('')
+    expect(plataDelCampo('abc')).toBe('abc')
   })
 })
