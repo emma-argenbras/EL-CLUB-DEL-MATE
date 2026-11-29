@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, engancharAutor, engancharSync, historialAlDia, type Producto } from '../db/db'
-import { aplicarCambiosRemotos, TANDA, type CambioRemoto } from './aplicarRemotos'
+import { aplicarCambiosRemotos, mismoContenido, TANDA, yaEstaGuardado, type CambioRemoto } from './aplicarRemotos'
 
 function prod(codigo: string, extra: Partial<Producto> = {}): Record<string, unknown> {
   return {
@@ -161,6 +161,100 @@ describe('aplicarCambiosRemotos', () => {
       )
       expect((await db.productos.get('A'))?.precioVenta).toBe(3000)
       expect(await db.productos.get('B')).toBeUndefined()
+    })
+  })
+
+  /**
+   * COD-011 (28/11): cada vez que se abre la app cada tabla llega entera,
+   * y se volvia a escribir fila por fila aunque fuera lo mismo. Cada
+   * escritura hace que las pantallas abiertas vuelvan a leer y calcular.
+   */
+  describe('lo que ya está guardado tal cual no se vuelve a escribir', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const comoLlegaDelServidor = (codigo: string, extra: Partial<Producto> = {}) =>
+      ({ ...llega({ ...prod(codigo, extra), creadoEn: 1000, actualizadoEn: 2000 }), tipo: 'added' as const })
+
+    it('AL ABRIR LA APP: la tabla entera igual a lo que hay no escribe nada', async () => {
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A'), comoLlegaDelServidor('B')], nunca, nada)
+      const antes = await db.productos.toArray()
+      const escrituras = vi.spyOn(db.table('productos'), 'put')
+      // La marca de guardado de este aparato no cuenta como diferencia.
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A'), comoLlegaDelServidor('B')], nunca, nada)
+      expect(escrituras).not.toHaveBeenCalled()
+      expect(await db.productos.toArray()).toEqual(antes)
+    })
+
+    it('lo que cambió en el servidor sí se guarda, y solo eso', async () => {
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A'), comoLlegaDelServidor('B')], nunca, nada)
+      const escrituras = vi.spyOn(db.table('productos'), 'put')
+      await aplicarCambiosRemotos(
+        'productos',
+        [comoLlegaDelServidor('A', { precioVenta: 4500 }), comoLlegaDelServidor('B')],
+        nunca,
+        nada,
+      )
+      expect(escrituras).toHaveBeenCalledTimes(1)
+      expect((await db.productos.get('A'))?.precioVenta).toBe(4500)
+    })
+
+    it('una fila que viene dos veces en la tanda (cambia y vuelve a como estaba) queda como la última', async () => {
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A')], nunca, nada)
+      await aplicarCambiosRemotos(
+        'productos',
+        [comoLlegaDelServidor('A', { precioVenta: 9999 }), comoLlegaDelServidor('A')],
+        nunca,
+        nada,
+      )
+      expect((await db.productos.get('A'))?.precioVenta).toBe(4000)
+    })
+
+    it('un campo que ya no viene del servidor se saca', async () => {
+      await db.productos.put({ ...prod('A'), notas: 'vieja' } as unknown as Producto)
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A')], nunca, nada)
+      expect((await db.productos.get('A')) as unknown as Record<string, unknown>).not.toHaveProperty('notas')
+    })
+
+    it('una fecha de creación distinta en el servidor sí se guarda', async () => {
+      await aplicarCambiosRemotos('productos', [comoLlegaDelServidor('A')], nunca, nada)
+      await aplicarCambiosRemotos('productos', [{ ...llega({ ...prod('A'), creadoEn: 500 }), tipo: 'added' }], nunca, nada)
+      expect((await db.productos.get('A'))?.creadoEn).toBe(500)
+    })
+
+    it('un arqueo con un billete distinto sí se guarda (objetos adentro)', async () => {
+      const t = { id: 'j1', fecha: '2026-11-28', turno: 'M', estado: 'cerrado', arqueoCierre: { billetes: { 1000: 3, 2000: 1 }, monedas: 0 } }
+      await aplicarCambiosRemotos('jornadas', [{ tipo: 'added', id: 'j1', datos: t, pendiente: false }], nunca, nada)
+      await aplicarCambiosRemotos(
+        'jornadas',
+        [{ tipo: 'modified', id: 'j1', datos: { ...t, arqueoCierre: { billetes: { 1000: 3, 2000: 2 }, monedas: 0 } }, pendiente: false }],
+        nunca,
+        nada,
+      )
+      expect((await db.jornadas.get('j1'))?.arqueoCierre?.billetes).toEqual({ 1000: 3, 2000: 2 })
+    })
+  })
+
+  describe('mismoContenido y yaEstaGuardado', () => {
+    it('compara listas y objetos por dentro', () => {
+      expect(mismoContenido({ a: [1, { b: 'x' }], c: null }, { c: null, a: [1, { b: 'x' }] })).toBe(true)
+      expect(mismoContenido({ a: [1, 2] }, { a: [2, 1] })).toBe(false)
+      expect(mismoContenido({ a: 1 }, { a: 1, b: 2 })).toBe(false)
+      expect(mismoContenido({ a: null }, { a: undefined })).toBe(false)
+      expect(mismoContenido(0, '0')).toBe(false)
+    })
+
+    it('ante algo que no es un dato común (una fecha) dice que no: en la duda se guarda', () => {
+      expect(mismoContenido(new Date(5), new Date(5))).toBe(false)
+    })
+
+    it('no cuenta las marcas de este aparato, pero sí cualquier otro campo de más', () => {
+      const datos = { id: 'v1', total: 100 }
+      expect(yaEstaGuardado({ id: 'v1', total: 100, creadoEn: 1, creadoPor: 'x', actualizadoEn: 2 }, datos)).toBe(true)
+      expect(yaEstaGuardado({ id: 'v1', total: 100, nota: 'x' }, datos)).toBe(false)
+      expect(yaEstaGuardado({ id: 'v1' }, datos)).toBe(false)
+      expect(yaEstaGuardado(undefined, datos)).toBe(false)
     })
   })
 
