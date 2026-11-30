@@ -5,18 +5,23 @@ costumbre: son reglas que salieron de cosas que pasaron.
 
 ## Cuándo se publica
 
-**No se publica entre las 9 y las 21, de lunes a sábado.**
+**No se publica mientras el local atiende: de lunes a sábado, de 9 a 12
+y de 16:30 a 20:30.**
 
-En ese horario el local está abierto y Sandra y Gabriela están
-trabajando en la app. Publicar les cambia la app en la mano, a veces en
-el medio de una venta o de un ingreso de mercadería.
+En ese horario Sandra y Gabriela están trabajando en la app. Publicar
+les cambia la app en la mano, a veces en el medio de una venta o de un
+ingreso de mercadería.
 
-Si algo queda listo dentro de esa franja: se commitea, se sube a la
-rama de trabajo, **no se mergea**, y se le avisa a Emmanuel que está
-listo para publicar cuando él diga.
+Se publica (horarios del 30/11, confirmados por Emmanuel):
+- **De lunes a sábado, de 12:00 a 16:15** (la siesta). La publicación
+  tiene que terminar, despliegue incluido, antes de las 16:15. Lo que no
+  llega, espera a la noche.
+- **De lunes a sábado, después de las 20:30** y hasta las 9.
+- **Los domingos, todo el día.**
 
-Fuera de la franja (antes de las 9, después de las 21, y los domingos)
-se publica normalmente.
+Si algo queda listo fuera de esas ventanas: se commitea, se sube a la
+rama de trabajo, **no se mergea**, y se publica en la ventana siguiente
+(o cuando Emmanuel diga).
 
 Antes de mergear, mirar la hora de Argentina:
 
