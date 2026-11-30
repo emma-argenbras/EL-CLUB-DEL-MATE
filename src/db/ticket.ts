@@ -5,6 +5,7 @@ import { plata } from '../lib/formato'
 import { planesDe, planPorId, recargoDe } from '../lib/tarjetas'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from './configuracion'
+import { cargarPlanesDeTarjeta } from './tarjetas'
 
 /**
  * Un ticket: varios productos y uno o varios pagos (puntos 7 y 8 del
@@ -121,6 +122,10 @@ export function armarTicket(
       plan: plan?.nombre ?? null,
       cuotas: plan?.cuotas ?? null,
       recargoPct: plan?.recargoPct ?? null,
+      // Para «Tarjetas a cobrar» (COD-007): solo si el plan lo tiene cargado.
+      ...(plan && plan.comisionPct != null ? { comisionPct: plan.comisionPct } : {}),
+      ...(plan && plan.diasAcreditacion != null ? { diasAcreditacion: plan.diasAcreditacion } : {}),
+      ...(plan && plan.cuenta ? { cuenta: plan.cuenta } : {}),
     }
   })
   const totales = renglones.map(totalDelRenglon)
@@ -180,6 +185,8 @@ export async function registrarTicket(
   pagos: PagoTicket[],
   hora: string,
 ): Promise<{ ticketId: string; filas: Venta[] }> {
+  // La lista de planes guardada, antes de mirar el ticket (COD-007).
+  await cargarPlanesDeTarjeta()
   const problema = problemaDelTicket(renglones, pagos)
   if (problema) throw new Error(problema)
   const ticketId = nuevoId()
@@ -218,6 +225,8 @@ export async function registrarCobro(
   pagos: PagoTicket[],
   hora: string,
 ): Promise<{ ventaId: string; ticketId: null } | { ventaId: null; ticketId: string }> {
+  // La lista de planes guardada, antes de mirar el ticket (COD-007).
+  await cargarPlanesDeTarjeta()
   const problema = problemaDelTicket(renglones, pagos)
   if (problema) throw new Error(problema)
   const ticketId = nuevoId()

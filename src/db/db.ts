@@ -570,6 +570,14 @@ export interface PagoDeVenta {
   plan?: string | null
   cuotas?: number | null
   recargoPct?: number | null
+  /**
+   * Del plan, en el momento del cobro (30/11, COD-007): lo que se queda la
+   * procesadora, en cuántos días acredita y en qué cuenta. Es lo que usa
+   * «Tarjetas a cobrar». Los cobros de antes no lo tienen.
+   */
+  comisionPct?: number | null
+  diasAcreditacion?: number | null
+  cuenta?: string | null
 }
 
 /**
@@ -724,6 +732,8 @@ export interface Configuracion {
   lista?: import('../lib/cuentas').CuentaDelNegocio[]
   /** Dónde acredita cada medio de pago que no es efectivo. */
   acreditaEn?: Partial<Record<MedioPago, string>>
+  /** Las tarjetas y sus planes (documento `tarjetas`, COD-007, ver lib/tarjetas.ts). */
+  planes?: import('../lib/tarjetas').PlanTarjeta[]
   creadoEn?: number
   actualizadoEn?: number
 }
@@ -1280,7 +1290,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn'],
+      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes'],
     }
 
     /**
@@ -1318,7 +1328,9 @@ class BaseECDM extends Dexie {
             ? 'Costo de la bolsa de regalo'
             : clave === 'cuentas'
               ? 'Cuentas del negocio'
-              : clave
+              : clave === 'tarjetas'
+                ? 'Tarjetas y planes'
+                : clave
         default:
           return clave
       }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, PLANES_TARJETA, recargoDe } from './tarjetas'
+import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, PLANES_DE_ENTRADA, recargoDe } from './tarjetas'
 
 describe('las tarjetas y sus planes', () => {
   it('Consumax y Club del Este: 5 % en un pago y 15 % en tres (lo que dijo Emmanuel el 06/11)', () => {
     for (const tarjeta of ['Consumax', 'Club del Este']) {
-      const planes = PLANES_TARJETA.filter((p) => p.tarjeta === tarjeta)
+      const planes = PLANES_DE_ENTRADA.filter((p) => p.tarjeta === tarjeta)
       expect(planes.map((p) => [p.cuotas, p.recargoPct])).toEqual([
         [1, 5],
         [3, 15],

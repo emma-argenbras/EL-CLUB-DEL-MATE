@@ -71,6 +71,7 @@ import CampoPlata from '../componentes/CampoPlata'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from '../db/configuracion'
 import { detalleDelTicket } from '../lib/detalleDelTicket'
+import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
 
 export default function Caja() {
   const [fecha, setFecha] = useState(hoyISO())
@@ -568,6 +569,8 @@ function PanelVentas({
   const cant = leerNumero(cantidad) ?? 0
   const pre = leerNumero(precio) ?? 0
   const total = Math.round(cant * pre * 100) / 100
+  // La lista de Ajustes, al día (COD-007): redibuja si alguien la cambia.
+  usePlanesDeTarjeta()
   const planes = planesDe(medioPago)
   const plan = planPorId(planId)
   const faltaPlan = planes.length > 0 && !plan
