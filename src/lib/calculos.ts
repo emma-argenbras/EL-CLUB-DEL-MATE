@@ -8,6 +8,7 @@ import {
   cobrosDe,
   esRecargo,
 } from '../db/db'
+import { costoDeLaVenta, restaEnElResultado } from './bolsa'
 
 /**
  * Denominaciones de billetes en circulacion.
@@ -40,10 +41,13 @@ export function redondearPrecio(monto: number): number {
   return Math.ceil(monto / 100) * 100
 }
 
-/** Precio de venta sugerido segun el markup objetivo del producto. */
-export function precioSugerido(producto: Producto): number | null {
+/**
+ * Precio de venta sugerido segun el markup objetivo del producto, mas la
+ * bolsa de regalo sin margen (30/11, COD-001, ver lib/bolsa.ts).
+ */
+export function precioSugerido(producto: Producto, bolsa = 0): number | null {
   if (!producto.precioCompra || !producto.rentabilidad) return null
-  return redondearPrecio(producto.precioCompra * (1 + producto.rentabilidad))
+  return redondearPrecio(producto.precioCompra * (1 + producto.rentabilidad) + bolsa)
 }
 
 /** Margen unitario en pesos: lo que deja el producto por unidad. */
@@ -94,8 +98,10 @@ export function resumirJornada(
     }
     // El recargo de tarjeta es plata, no mercaderia: no suma unidades.
     if (!esRecargo(v)) unidades += v.cantidad
-    if (v.costoUnitario === null || v.costoUnitario === undefined) ventasSinCosto += 1
-    else costoMercaderia += v.costoUnitario * v.cantidad
+    // Con la bolsa de regalo de cada unidad (ver lib/bolsa.ts).
+    const costo = costoDeLaVenta(v)
+    if (costo === null) ventasSinCosto += 1
+    else costoMercaderia += costo
   }
 
   const egresosCaja = movimientos
@@ -202,16 +208,20 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenM
     }
     if (!esRecargo(v)) unidades += v.cantidad
     dias.add(v.fecha)
-    if (v.costoUnitario === null || v.costoUnitario === undefined) {
+    // Con la bolsa de regalo de cada unidad (ver lib/bolsa.ts).
+    const costo = costoDeLaVenta(v)
+    if (costo === null) {
       ventasSinCosto += 1
       montoSinCosto += v.total
     } else {
-      costoMercaderia += v.costoUnitario * v.cantidad
+      costoMercaderia += costo
     }
   }
 
+  // Las compras de bolsas de regalo no restan: cada bolsa ya restó al
+  // venderse, como costo de la venta.
   const gastos = movimientos.filter(
-    (m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA',
+    (m) => (m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA') && restaEnElResultado(m),
   )
   const gastosVariables = gastos
     .filter((m) => m.esVariable)
@@ -307,6 +317,8 @@ export function precioDesactualizado(producto: Producto, mesesLimite = 12): bool
  */
 export function precioAtrasado(
   producto: Producto,
+  /** El costo de la bolsa de regalo: el sugerido la suma sin margen (ver lib/bolsa.ts). */
+  bolsa = 0,
   tolerancia = 0.05,
 ): { actual: number; sugerido: number; falta: number } | null {
   if (producto.archivado) return null
@@ -315,7 +327,7 @@ export function precioAtrasado(
   if (producto.descontinuado) return null
   const { precioCompra: compra, rentabilidad: rent, precioVenta: venta } = producto
   if (!compra || !rent || !venta) return null
-  const sugerido = redondearPrecio(compra * (1 + rent))
+  const sugerido = redondearPrecio(compra * (1 + rent) + bolsa)
   // Una diferencia chica es redondeo o una decision de precio, no un
   // olvido: recien se avisa cuando se despego de verdad.
   if (venta >= sugerido * (1 - tolerancia)) return null
@@ -447,8 +459,9 @@ export interface DesgloseGastos {
  * ingresos tampoco.
  */
 export function desglosarGastos(movimientos: Movimiento[]): DesgloseGastos {
+  // Igual que en resumirMes: las compras de bolsas de regalo no son gasto del mes.
   const gastos = movimientos.filter(
-    (m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA',
+    (m) => (m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA') && restaEnElResultado(m),
   )
 
   function armarGrupo(deEsteGrupo: Movimiento[]): GrupoGastos {

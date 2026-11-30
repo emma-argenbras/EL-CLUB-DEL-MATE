@@ -68,6 +68,8 @@ import { ETIQUETA_ROL } from '../sync/permisos'
 import { horaDe, nombreTurno, preguntaAlAbrirTurno, turnoSegunHora } from '../lib/turnoSegunHora'
 import { cambiarTurno, otroTurno as elOtroTurno } from '../db/cambiarTurno'
 import CampoPlata from '../componentes/CampoPlata'
+import { conBolsa } from '../lib/bolsa'
+import { leerCostoDeBolsa } from '../db/configuracion'
 
 export default function Caja() {
   const [fecha, setFecha] = useState(hoyISO())
@@ -607,6 +609,7 @@ function PanelVentas({
       return
     }
     const id = nuevoId()
+    const bolsa = await leerCostoDeBolsa()
     await db.transaction('rw', db.ventas, db.productos, async () => {
       await db.ventas.add({
         id,
@@ -620,6 +623,8 @@ function PanelVentas({
         // Congelamos el costo del momento: asi el margen historico no
         // se mueve cuando mas adelante se actualice el precio de compra.
         costoUnitario: elegido.precioCompra ?? null,
+        // Y lo que cuesta su bolsa de regalo hoy (ver lib/bolsa.ts).
+        ...conBolsa(elegido.codigo, bolsa),
         medioPago,
         total,
         vendedor: jornada.vendedor,

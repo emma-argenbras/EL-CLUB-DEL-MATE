@@ -131,6 +131,8 @@ export interface CambioDeCosto {
 export function cambiosDeCosto(
   renglones: RenglonIngreso[],
   porUnidad: number[],
+  /** El costo de la bolsa de regalo: el sugerido la suma sin margen (COD-001). */
+  bolsa = 0,
 ): { subieron: CambioDeCosto[]; todos: CambioDeCosto[] } {
   const todos = renglones.map((r, i): CambioDeCosto => {
     const ahora = redondear(r.costoUnitario + (porUnidad.at(i) ?? 0))
@@ -143,8 +145,8 @@ export function cambiosDeCosto(
       ahora,
       variacion: antes ? redondear(((ahora - antes) / antes) * 100) : null,
       precioVenta: r.producto.precioVenta ?? null,
-      sugerido: precioSugerido(conCostoNuevo),
-      atrasado: precioAtrasado(conCostoNuevo) !== null,
+      sugerido: precioSugerido(conCostoNuevo, bolsa),
+      atrasado: precioAtrasado(conCostoNuevo, bolsa) !== null,
     }
   })
   return { subieron: todos.filter((c) => c.antes != null && c.ahora > c.antes), todos }
