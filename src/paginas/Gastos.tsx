@@ -15,7 +15,6 @@ import { useCambiosSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CATEGORIAS_GASTO,
-  ETIQUETA_CUENTA,
   conMotivo,
   db,
   nuevoId,
@@ -28,8 +27,11 @@ import {
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
 import CampoPlata from '../componentes/CampoPlata'
 import { CATEGORIA_BOLSAS, restaEnElResultado } from '../lib/bolsa'
+import { cuentasParaElegir } from '../lib/cuentas'
+import { useCuentas } from '../lib/useCuentas'
 
 export default function Gastos() {
+  const cuentas = useCuentas()
   const perfil = useSesion().perfil
   const alMando = estaAlMando(perfil)
   // De quien es cada pago de sueldo (19/11): el nombre sale de las cuentas
@@ -233,9 +235,9 @@ export default function Gastos() {
                       style={{ padding: '2px 6px', fontSize: '0.78rem', width: 'auto' }}
                     >
                       <option value="">¿De qué cuenta salió?</option>
-                      {(Object.keys(ETIQUETA_CUENTA) as CuentaDePago[]).map((c) => (
-                        <option key={c} value={c}>
-                          {ETIQUETA_CUENTA[c]}
+                      {cuentasParaElegir(cuentas.todas, m.cuenta).map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
                         </option>
                       ))}
                     </select>
@@ -307,6 +309,7 @@ function FormularioGasto({
   personas: PersonaConSueldo[]
   onSalir: () => void
 }) {
+  const cuentas = useCuentas()
   const activas = personasParaSueldo(personas)
   const duenos = duenosParaRetiro(personas)
   // Para la pregunta al cargar: también los dueños sin cuenta.
@@ -388,11 +391,11 @@ function FormularioGasto({
           }}
         >
           <option value="">Sin especificar</option>
-          {(Object.keys(ETIQUETA_CUENTA) as CuentaDePago[])
-            .filter((c) => c !== 'cajon')
+          {cuentasParaElegir(cuentas.todas, cuenta)
+            .filter((c) => c.id !== 'cajon')
             .map((c) => (
-              <option key={c} value={c}>
-                {ETIQUETA_CUENTA[c]}
+              <option key={c.id} value={c.id}>
+                {c.nombre}
               </option>
             ))}
         </select>

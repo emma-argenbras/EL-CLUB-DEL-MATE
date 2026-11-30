@@ -3013,6 +3013,33 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## Las cuentas del negocio, editables (30/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-008). Hasta ahora las cuentas eran cuatro fijas (cajón,
+caja grande, «banco», Mercado Pago). Ahora se editan en Ajustes → **«Cuentas del negocio»**
+(`src/lib/cuentas.ts`):
+
+- **Lo cargado no cambia** (decisión de Emmanuel del 30/11, nada de cambio masivo): cada
+  movimiento guarda el id de su cuenta y los ids de siempre siguen iguales. «banco» es la misma
+  cuenta, que ahora se ve como **«Banco Santander»**. Las cuentas nuevas tienen un id propio
+  (`cuenta-…`), así que `CuentaDePago` pasó a ser texto.
+- Cada cuenta tiene nombre, tipo (efectivo, banco, billetera virtual), **titular** y si está
+  activa. El cajón y la caja grande no se renombran ni se apagan. Una cuenta apagada no se
+  ofrece para elegir, pero lo que ya la usa se sigue viendo con su nombre. No van números de
+  cuenta ni CBU.
+- **Dónde acredita cada cobro:** débito, crédito, transferencia y QR, cada uno a una cuenta (de
+  entrada: débito y crédito al Banco Santander, transferencia y QR a Mercado Pago). Se ve en Caja
+  grande → «Caja virtual», con el titular. Es la base de «Tarjetas a cobrar» (COD-007) y de qué
+  CUIT factura cada venta (COD-013).
+- Todo vive en el documento `cuentas` de la tabla `configuracion`, que viaja por el servidor (la
+  cubre la regla general: no se tocaron reglas). Gastos, Vencimientos, el pago a un proveedor,
+  la caja grande y Sueldos usan los nombres al día.
+
+Probado: 5 pruebas (rotas a propósito de 9 maneras, las 9 en rojo) y en el navegador contra los
+emuladores (`pruebas/e2e/cuentas.cjs`): un gasto cargado con «banco» se ve «Banco Santander»
+antes y después y en el servidor sigue con «banco»; se agrega un banco con titular, el QR pasa a
+acreditar ahí y se ve en la caja virtual y en los pases.
+
 ## Unir de una los proveedores repetidos con datos (30/11)
 
 Pedido de Sandra (Bandeja Code, COD-016), con el OK de Emmanuel del 30/11: quedaban unos 45

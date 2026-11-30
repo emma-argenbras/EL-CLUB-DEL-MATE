@@ -15,6 +15,15 @@ import { haceCuanto, hoyISO, leerNumero, normalizar, numero } from '../lib/forma
 import CampoPlata from '../componentes/CampoPlata'
 import { CATEGORIA_BOLSAS, costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
 import { guardarCostoDeBolsa } from '../db/configuracion'
+import { useCuentas } from '../lib/useCuentas'
+import {
+  CUENTAS_FIJAS,
+  cuentasParaElegir,
+  MEDIOS_QUE_ACREDITAN,
+  problemaDeLasCuentas,
+  type CuentaDelNegocio,
+} from '../lib/cuentas'
+import { guardarCuentas } from '../db/cuentas'
 import CampoContrasena from '../componentes/CampoContrasena'
 import { CompartirCatalogo } from '../componentes/BotonWhatsApp'
 import {
@@ -199,6 +208,7 @@ export default function Ajustes() {
       <TarjetaRetenidos />
       <TarjetaUsuarios />
       <TarjetaBolsa />
+      <TarjetaCuentas />
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">Qué hay guardado</p>
@@ -509,6 +519,115 @@ function TarjetaBolsa() {
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
       <button className="boton-principal" style={{ width: '100%' }} disabled={!cambio} onClick={() => void guardar()}>
         Guardar
+      </button>
+    </div>
+  )
+}
+
+const ETIQUETA_MEDIO_QUE_ACREDITA: Record<(typeof MEDIOS_QUE_ACREDITAN)[number], string> = {
+  DEBITO: 'Débito',
+  CREDITO: 'Crédito',
+  TRANSFERENCIA: 'Transferencia',
+  QR: 'QR',
+}
+
+/**
+ * Las cuentas del negocio y dónde acredita cada medio de pago (30/11,
+ * COD-008). Ver lib/cuentas.ts. Lo cargado no cambia: cada movimiento
+ * guarda el id de su cuenta, y acá se cambia el nombre que se ve.
+ */
+function TarjetaCuentas() {
+  const { todas, acreditaEn } = useCuentas()
+  const [borrador, setBorrador] = useState<{ lista: CuentaDelNegocio[]; acredita: Record<string, string> } | null>(null)
+  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const lista = borrador?.lista ?? todas
+  const acredita = borrador?.acredita ?? acreditaEn
+  const cambiar = (l: CuentaDelNegocio[], a: Record<string, string> = acredita) => {
+    setBorrador({ lista: l, acredita: a })
+    setEstado(null)
+  }
+  const editar = (id: string, campos: Partial<CuentaDelNegocio>) => cambiar(lista.map((c) => (c.id === id ? { ...c, ...campos } : c)))
+  const problema = problemaDeLasCuentas(lista)
+
+  async function guardar() {
+    try {
+      await guardarCuentas(lista, acredita)
+      setBorrador(null)
+      setEstado({ ok: true, texto: 'Listo. Lo cargado no cambia: los movimientos de antes se ven con el nombre nuevo.' })
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  return (
+    <div className="tarjeta" aria-label="Cuentas del negocio">
+      <p className="tarjeta-titulo">Cuentas del negocio</p>
+      <p className="silencio" style={{ marginTop: 0 }}>
+        Dónde está la plata y de quién es cada cuenta. El titular es el que va a decir con qué CUIT se factura lo que
+        se cobra en esa cuenta. Cambiar un nombre no toca nada de lo cargado. No pongas números de cuenta ni CBU.
+      </p>
+      <ul className="lista">
+        {lista.map((c) => (
+          <li className="item" key={c.id} style={{ display: 'block' }}>
+            <div className="fila-campos" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                aria-label={`Nombre de ${c.nombre || 'la cuenta'}`}
+                value={c.nombre}
+                disabled={CUENTAS_FIJAS.has(c.id)}
+                onChange={(e) => editar(c.id, { nombre: e.target.value })}
+                style={{ flex: '2 1 160px' }}
+              />
+              {c.tipo !== 'efectivo' && (
+                <input
+                  aria-label={`Titular de ${c.nombre || 'la cuenta'}`}
+                  placeholder="Titular"
+                  value={c.titular ?? ''}
+                  onChange={(e) => editar(c.id, { titular: e.target.value })}
+                  style={{ flex: '1 1 120px' }}
+                />
+              )}
+              <span className="silencio">{c.tipo === 'efectivo' ? 'efectivo' : c.tipo === 'banco' ? 'banco' : 'billetera virtual'}</span>
+              {!CUENTAS_FIJAS.has(c.id) && (
+                <label className="silencio" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <input type="checkbox" checked={c.activa} onChange={(e) => editar(c.id, { activa: e.target.checked })} /> activa
+                </label>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="botonera" style={{ marginTop: 6 }}>
+        <button className="boton-chico" onClick={() => cambiar([...lista, { id: `cuenta-${nuevoId()}`, nombre: '', tipo: 'banco', titular: null, activa: true }])}>
+          + Banco
+        </button>
+        <button className="boton-chico" onClick={() => cambiar([...lista, { id: `cuenta-${nuevoId()}`, nombre: '', tipo: 'billetera', titular: null, activa: true }])}>
+          + Billetera virtual
+        </button>
+      </div>
+      <p className="tarjeta-titulo" style={{ marginTop: 14 }}>Dónde acredita cada cobro</p>
+      {MEDIOS_QUE_ACREDITAN.map((medio) => (
+        <div className="campo" key={medio}>
+          <label htmlFor={`acredita-${medio}`}>{ETIQUETA_MEDIO_QUE_ACREDITA[medio]}</label>
+          <select
+            id={`acredita-${medio}`}
+            value={acredita[medio]}
+            onChange={(e) => cambiar(lista, { ...acredita, [medio]: e.target.value })}
+          >
+            {cuentasParaElegir(lista, acredita[medio])
+              .filter((c) => c.tipo !== 'efectivo' && c.nombre.trim())
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                  {c.titular ? ` (${c.titular})` : ''}
+                </option>
+              ))}
+          </select>
+        </div>
+      ))}
+      {problema && borrador && <div className="aviso aviso-error">{problema}</div>}
+      {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
+      <button className="boton-principal" style={{ width: '100%' }} disabled={!borrador || problema !== null} onClick={() => void guardar()}>
+        Guardar las cuentas
       </button>
     </div>
   )
