@@ -70,6 +70,7 @@ import { cambiarTurno, otroTurno as elOtroTurno } from '../db/cambiarTurno'
 import CampoPlata from '../componentes/CampoPlata'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from '../db/configuracion'
+import { detalleDelTicket } from '../lib/detalleDelTicket'
 
 export default function Caja() {
   const [fecha, setFecha] = useState(hoyISO())
@@ -1026,6 +1027,34 @@ function PanelVentas({
 }
 
 /** Un ticket en la lista del turno: todos sus productos y cómo se pagó. */
+/**
+ * Un renglón por producto del ticket, con a cuánto se vendió, y el recargo
+ * aparte (30/11, COD-017). Va igual en la compu y en el celular.
+ */
+function DetalleDelTicket({ filas }: { filas: import('../db/db').Venta[] }) {
+  const { productos, recargos } = detalleDelTicket(filas)
+  return (
+    <ul className="detalle-ticket" aria-label="Productos del ticket">
+      {productos.map((p) => (
+        <li key={p.id}>
+          <span>
+            {p.descripcion} <span className="silencio">· {p.codigo || 'sin código'}</span>
+          </span>
+          <span className="numero">
+            {p.cantidad} × {plata(p.precioUnitario)} = <strong>{plata(p.subtotal)}</strong>
+          </span>
+        </li>
+      ))}
+      {recargos.map((r) => (
+        <li key={r.id} className="silencio">
+          <span>{r.descripcion}</span>
+          <span className="numero">{plata(r.total)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function RenglonTicketDelTurno({
   ticket,
   bloqueado,
@@ -1040,9 +1069,6 @@ function RenglonTicketDelTurno({
   onBorrar: () => void
 }) {
   const productos = ticket.filas.filter((f) => f.codigo !== CODIGO_RECARGO)
-  const recargo = ticket.filas
-    .filter((f) => f.codigo === CODIGO_RECARGO)
-    .reduce((s, f) => s + f.total, 0)
   return (
     <li className="item">
       <div style={{ minWidth: 0 }}>
@@ -1050,11 +1076,11 @@ function RenglonTicketDelTurno({
           <span className="chip chip-ticket" style={{ marginRight: 6 }}>
             TICKET
           </span>
-          {productos.map((f) => (f.cantidad > 1 ? `${f.descripcion} ×${f.cantidad}` : f.descripcion)).join(', ')}
+          {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
         </div>
+        <DetalleDelTicket filas={ticket.filas} />
         <div className="item-sub">
-          {ticket.hora} · {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
-          {recargo > 0 && ` · recargo ${plata(recargo)}`} ·{' '}
+          {ticket.hora} ·{' '}
           {ticket.pagos.map((p, i) => (
             <span
               key={i}
@@ -1162,7 +1188,6 @@ function TablaDelTurno({
                 }
                 if (r.tipo === 'ticket') {
                   const productos = r.filas.filter((f) => f.codigo !== CODIGO_RECARGO)
-                  const recargo = r.filas.filter((f) => f.codigo === CODIGO_RECARGO).reduce((s, f) => s + f.total, 0)
                   return (
                     <tr key={r.ticketId}>
                       <td>{r.hora}</td>
@@ -1170,8 +1195,8 @@ function TablaDelTurno({
                         <span className="chip chip-ticket" style={{ marginRight: 6 }}>
                           TICKET
                         </span>
-                        {productos.map((f) => (f.cantidad > 1 ? `${f.descripcion} ×${f.cantidad}` : f.descripcion)).join(', ')}
-                        {recargo > 0 && <span className="silencio"> · recargo {plata(recargo)}</span>}
+                        {productos.length} {productos.length === 1 ? 'producto' : 'productos'}
+                        <DetalleDelTicket filas={r.filas} />
                       </td>
                       <td>
                         {r.pagos.map((p, i) =>

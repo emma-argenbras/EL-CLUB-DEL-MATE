@@ -3122,6 +3122,19 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## Cada producto del ticket, con su precio (30/11)
+
+Pedido de Sandra (Bandeja Code, COD-017): en Caja → «Ventas del turno» un ticket era una línea
+con los productos pegados y el total, y no se veía a cuánto se vendió cada uno. Ahora, en la
+compu y en el celular, cada ticket muestra un renglón por producto con su código, cuántos, el
+precio cobrado y el subtotal, y el recargo de la tarjeta aparte (`src/lib/detalleDelTicket.ts`).
+De paso, el pago con débito dice «Débito» y no «Débito débito». Es la única lista que agrupa
+tickets: Reportes y «Mi día» muestran los productos por separado.
+
+Probado: 2 pruebas de la cuenta (rotas a propósito de 4 maneras, las 4 en rojo) y en el
+navegador contra los emuladores (`pruebas/e2e/ticket-detalle.cjs`), con un ticket en débito y
+otro con Consumax en 3 pagos y su recargo, en la compu y en el celular.
+
 ## La bolsa de regalo en el costo de cada venta (30/11)
 
 Lo decidieron los dueños el 24/11 (Bandeja Code, COD-001): cada artículo vendido lleva una bolsa
