@@ -1,5 +1,6 @@
 import { CODIGO_RECARGO, cobrosDe, conMotivo, db, nuevoId, type Jornada, type MedioPago, type Producto, type Venta } from './db'
 import { borrarVenta } from './borrarVenta'
+import { detalleDelCobro } from '../lib/detalleDelTicket'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from './configuracion'
 
@@ -94,7 +95,7 @@ export function agruparCambios(ventas: Venta[]): RenglonDelTurno[] {
       ticket.filas.push(v)
       ticket.total = redondear(ticket.total + v.total)
       for (const c of cobrosDe(v)) {
-        const detalle = c.tarjeta && c.plan ? `${c.tarjeta} ${c.plan}` : null
+        const detalle = detalleDelCobro(c)
         const igual = ticket.pagos.find((x) => x.medio === c.medio && x.detalle === detalle)
         if (igual) igual.monto = redondear(igual.monto + c.monto)
         else ticket.pagos.push({ medio: c.medio, monto: c.monto, detalle })
