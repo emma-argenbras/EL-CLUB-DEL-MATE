@@ -3122,6 +3122,35 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## Unir de una los proveedores repetidos con datos (30/11)
+
+Pedido de Sandra (Bandeja Code, COD-016), con el OK de Emmanuel del 30/11: quedaban unos 45
+proveedores cargados en más de una ficha con productos, compras o pagos en varias, y se unían
+de a uno. En Ajustes → «Unir proveedores» está ahora la tarjeta **«Proveedores repetidos, con
+datos en más de una ficha»**:
+
+- **Quiénes entran:** las fichas que dan el mismo id de nombre (`idDeProveedor`): el mismo
+  nombre, o uno que solo cambia en mayúsculas, acentos o espacios («José Sarmiento» y «JOSE
+  SARMIENTO»). Los parecidos que no dan el mismo id (SALDO y SALDOS) siguen en las sugerencias,
+  de a uno. Las fichas vacías de nombre exacto siguen en su tarjeta y no se repiten acá.
+- **Cuál queda:** la de más productos; si empatan, la de más compras y pagos, la que tiene el id
+  de su nombre, la más completa, la activa y la más vieja (`planDeUnionDeRepetidas`).
+- **La lista antes del botón:** de cada nombre, la que queda, las que se le unen con sus
+  productos, compras y pagos, el saldo marcado si no es cero (pasa a la cuenta corriente de la
+  que queda) y los datos que pasan. Casillas para destildar los dudosos, «Todos», «Ninguno» y
+  «Se unen N de M».
+- **La unión** es la misma que la de a una (`unirRepetidas`, que comparte el núcleo con
+  `unirProveedores`): pasan productos y cuenta corriente, la que queda se completa con los datos
+  que le faltaban y con los otros nombres, y la unida se borra con su constancia. Pregunta antes
+  cuántas fichas, cuántos productos y compras pasan y cuáles tienen saldo; queda en el historial
+  como «Unión de proveedores repetidos». Lo que cambió desde que se armó la lista (otro nombre,
+  ya no está) se saltea y se dice.
+
+Probado: 5 pruebas nuevas (rotas a propósito de 12 maneras, las 12 en rojo; una de ellas
+encontró que se podía pedir unir una ficha consigo misma, que la habría borrado: ahora se
+saltea) y en el navegador contra los emuladores (`pruebas/e2e/repetidos.cjs`), con la
+encargada destildando uno.
+
 ## Cada producto del ticket, con su precio (30/11)
 
 Pedido de Sandra (Bandeja Code, COD-017): en Caja → «Ventas del turno» un ticket era una línea
@@ -4129,17 +4158,20 @@ sigue.
 - [ ] **EQUIPAMIENTO y los retiros en el resultado del mes:** mirar con el contador si entran
       como gasto o se separan (y si el equipamiento se amortiza).
 - [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con la versión
-      del 30/11 publicada): Turnos del día → mirar que la lista tenga esos tres y nada más, con
+      del 30/11 publicada, PR #111): Turnos del día → mirar que la lista tenga esos tres y nada más, con
       «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
       en Caja, autorizar el pedido de cierre del 03/11 tarde, y el visto bueno de los que no
       cierren justo, como cualquier cierre.
-- [ ] **Cargar el costo de la bolsa de regalo** (con la versión del 30/11 publicada): quien está al
-      mando, en Ajustes → «Bolsa de regalo». Desde ese momento cada venta cuenta su bolsa, y los
-      productos que queden por debajo del sugerido nuevo aparecen como «precio atrasado».
-- [ ] **Las compras de bolsas ya cargadas como OTROS** (la seña, el saldo y el flete): decidir si
-      pasan a BOLSAS DE REGALO. Pasarlas hace que dejen de restar en su mes; conviene solo si esas
-      bolsas se van a vender con el costo de la bolsa ya cargado (si no, no se cuentan en ningún
-      lado). Se hace una por una desde la lista de Gastos.
+- [ ] **Cargar el costo de la bolsa de regalo** (publicado el 30/11, PR #112): lo carga Sandra en
+      Ajustes → «Bolsa de regalo». Desde ese momento cada venta cuenta su bolsa, y los productos
+      que queden por debajo del sugerido nuevo aparecen como «precio atrasado».
+- [ ] **Las compras de bolsas ya cargadas como OTROS** (la seña, el saldo y el flete): pasan a
+      BOLSAS DE REGALO (decisión de Emmanuel del 30/11). Las recategoriza Sandra a mano, una por
+      una desde la lista de Gastos, sin migración.
+- [ ] **Unir los proveedores repetidos con datos** (con la versión que lo trae publicada): lo
+      corre el asistente con Sandra mirando la lista, en Ajustes → «Unir proveedores» →
+      «Proveedores repetidos, con datos en más de una ficha». Destildar lo dudoso, mirar los
+      saldos, unir y confirmar las constancias en el servidor.
 - [ ] **El aviso del Panel «N turnos no llegaron» cuenta con lo del aparato**, no con el
       servidor: en un aparato con copias viejas puede decir un número y que Turnos del día no
       muestre nada (lo que muestra Turnos del día es lo que vale). Si pasa, esas copias se
