@@ -3948,6 +3948,10 @@ Lo que **sí** conviene activar a mano, una sola vez, es la protección de la ra
 `npm run test:reglas` no corre en el CI: necesita el emulador de Firestore y Java. Va a
 mano cuando se toca `firestore.rules`, que de todos modos se publica a mano.
 
+**Cuándo se publica** (30/11, ver `CLAUDE.md`): nunca mientras el local atiende (lunes a
+sábado de 9 a 12 y de 16:30 a 20:30). Se publica de lunes a sábado de 12:00 a 16:15 —con el
+despliegue terminado antes de las 16:15— y después de las 20:30, y los domingos todo el día.
+
 ---
 
 ## Para desarrollar
