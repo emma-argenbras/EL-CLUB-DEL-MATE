@@ -1203,6 +1203,16 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'gastos',
   },
   {
+    id: 'cuentas-del-negocio',
+    categoria: 'Gastos',
+    pregunta: '¿Cómo cambio el nombre de una cuenta, agrego un banco o elijo dónde acredita cada cobro?',
+    respuesta:
+      'En Ajustes → «Cuentas del negocio». Están el cajón del turno y la caja grande (no se renombran ni se apagan), el Banco Santander, Mercado Pago y las que se agreguen con «+ Banco» o «+ Billetera virtual».\n\nDe cada una se puede cambiar el nombre, poner el titular (de quién es la cuenta: es lo que va a decir con qué CUIT se factura lo que se cobra ahí) y apagarla si ya no se usa. Una cuenta apagada deja de ofrecerse para elegir, pero lo que ya se cargó con ella se sigue viendo.\n\nCambiar un nombre no toca nada de lo cargado: cada gasto y cada pase guardan su cuenta, y se ven con el nombre nuevo. Lo que antes decía «Banco» ahora dice «Banco Santander».\n\nAbajo, «Dónde acredita cada cobro»: en qué cuenta entra lo cobrado con débito, crédito, transferencia y QR. Se ve en Caja grande → «Caja virtual».\n\nNo pongas números de cuenta ni CBU. Lo cambia quien está al mando y queda en el historial.',
+    palabrasClave: ['cuentas', 'banco', 'santander', 'mercado pago', 'titular', 'acredita', 'agregar banco', 'cuenta nueva', 'qr'],
+    soloOwner: true,
+    requiereSeccion: 'gastos',
+  },
+  {
     id: 'compras-de-bolsas',
     categoria: 'Gastos',
     pregunta: '¿Cómo cargo una compra de bolsas de regalo?',

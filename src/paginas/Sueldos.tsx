@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { ETIQUETA_CUENTA, conMotivo, db, type Movimiento } from '../db/db'
+import { conMotivo, db, type Movimiento } from '../db/db'
+import NombreDeCuenta from '../componentes/NombreDeCuenta'
 import { esVariablePorDefecto } from '../lib/borrarGasto'
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
 import {
@@ -334,7 +335,7 @@ export default function Sueldos() {
                       <div className="item-titulo">{m.concepto}</div>
                       <div className="item-sub">
                         {fechaLinda(m.fecha)}
-                        {m.cuenta ? ` · ${ETIQUETA_CUENTA[m.cuenta]}` : ''}
+                        {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
                       </div>
                       <div className="item-sub">
                         <SelectorPersona
@@ -413,7 +414,7 @@ export default function Sueldos() {
                   <div className="item-titulo">{m.concepto}</div>
                   <div className="item-sub">
                     {fechaLinda(m.fecha)}
-                    {m.cuenta ? ` · ${ETIQUETA_CUENTA[m.cuenta]}` : ''}
+                    {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
                   </div>
                   <div className="item-sub">
                     <SelectorPersona
@@ -575,7 +576,7 @@ function TarjetaRetiros({
                 <div className="item-titulo">{m.concepto}</div>
                 <div className="item-sub">
                   {fechaLinda(m.fecha)}
-                  {m.cuenta ? ` · ${ETIQUETA_CUENTA[m.cuenta]}` : ''}
+                  {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
@@ -758,7 +759,7 @@ function TarjetaPersona({
                 <div className="item-titulo">{m.concepto}</div>
                 <div className="item-sub">
                   {fechaLinda(m.fecha)}
-                  {m.cuenta ? ` · ${ETIQUETA_CUENTA[m.cuenta]}` : ''}
+                  {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
                 </div>
                 <div className="item-sub">
                   <label style={{ fontSize: '0.78rem' }}>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, ETIQUETA_CUENTA, nuevoId, type Arqueo, type CuentaDePago } from '../db/db'
+import { db, nuevoId, type Arqueo, type CuentaDePago } from '../db/db'
+import { CUENTAS_FIJAS, cuentasParaElegir } from '../lib/cuentas'
+import { useCuentas } from '../lib/useCuentas'
 import { arqueoVacio, totalArqueo } from '../lib/calculos'
 import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, mesActualISO, plata } from '../lib/formato'
 import { cajaVirtual, saldoDeCuenta } from '../lib/cajaGrande'
@@ -17,6 +19,8 @@ import CampoPlata from '../componentes/CampoPlata'
  * diferencia entre lo contado y lo esperado dice si falta anotar algo.
  */
 export default function CajaGrande() {
+  const cuentas = useCuentas()
+  const titularDe = (id: string) => cuentas.todas.find((c) => c.id === id)?.titular ?? null
   const sesion = useSesion()
   const hoy = hoyISO()
   const mes = mesActualISO()
@@ -80,14 +84,14 @@ export default function CajaGrande() {
     if (valor <= 0) return
     const desde: CuentaDePago = haciaCajaGrande ? destino : 'cajaGrande'
     const hacia: CuentaDePago = haciaCajaGrande ? 'cajaGrande' : destino
-    if (!confirm(`¿Pasar ${plata(valor)} de ${ETIQUETA_CUENTA[desde]} a ${ETIQUETA_CUENTA[hacia]}?`)) return
+    if (!confirm(`¿Pasar ${plata(valor)} de ${cuentas.nombre(desde)} a ${cuentas.nombre(hacia)}?`)) return
     await db.movimientos.add({
       id: nuevoId(),
       fecha: hoyISO(),
       tipo: 'PASE_ENTRE_CUENTAS',
       cuenta: desde,
       cuentaDestino: hacia,
-      concepto: `De ${ETIQUETA_CUENTA[desde]} a ${ETIQUETA_CUENTA[hacia]}`,
+      concepto: `De ${cuentas.nombre(desde)} a ${cuentas.nombre(hacia)}`,
       monto: valor,
       categoria: null,
       jornadaId: null,
@@ -95,7 +99,7 @@ export default function CajaGrande() {
     })
     setPasando(false)
     setMonto('')
-    setMensaje(`Anotado: ${plata(valor)} de ${ETIQUETA_CUENTA[desde]} a ${ETIQUETA_CUENTA[hacia]}.`)
+    setMensaje(`Anotado: ${plata(valor)} de ${cuentas.nombre(desde)} a ${cuentas.nombre(hacia)}.`)
   }
 
   const conteosAnteriores = [...datos.conteos].sort((a, b) => b.cuando - a.cuando).slice(0, 6)
@@ -192,8 +196,13 @@ export default function CajaGrande() {
             <div className="campo">
               <label htmlFor="cuenta-pase">{haciaCajaGrande ? 'Viene de' : 'Va a'}</label>
               <select id="cuenta-pase" value={destino} onChange={(e) => setDestino(e.target.value as CuentaDePago)}>
-                <option value="banco">Banco</option>
-                <option value="mercadoPago">Mercado Pago</option>
+                {cuentasParaElegir(cuentas.todas, destino)
+                  .filter((c) => !CUENTAS_FIJAS.has(c.id))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
               </select>
             </div>
             <div className="campo">
@@ -238,7 +247,8 @@ export default function CajaGrande() {
       <div className="tarjeta">
         <p className="tarjeta-titulo">Caja virtual</p>
         <p className="silencio" style={{ marginTop: 0 }}>
-          Lo cobrado sin efectivo: va al banco o a Mercado Pago, no a una caja.
+          Lo cobrado sin efectivo: no va a una caja, acredita en la cuenta de cada medio (se elige en Ajustes →
+          «Cuentas del negocio»).
         </p>
         {[
           { titulo: 'Hoy', filas: virtualHoy },
@@ -251,7 +261,16 @@ export default function CajaGrande() {
             ) : (
               filas.map((f) => (
                 <div className="fila" key={f.medio}>
-                  <span className="fila-etiqueta">{f.medio}</span>
+                  <span className="fila-etiqueta">
+                    {f.medio}
+                    {f.medio !== 'EFECTIVO' && (
+                      <span className="silencio">
+                        {' '}
+                        → {cuentas.nombre(cuentas.acreditaEn[f.medio])}
+                        {titularDe(cuentas.acreditaEn[f.medio]) ? ` (${titularDe(cuentas.acreditaEn[f.medio])})` : ''}
+                      </span>
+                    )}
+                  </span>
                   <span className="fila-valor">{plata(f.total)}</span>
                 </div>
               ))

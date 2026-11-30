@@ -645,14 +645,11 @@ export type CategoriaGasto = (typeof CATEGORIAS_GASTO)[number]
  * Por eso el tipo se deriva de la cuenta --cajon es lo unico que toca
  * el turno-- y no al reves.
  */
-export type CuentaDePago = 'cajon' | 'cajaGrande' | 'banco' | 'mercadoPago'
-
-export const ETIQUETA_CUENTA: Record<CuentaDePago, string> = {
-  cajon: 'Cajón del turno',
-  cajaGrande: 'Caja grande',
-  banco: 'Banco',
-  mercadoPago: 'Mercado Pago',
-}
+// Desde el 30/11 (COD-008) las cuentas se editan en Ajustes (ver
+// lib/cuentas.ts): las cuatro de siempre ('cajon', 'cajaGrande', 'banco',
+// 'mercadoPago') y las que se agreguen, con id propio. Lo cargado guarda el
+// id, que no cambia; el nombre que se ve sale de la lista.
+export type CuentaDePago = string
 
 /** Las cuentas que no tocan la caja del turno. */
 export function tipoSegunCuenta(cuenta: CuentaDePago): TipoMovimiento {
@@ -723,6 +720,10 @@ export interface Configuracion {
   costoPorArticulo?: number | null
   /** Desde qué día rige (yyyy-mm-dd). */
   desde?: string | null
+  /** Las cuentas del negocio (documento `cuentas`, COD-008, ver lib/cuentas.ts). */
+  lista?: import('../lib/cuentas').CuentaDelNegocio[]
+  /** Dónde acredita cada medio de pago que no es efectivo. */
+  acreditaEn?: Partial<Record<MedioPago, string>>
   creadoEn?: number
   actualizadoEn?: number
 }
@@ -1279,7 +1280,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde'],
+      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn'],
     }
 
     /**
@@ -1313,7 +1314,11 @@ class BaseECDM extends Dexie {
         case 'pedidos':
           return `Pedido de insumos: ${texto('que') || clave}`
         case 'configuracion':
-          return clave === 'bolsa-de-regalo' ? 'Costo de la bolsa de regalo' : clave
+          return clave === 'bolsa-de-regalo'
+            ? 'Costo de la bolsa de regalo'
+            : clave === 'cuentas'
+              ? 'Cuentas del negocio'
+              : clave
         default:
           return clave
       }

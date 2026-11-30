@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ETIQUETA_CUENTA, db, type Movimiento } from '../db/db'
+import { db, type Movimiento } from '../db/db'
+import NombreDeCuenta from '../componentes/NombreDeCuenta'
 import { fechaLinda, hoyISO, mesActualISO, mesLindo, plata } from '../lib/formato'
 import { comoSeCalcula, estadoDeMiSaldo, miSueldoDelMes, type FichaSueldo } from '../lib/sueldos'
 import { nubeConfigurada } from '../sync/config'
@@ -156,7 +157,7 @@ export default function MiSueldo() {
                     <div className="item-titulo">{m.concepto}</div>
                     <div className="item-sub">
                       {fechaLinda(m.fecha)}
-                      {m.cuenta ? ` · ${ETIQUETA_CUENTA[m.cuenta]}` : ''}
+                      {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
                       {m.periodoSueldo && m.periodoSueldo !== m.fecha.slice(0, 7)
                         ? ` · cuenta para ${mesLindo(m.periodoSueldo)}`
                         : ''}
