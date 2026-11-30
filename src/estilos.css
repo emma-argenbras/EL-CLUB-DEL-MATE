@@ -605,6 +605,28 @@ a.boton-chico {
   color: var(--calabaza);
 }
 
+/* Cada producto de un ticket en «Ventas del turno» (30/11, COD-017). */
+.detalle-ticket {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 0;
+  font-size: 0.86rem;
+}
+.detalle-ticket li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  border-top: 1px dashed var(--borde, #e5e0d8);
+}
+.detalle-ticket li:first-child {
+  border-top: none;
+}
+.detalle-ticket .numero {
+  white-space: nowrap;
+  text-align: right;
+}
+
 /* ---------- Ticket con varios productos (06/11) ---------- */
 
 .ticket-lista {
