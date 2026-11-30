@@ -57,6 +57,8 @@ import FichaProducto from '../componentes/FichaProducto'
 import { useEsCompu } from '../lib/useEsCompu'
 import { resumenDeAvisos, textoDelResumen } from '../lib/avisosProductos'
 import { rentabilidadDelPrecio } from '../lib/rentabilidadDelPrecio'
+import { costoConBolsa } from '../lib/bolsa'
+import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
 import CampoPlata from '../componentes/CampoPlata'
 
 /** Las alertas que se pueden usar para filtrar el catalogo. */
@@ -113,6 +115,8 @@ export default function Productos() {
   const [parametros] = useSearchParams()
   const sesion = useSesion()
   const esOwner = estaAlMando(sesion.perfil)
+  // La bolsa de regalo entra en el sugerido, el margen y el precio atrasado (COD-001).
+  const bolsa = useCostoDeBolsa()
   const [consulta, setConsulta] = useState('')
   const [editando, setEditando] = useState<Producto | null>(null)
   const [creando, setCreando] = useState(false)
@@ -207,8 +211,8 @@ export default function Productos() {
     if (filtro === 'precioAtrasado') {
       // Los que mas plata dejan sobre la mesa, primero.
       return encontrados
-        .filter((p) => precioAtrasado(p))
-        .sort((a, b) => (precioAtrasado(b)?.falta ?? 0) - (precioAtrasado(a)?.falta ?? 0))
+        .filter((p) => precioAtrasado(p, bolsa))
+        .sort((a, b) => (precioAtrasado(b, bolsa)?.falta ?? 0) - (precioAtrasado(a, bolsa)?.falta ?? 0))
         .slice(0, 100)
     }
     if (filtro === 'precioViejo') {
@@ -220,7 +224,7 @@ export default function Productos() {
     if (filtro === 'sinStock') return encontrados.filter(sinStock).slice(0, 100)
     if (filtro === 'costoViejo') return encontrados.filter((p) => costoDesactualizado(p)).slice(0, 100)
     return encontrados
-  }, [consulta, filtro, verArchivados, filtrando, proveedorFiltro, fichasPorId])
+  }, [consulta, filtro, verArchivados, filtrando, proveedorFiltro, fichasPorId, bolsa])
 
   // Solo para quien está al mando, que es quien los ve (28/11): para el
   // mostrador era recorrer el catálogo entero diez veces para nada.
@@ -233,13 +237,13 @@ export default function Productos() {
       bajoCosto: todos.filter(precioBajoCosto).length,
       costoSospechoso: todos.filter((p) => costoSospechoso(p)).length,
       repetidos: gruposRepetidos(todos).reduce((s, g) => s + g.productos.length, 0),
-      precioAtrasado: todos.filter((p) => precioAtrasado(p)).length,
+      precioAtrasado: todos.filter((p) => precioAtrasado(p, bolsa)).length,
       precioViejo: todos.filter((p) => precioDesactualizado(p)).length,
       sinPrecio: todos.filter(sinPrecioDeVenta).length,
       stockNegativo: todos.filter(stockEnNegativo).length,
       sinNombre: todos.filter(sinNombrePropio).length,
     }
-  }, [esOwner])
+  }, [esOwner, bolsa])
   // Las ventas sin codigo y las de productos comodin, para resolverlas
   // desde su pagina (ver lib/ventaSinCodigo.ts).
   const porResolver = useLiveQuery(async () => {
@@ -639,7 +643,7 @@ export default function Productos() {
           <ul className="lista">
             {resultados.map((p) => {
               const margen = p.precioVenta
-                ? margenPorcentual(p.precioVenta, p.precioCompra)
+                ? margenPorcentual(p.precioVenta, costoConBolsa(p.precioCompra, bolsa))
                 : null
               return (
                 <li
@@ -712,7 +716,7 @@ export default function Productos() {
                               PRECIO VIEJO
                             </span>
                           )}
-                          {precioAtrasado(p) && (
+                          {precioAtrasado(p, bolsa) && (
                             <span className="chip chip-alerta" style={{ marginLeft: 6 }}>
                               BAJO SU MARKUP
                             </span>
@@ -752,6 +756,8 @@ function FormularioProducto({
 }) {
   const sesion = useSesion()
   const esOwner = estaAlMando(sesion.perfil)
+  // La bolsa de regalo entra en el sugerido, el margen y el precio atrasado (COD-001).
+  const bolsa = useCostoDeBolsa()
   const nuevo = !producto
   const [codigo, setCodigo] = useState(producto?.codigo ?? '')
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? '')
@@ -820,10 +826,11 @@ function FormularioProducto({
 
   const sugerido = useMemo(() => {
     if (!compraNum || !rentNum) return null
-    return redondearPrecio(compraNum * (1 + rentNum / 100))
-  }, [compraNum, rentNum])
+    // La bolsa de regalo va sin margen: suma su costo y nada más (COD-001).
+    return redondearPrecio(compraNum * (1 + rentNum / 100) + bolsa)
+  }, [compraNum, rentNum, bolsa])
 
-  const margen = ventaNum && compraNum ? margenPorcentual(ventaNum, compraNum) : null
+  const margen = ventaNum && compraNum ? margenPorcentual(ventaNum, compraNum + bolsa) : null
 
   async function guardar() {
     const cod = codigo.trim().toUpperCase()
@@ -1080,7 +1087,7 @@ function FormularioProducto({
                 const escrito = precioAlEntrar !== null && precioVenta !== precioAlEntrar
                 setPrecioAlEntrar(null)
                 if (!escrito) return
-                const nueva = rentabilidadDelPrecio(leerNumero(precioVenta), leerNumero(precioCompra))
+                const nueva = rentabilidadDelPrecio(leerNumero(precioVenta), leerNumero(precioCompra), bolsa)
                 if (nueva === null || nueva === leerNumero(rentabilidad)) return
                 setRentabilidadAntes(rentabilidad)
                 setRentabilidad(String(nueva))
@@ -1098,7 +1105,10 @@ function FormularioProducto({
 
         {sugerido !== null && (esOwner || nuevo) && (
           <div className="fila">
-            <span className="fila-etiqueta">Precio sugerido según rentabilidad</span>
+            <span className="fila-etiqueta">
+              Precio sugerido según rentabilidad
+              {bolsa > 0 && <span className="silencio"> (con {plata(bolsa)} de la bolsa de regalo)</span>}
+            </span>
             <span className="fila-valor">
               {plata(sugerido)}{' '}
               <button

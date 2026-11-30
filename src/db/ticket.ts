@@ -3,6 +3,8 @@ import { borrarVenta } from './borrarVenta'
 import { moverVenta } from './moverVenta'
 import { plata } from '../lib/formato'
 import { planesDe, planPorId, recargoDe } from '../lib/tarjetas'
+import { conBolsa } from '../lib/bolsa'
+import { leerCostoDeBolsa } from './configuracion'
 
 /**
  * Un ticket: varios productos y uno o varios pagos (puntos 7 y 8 del
@@ -107,6 +109,8 @@ export function armarTicket(
   pagos: PagoTicket[],
   hora: string,
   ids: { ticketId: string; renglones: string[]; recargos: string[] },
+  /** El costo de la bolsa de regalo de hoy: cada unidad lleva una (ver lib/bolsa.ts). */
+  bolsa = 0,
 ): Venta[] {
   const pagosDeVenta: PagoDeVenta[] = pagos.map((p) => {
     const plan = planPorId(p.planId)
@@ -136,6 +140,7 @@ export function armarTicket(
       cantidad: r.cantidad,
       precioUnitario: r.precioUnitario,
       costoUnitario: r.producto.precioCompra ?? null,
+      ...conBolsa(r.producto.codigo, bolsa),
       medioPago: medioPrincipal(suyas, pagos.at(0)?.medio ?? 'EFECTIVO'),
       total: totales.at(i) ?? 0,
       vendedor: jornada.vendedor,
@@ -178,11 +183,14 @@ export async function registrarTicket(
   const problema = problemaDelTicket(renglones, pagos)
   if (problema) throw new Error(problema)
   const ticketId = nuevoId()
-  const filas = armarTicket(jornada, renglones, pagos, hora, {
-    ticketId,
-    renglones: renglones.map(() => nuevoId()),
-    recargos: pagos.map(() => nuevoId()),
-  })
+  const filas = armarTicket(
+    jornada,
+    renglones,
+    pagos,
+    hora,
+    { ticketId, renglones: renglones.map(() => nuevoId()), recargos: pagos.map(() => nuevoId()) },
+    await leerCostoDeBolsa(),
+  )
   await guardarFilas(filas, renglones)
   return { ticketId, filas }
 }
@@ -213,11 +221,14 @@ export async function registrarCobro(
   const problema = problemaDelTicket(renglones, pagos)
   if (problema) throw new Error(problema)
   const ticketId = nuevoId()
-  const filas = armarTicket(jornada, renglones, pagos, hora, {
-    ticketId,
-    renglones: renglones.map(() => nuevoId()),
-    recargos: pagos.map(() => nuevoId()),
-  })
+  const filas = armarTicket(
+    jornada,
+    renglones,
+    pagos,
+    hora,
+    { ticketId, renglones: renglones.map(() => nuevoId()), recargos: pagos.map(() => nuevoId()) },
+    await leerCostoDeBolsa(),
+  )
   const sola = comoVentaSola(filas)
   await guardarFilas(sola ? [sola] : filas, renglones)
   return sola ? { ventaId: sola.id, ticketId: null } : { ventaId: null, ticketId }

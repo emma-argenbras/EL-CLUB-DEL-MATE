@@ -118,11 +118,15 @@ export interface PrecioParaPoner {
  * planilla. Con el costo vencido o vacio no se ofrece nada: seria
  * remarcar sobre un numero que nadie confirmo.
  */
-export function preciosParaPoner(filas: EnPlanilla[]): PrecioParaPoner[] {
+export function preciosParaPoner(
+  filas: EnPlanilla[],
+  /** El costo de la bolsa de regalo: el precio que pide la suma sin margen (COD-001). */
+  bolsa = 0,
+): PrecioParaPoner[] {
   const lista: PrecioParaPoner[] = []
   for (const { producto, estado } of filas) {
     if (estado !== 'al-dia') continue
-    const atrasado = precioAtrasado(producto)
+    const atrasado = precioAtrasado(producto, bolsa)
     if (!atrasado) continue
     lista.push({
       codigo: producto.codigo,

@@ -19,6 +19,7 @@ import {
 } from '../db/revisarCostos'
 import { useSinGuardar } from '../lib/sinGuardar'
 import CampoPlata from '../componentes/CampoPlata'
+import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
 
 /** Lo que paso con cada renglon despues de guardar. */
 type Estado = { tipo: 'guardado'; texto: string } | { tipo: 'error'; texto: string }
@@ -42,6 +43,8 @@ export const MOTIVO_REMARCAR_PLANILLA = 'Remarcado desde la planilla del proveed
  */
 export default function RevisionCostos() {
   const [params, setParams] = useSearchParams()
+  // La bolsa de regalo cuenta en el margen y en el precio que pide (COD-001).
+  const bolsa = useCostoDeBolsa()
   // El proveedor y la vista viven en la direccion: se puede llegar
   // directo desde la ficha del proveedor, y recargar no los pierde.
   const proveedorId = params.get('proveedor') ?? ''
@@ -86,7 +89,7 @@ export default function RevisionCostos() {
   // Los que quedaron por debajo de su markup. Solo en la planilla: en
   // «para revisar» todos los costos están vacíos o vencidos, y sobre un
   // costo así no se sugiere ningún precio.
-  const paraPoner = useMemo(() => (verTodos ? preciosParaPoner(filas) : []), [verTodos, filas])
+  const paraPoner = useMemo(() => (verTodos ? preciosParaPoner(filas, bolsa) : []), [verTodos, filas, bolsa])
 
   if (!datos) return <p className="vacio">Buscando los costos que faltan…</p>
 
@@ -348,7 +351,7 @@ export default function RevisionCostos() {
             // no después.
             const margenNuevo =
               escrito !== null && escrito > 0 && p.precioVenta
-                ? margenPorcentual(p.precioVenta, escrito)
+                ? margenPorcentual(p.precioVenta, escrito + bolsa)
                 : null
             // Sin nada escrito, un costo que ya está se puede confirmar
             // tal cual: muchas veces el proveedor cobra lo mismo y solo
@@ -437,7 +440,7 @@ export default function RevisionCostos() {
                   <div className={margenNuevo <= 0 ? 'item-sub negativo' : 'item-sub silencio'}>
                     Con ese costo el margen queda en {porcentaje(margenNuevo)}
                     {p.rentabilidad != null &&
-                      ` · el precio que pediría su markup es ${plata(precioSugerido({ ...p, precioCompra: escrito! }))}`}
+                      ` · el precio que pediría su markup es ${plata(precioSugerido({ ...p, precioCompra: escrito! }, bolsa))}`}
                     {margenNuevo <= 0 && ' — estarías vendiendo bajo costo.'}
                   </div>
                 )}

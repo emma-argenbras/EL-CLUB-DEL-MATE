@@ -633,6 +633,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'productos',
   },
   {
+    id: 'bolsa-de-regalo',
+    categoria: 'Productos',
+    pregunta: '¿Por qué el precio sugerido incluye la bolsa de regalo?',
+    respuesta:
+      'Cada artículo que se vende lleva una bolsa de regalo, y esa bolsa también cuesta. Su costo es uno solo para todo el local y lo pone quien está al mando en Ajustes → «Bolsa de regalo». Va aparte del costo del proveedor: no lo cambian la planilla del proveedor, el ingreso de mercadería ni los aumentos.\n\nEl precio sugerido es el costo con su rentabilidad, más la bolsa: a la bolsa no se le gana, el precio sube justo lo que cuesta. El aviso de precio atrasado se mide contra ese mismo precio, y el margen de un producto ya descuenta la bolsa.\n\nCada venta guarda lo que costaba la bolsa ese día, y en el margen y el resultado del mes cuenta como costo de esa venta. Si se cambia el costo de la bolsa, rige para las ventas que vienen: las de antes no cambian. El recargo de tarjeta no lleva bolsa.',
+    palabrasClave: ['bolsa', 'bolsa de regalo', 'packaging', 'precio sugerido', 'margen', 'costo de la bolsa', 'precio atrasado'],
+    requiereSeccion: 'productos',
+  },
+  {
     id: 'bajo-costo',
     categoria: 'Productos',
     pregunta: '¿Qué significa "BAJO COSTO" en rojo al lado de un producto?',
@@ -1190,6 +1199,16 @@ export const AYUDA: EntradaAyuda[] = [
     respuesta:
       'En EQUIPAMIENTO: lo que se compra para el local y queda (una compu, una heladera, una estantería). Arranca como gasto fijo, porque no depende de cuánto se vende.\n\nEntra en el resultado del mes en que se paga. Si se paga en cuotas, cada cuota en su mes: así la compra se reparte sola. Para llevar las cuotas, mirá «¿Cómo llevo una deuda en cuotas?».\n\nSi algo ya está cargado con otra categoría (por ejemplo, como OTROS), se corrige desde la lista de Gastos: al lado de cada gasto está el selector de la categoría. Toma el fijo o variable de la categoría nueva y queda en el historial. Lo puede hacer quien está al mando.',
     palabrasClave: ['equipamiento', 'inversion', 'compu', 'computadora', 'heladera', 'compra para el local', 'categoria', 'cambiar categoria', 'otros'],
+    soloOwner: true,
+    requiereSeccion: 'gastos',
+  },
+  {
+    id: 'compras-de-bolsas',
+    categoria: 'Gastos',
+    pregunta: '¿Cómo cargo una compra de bolsas de regalo?',
+    respuesta:
+      'Como cualquier gasto, con la categoría BOLSAS DE REGALO (la seña, el saldo y el flete también). Esos gastos no restan en el resultado del mes: cada bolsa ya cuenta como costo de la venta que la llevó, desde que está cargado su costo en Ajustes → «Bolsa de regalo». En Gastos se ven aparte, abajo del total.\n\nSi una compra de bolsas de antes quedó cargada como OTROS, se puede pasar a BOLSAS DE REGALO desde la lista de Gastos, con el selector de la categoría: deja de restar en su mes. Hacelo solo con las compras de las bolsas que se venden con el costo de la bolsa ya cargado; si no, esas bolsas no se cuentan en ningún lado.',
+    palabrasClave: ['bolsas', 'bolsa de regalo', 'compra de bolsas', 'packaging', 'categoria', 'doble', 'resultado'],
     soloOwner: true,
     requiereSeccion: 'gastos',
   },

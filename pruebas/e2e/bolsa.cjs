@@ -1,0 +1,80 @@
+// COD-001 (30/11): el costo de la bolsa de regalo. Lo pone el dueño en
+// Ajustes; el sugerido y el precio atrasado lo suman sin rentabilidad; cada
+// venta (en la compu y en el celular, de la empleada) guarda su bolsa; y una
+// compra de bolsas no resta en el resultado. Montos inventados.
+const { chromium } = require('playwright')
+const A = require('./ayudas.cjs')
+const CAP = A.CAPTURAS
+const hoy = A.dia(0)
+const prod = (codigo, extra = {}) => ({ id: codigo, codigo, descripcion: `MATE ${codigo}`, proveedor: null, proveedorId: null, fechaCompra: hoy, precioCompra: 1000, rentabilidad: 1, precioVenta: 2000, fechaPrecioVenta: hoy, busqueda: `${codigo.toLowerCase()} mate ${codigo.toLowerCase()}`, stock: 5, activo: true, ...extra })
+
+;(async () => {
+  const emma = await A.crearUsuario('emma@prueba.test')
+  const gabi = await A.crearUsuario('gabi@prueba.test')
+  await A.poner(`usuarios/${emma}`, { id: emma, email: 'emma@prueba.test', nombre: 'Emmanuel', rol: 'owner', activo: true })
+  await A.poner(`usuarios/${gabi}`, { id: gabi, email: 'gabi@prueba.test', nombre: 'Gabriela', rol: 'empleado', activo: true, secciones: null })
+  await A.sembrar('productos', [prod('B001'), prod('B002', { precioVenta: 2300 })])
+  const turno = new Date(Date.now() - 3 * 3600 * 1000).getUTCHours() < 14 ? 'M' : 'T'
+  await A.sembrar('jornadas', [{ id: 'j-hoy', fecha: hoy, turno, estado: 'abierto', vendedor: 'Gabriela', cajaInicial: 10000, horaApertura: '09:00', horaCierre: null, arqueoApertura: { billetes: { 1000: 10 }, monedas: 0 }, arqueoCierre: null, notaCierre: null, cierreAutorizado: null, solicitudCierre: null, notas: null }])
+  const b = await chromium.launch()
+  const compu = { timezoneId: 'America/Argentina/Cordoba', locale: 'es-AR', viewport: { width: 1280, height: 900 } }
+  const p = await A.entrar(await b.newContext(compu), 'emma@prueba.test')
+  p.on('dialog', (d) => d.accept())
+
+  console.log('\n===== Antes de cargar la bolsa: Productos =====')
+  await p.goto(A.URL + '#/productos?precioAtrasado=1'); await p.waitForTimeout(2500)
+  console.log('atrasados:', (await p.locator('main li.item').allInnerTexts()).map((t) => t.split('\n')[0]).join(' | ') || '(ninguno)')
+
+  console.log('\n===== Ajustes: la bolsa =====')
+  await p.goto(A.URL + '#/ajustes'); await p.waitForTimeout(2000)
+  const tarjeta = p.locator('[aria-label="Bolsa de regalo"]')
+  await tarjeta.locator('#bolsa-costo').fill('300'); await tarjeta.locator('p.tarjeta-titulo').click()
+  await tarjeta.locator('button', { hasText: 'Guardar' }).click(); await p.waitForTimeout(1500)
+  console.log(await A.texto(tarjeta))
+  await p.screenshot({ path: `${CAP}/bolsa-ajustes.png` })
+  console.log('EN EL SERVIDOR:', JSON.stringify(await A.leer('configuracion/bolsa-de-regalo')))
+
+  console.log('\n===== Productos con la bolsa =====')
+  await p.goto(A.URL + '#/productos?precioAtrasado=1'); await p.waitForTimeout(2500)
+  console.log('atrasados:', (await p.locator('main li.item').allInnerTexts()).map((t) => t.replace(/\n/g, ' ')).join(' | ') || '(ninguno)')
+  await p.goto(A.URL + '#/productos'); await p.waitForTimeout(1500)
+  await p.locator('input[placeholder="Buscar por código o nombre…"]').fill('B001'); await p.waitForTimeout(600)
+  await p.locator('main li.item').first().click(); await p.waitForTimeout(800)
+  const ficha = (await p.locator('main').innerText()).split('\n').filter((l) => /Margen|bolsa|rentabilidad pide|Poner/.test(l))
+  console.log('ficha:', ficha.join(' | '))
+  await p.screenshot({ path: `${CAP}/bolsa-ficha.png` })
+  await p.locator('button', { hasText: 'Editar' }).first().click(); await p.waitForTimeout(600)
+  console.log('formulario:', (await p.locator('main').innerText()).split('\n').filter((l) => /sugerido|bolsa|Margen/i.test(l)).join(' | '))
+
+  console.log('\n===== Ventas: en la compu (ticket) y en el celular (Gabriela) =====')
+  await p.goto(A.URL + '#/caja'); await p.waitForTimeout(2000)
+  const buscador = p.locator('input[placeholder="Código o nombre del producto…"]').first()
+  await buscador.fill('B002'); await p.waitForTimeout(400); await buscador.press('Enter'); await p.waitForTimeout(600)
+  await p.locator('.caja-cobro button.boton-principal').click(); await p.waitForTimeout(1500)
+  const cel = await A.entrar(await b.newContext({ ...compu, viewport: { width: 390, height: 844 } }), 'gabi@prueba.test')
+  await cel.goto(A.URL + '#/caja'); await cel.waitForTimeout(2500)
+  const busca = cel.locator('input[placeholder="Código o nombre del producto…"]').first()
+  await busca.fill('B001'); await cel.waitForTimeout(600)
+  await cel.locator('.sugerencia', { hasText: 'MATE B001' }).first().click(); await cel.waitForTimeout(600)
+  await cel.screenshot({ path: `${CAP}/bolsa-celular.png` })
+  await cel.locator('button.boton-principal', { hasText: /^Agregar/ }).click(); await cel.waitForTimeout(2500)
+  const ventas = await A.listar('ventas')
+  console.log('VENTAS en el servidor:', JSON.stringify(ventas.map((v) => ({ codigo: v.codigo, costoUnitario: v.costoUnitario, costoBolsa: v.costoBolsa ?? null, vendedor: v.vendedor }))))
+
+  console.log('\n===== Gastos: una compra de bolsas =====')
+  await p.goto(A.URL + '#/gastos'); await p.waitForTimeout(1500)
+  await p.locator('button', { hasText: '+ Cargar gasto' }).click(); await p.waitForTimeout(500)
+  await p.locator('#g-monto').fill('9000'); await p.locator('#g-concepto').fill('Bolsas: saldo')
+  await p.locator('#g-cat').selectOption('BOLSAS DE REGALO'); await p.waitForTimeout(300)
+  console.log('texto de la categoría:', (await p.locator('main').innerText()).split('\n').find((l) => /bolsas de regalo no se restan/.test(l)))
+  await p.locator('button.boton-principal', { hasText: 'Guardar' }).click(); await p.waitForTimeout(1500)
+  console.log('resumen del mes:', (await p.locator('.tarjeta').filter({ hasText: 'Total de gastos' }).innerText()).replace(/\n/g, ' | '))
+  await p.screenshot({ path: `${CAP}/bolsa-gastos.png`, fullPage: true })
+  await p.goto(A.URL + '#/reportes'); await p.waitForTimeout(2500)
+  const lineas = (await p.locator('main').innerText()).split('\n').map((l) => l.trim()).filter(Boolean)
+  const valor = (re) => { const i = lineas.findIndex((l) => re.test(l)); return i < 0 ? '(no está)' : `${lineas[i]} ${lineas[i + 1]}` }
+  console.log('reportes:', [/^Ventas$|Ventas del mes|Vendido/, /Costo de (la )?mercader/, /Gastos variables/, /Margen de contribución/, /Resultado del mes/].map(valor).join(' | '))
+  await p.screenshot({ path: `${CAP}/bolsa-reportes.png`, fullPage: true })
+  console.log('\nRECHAZOS anotados en el servidor:', (await A.listar('rechazos')).length)
+  await b.close()
+})().catch((e) => { console.error('FALLO:', e); process.exit(1) })

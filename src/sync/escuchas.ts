@@ -81,6 +81,7 @@ const EN_PALABRAS: Record<NombreTabla, string> = {
   arqueosCuenta: 'conteos de la caja grande',
   vencimientos: 'vencimientos',
   pedidos: 'pedidos',
+  configuracion: 'configuración',
 }
 
 /** "productos, ventas y turnos", en el orden en que se cayeron. */

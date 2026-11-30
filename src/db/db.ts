@@ -529,6 +529,13 @@ export interface Venta {
    * cuando despues se actualiza el precio de compra.
    */
   costoUnitario: number | null
+  /**
+   * Lo que costaba la bolsa de regalo que lleva cada unidad, congelado en
+   * el momento de la venta (30/11, COD-001). Cuenta como costo de la venta
+   * en el margen y en el resultado (ver costoDeLaVenta). Las ventas de
+   * antes, y el renglon del recargo de tarjeta, no lo tienen.
+   */
+  costoBolsa?: number | null
   medioPago: MedioPago
   total: number
   vendedor: string | null
@@ -612,6 +619,9 @@ export const CATEGORIAS_GASTO = [
   // cargaba como OTROS.
   'EQUIPAMIENTO',
   'RETIRO SOCIOS',
+  // Las compras de bolsas de regalo (30/11, COD-001): no restan en el
+  // resultado del mes, porque el costo de la bolsa ya entra en cada venta.
+  'BOLSAS DE REGALO',
   'OTROS',
 ] as const
 
@@ -699,6 +709,22 @@ export interface Movimiento {
 export interface Ajuste {
   clave: string
   valor: string
+}
+
+/**
+ * Un valor del negocio que comparten todos los aparatos (30/11, COD-001).
+ * A diferencia de `ajustes`, que es de cada aparato, esta tabla viaja por
+ * el servidor. Por ahora tiene un solo documento: el costo de la bolsa de
+ * regalo (ver lib/bolsa.ts).
+ */
+export interface Configuracion {
+  id: string
+  /** Lo que cuesta la bolsa de regalo que lleva cada artículo vendido. */
+  costoPorArticulo?: number | null
+  /** Desde qué día rige (yyyy-mm-dd). */
+  desde?: string | null
+  creadoEn?: number
+  actualizadoEn?: number
 }
 
 /**
@@ -802,6 +828,7 @@ export type NombreTabla =
   | 'arqueosCuenta'
   | 'vencimientos'
   | 'pedidos'
+  | 'configuracion'
 
 /**
  * 'guardar' manda el documento entero (altas y la subida inicial).
@@ -937,6 +964,7 @@ class BaseECDM extends Dexie {
   arqueosCuenta!: Table<ArqueoCuenta, string>
   vencimientos!: Table<Vencimiento, string>
   pedidos!: Table<PedidoInsumo, string>
+  configuracion!: Table<Configuracion, string>
 
   constructor() {
     super('el-club-del-mate')
@@ -1150,6 +1178,11 @@ class BaseECDM extends Dexie {
       pedidos: 'id, estado, cuando',
     })
 
+    // Lo que comparten todos los aparatos: el costo de la bolsa (30/11).
+    this.version(11).stores({
+      configuracion: 'id',
+    })
+
     // Que campos se anotan cuando cambian, por tabla. El resto
     // (busqueda, actualizadoEn, los derivados) son ruido: ya se ven en
     // otro lado o no los decidio una persona.
@@ -1246,6 +1279,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
+      configuracion: ['costoPorArticulo', 'desde'],
     }
 
     /**
@@ -1278,6 +1312,8 @@ class BaseECDM extends Dexie {
           return `Vencimiento: ${texto('concepto') || clave}`
         case 'pedidos':
           return `Pedido de insumos: ${texto('que') || clave}`
+        case 'configuracion':
+          return clave === 'bolsa-de-regalo' ? 'Costo de la bolsa de regalo' : clave
         default:
           return clave
       }
@@ -1313,6 +1349,7 @@ class BaseECDM extends Dexie {
       'arqueosCuenta',
       'vencimientos',
       'pedidos',
+      'configuracion',
     ] as const) {
       const tabla: Table<Record<string, unknown>, string> = this.table(nombre)
 

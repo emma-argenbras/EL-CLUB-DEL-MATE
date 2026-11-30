@@ -28,6 +28,7 @@ import { estaAlMando } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import BuscadorProducto from '../componentes/BuscadorProducto'
 import CampoPlata from '../componentes/CampoPlata'
+import { leerCostoDeBolsa } from '../db/configuracion'
 
 /**
  * Ingreso de mercaderia (puntos 10 y 11 del pedido del 06/11): lo que
@@ -252,7 +253,7 @@ export default function IngresoMercaderia() {
     }
     setGuardando(true)
     try {
-      const { subieron } = cambiosDeCosto(validos, porUnidad)
+      const { subieron } = cambiosDeCosto(validos, porUnidad, await leerCostoDeBolsa())
       await registrarIngreso({
         proveedor: { id: proveedor.id, nombre: proveedor.nombre },
         fecha,

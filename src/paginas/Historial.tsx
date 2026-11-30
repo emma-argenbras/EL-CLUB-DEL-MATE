@@ -36,6 +36,7 @@ const ETIQUETA_TABLA: Record<NombreTabla, string> = {
   arqueosCuenta: 'Conteos de caja grande',
   vencimientos: 'Vencimientos',
   pedidos: 'Pedidos de insumos',
+  configuracion: 'Configuración',
 }
 
 const ETIQUETA_ACCION: Record<AccionHistorial, string> = {
