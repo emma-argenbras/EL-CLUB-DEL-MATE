@@ -12,13 +12,16 @@ import {
 import {
   armarUnion,
   MOTIVO_FICHAS_VACIAS,
+  MOTIVO_REPETIDAS,
   MOTIVO_UNION,
+  textoDeConfirmacionRepetidas,
   textoDeConfirmacionUnion,
   textoDeConfirmacionVacias,
   unirFichasVacias,
   unirProveedores,
+  unirRepetidas,
 } from './unirProveedores'
-import { planDeRepetidas } from '../lib/fichasRepetidas'
+import { planDeRepetidas, planDeUnionDeRepetidas } from '../lib/fichasRepetidas'
 import { idDeProveedor } from '../lib/idProveedor'
 
 function prov(id: string, nombre: string, extra: Partial<Proveedor> = {}): Proveedor {
@@ -337,3 +340,56 @@ describe('unirFichasVacias (las repetidas de la importación)', () => {
     expect(texto).not.toContain('todas las fichas estaban vacías')
   })
 })
+
+describe('unir de una los proveedores repetidos (30/11, COD-016)', () => {
+  async function sembrar() {
+    await db.proveedores.bulkAdd([
+      prov('j1', 'José Sarmiento', { contacto: '351 000 0000' }),
+      prov('j2', 'JOSE SARMIENTO'),
+      prov('f1', 'La Fama'),
+      prov('f2', 'LA FAMA', { aliasCbu: 'lafama.alias' }),
+    ])
+    await db.productos.bulkAdd([prod('P1', 'j2', 'JOSE SARMIENTO'), prod('P2', 'j2', 'JOSE SARMIENTO'), prod('P3', 'j1', 'José Sarmiento'), prod('P4', 'f1', 'La Fama')])
+    await db.movimientosProveedor.bulkAdd([mov('m1', 'j1', 'compra', 5000), mov('m2', 'j1', 'pago', 2000), mov('m3', 'f2', 'compra', 100)])
+  }
+  const plan = async () =>
+    planDeUnionDeRepetidas(await db.proveedores.toArray(), await db.productos.toArray(), await db.movimientosProveedor.toArray())
+
+  it('une los elegidos: pasan productos y cuenta corriente, se completan los datos, quedan las constancias y el motivo', async () => {
+    await sembrar()
+    const grupos = await plan()
+    expect(grupos.map((g) => `${g.queda.proveedor.id}<-${g.seUnen.map((f) => f.proveedor.id)}`)).toEqual(['j2<-j1', 'f1<-f2'])
+
+    const pregunta = textoDeConfirmacionRepetidas(grupos)
+    expect(pregunta).toMatch(/^Vas a unir 2 fichas de 2 proveedores repetidos\./)
+    expect(pregunta).toContain('· 1 producto pasa a la ficha que queda, y 3 compras y pagos pasan a su cuenta corriente.')
+    expect(pregunta).toMatch(/OJO: 2 fichas tienen saldo distinto de cero/)
+
+    const r = await unirRepetidas(grupos.map((g) => ({ idQueda: g.queda.proveedor.id, idsSeUnen: g.seUnen.map((f) => f.proveedor.id) })), 'sandra@prueba.test')
+    expect(r).toMatchObject({ unidas: 2, idsUnidas: ['j1', 'f2'], productosTocados: 1, movimientosTocados: 3, salteadas: [] })
+    expect((await db.proveedores.toArray()).map((p) => p.id).sort()).toEqual(['f1', 'j2'])
+    expect((await db.productos.where('proveedorId').equals('j2').toArray()).map((p) => p.codigo).sort()).toEqual(['P1', 'P2', 'P3'])
+    expect((await db.movimientosProveedor.where('proveedorId').equals('j2').count())).toBe(2)
+    expect(await db.proveedores.get('j2')).toMatchObject({ contacto: '351 000 0000', alias: ['José Sarmiento'] })
+    expect((await db.proveedores.get('f1'))?.aliasCbu).toBe('lafama.alias')
+    expect((await db.borrados.toArray()).map((b) => [b.clave, b.motivo]).sort()).toEqual([['f2', MOTIVO_REPETIDAS], ['j1', MOTIVO_REPETIDAS]])
+    await historialAlDia()
+    expect((await db.historial.toArray()).some((h) => h.motivo === MOTIVO_REPETIDAS)).toBe(true)
+  })
+
+  it('solo los elegidos; y lo que cambió desde que se armó la lista se saltea y se dice', async () => {
+    await sembrar()
+    const grupos = await plan()
+    await db.proveedores.update('f2', { nombre: 'LA FAMA SRL' })
+    const r = await unirRepetidas([{ idQueda: 'f1', idsSeUnen: ['f2'] }, { idQueda: 'j2', idsSeUnen: ['nada'] }], null)
+    expect(r.unidas).toBe(0)
+    expect(r.salteadas.map((x) => `${x.id}: ${x.porque}`)).toEqual(['f2: ya no se llama como la que queda', 'nada: ya no está'])
+    // Una ficha nunca se une consigo misma: se borraría.
+    const misma = await unirRepetidas([{ idQueda: 'j2', idsSeUnen: ['j2'] }], null)
+    expect(misma.salteadas.map((x) => x.porque)).toEqual(['es la misma ficha que queda'])
+    expect(await db.proveedores.get('j2')).toBeDefined()
+    expect(await db.proveedores.count()).toBe(4)
+    expect(grupos).toHaveLength(2)
+  })
+})
+
