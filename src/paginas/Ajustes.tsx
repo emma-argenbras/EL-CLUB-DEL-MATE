@@ -11,7 +11,10 @@ import {
   type SeccionId,
   type Usuario,
 } from '../db/db'
-import { haceCuanto, hoyISO, normalizar, numero } from '../lib/formato'
+import { haceCuanto, hoyISO, leerNumero, normalizar, numero } from '../lib/formato'
+import CampoPlata from '../componentes/CampoPlata'
+import { CATEGORIA_BOLSAS, costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
+import { guardarCostoDeBolsa } from '../db/configuracion'
 import CampoContrasena from '../componentes/CampoContrasena'
 import { CompartirCatalogo } from '../componentes/BotonWhatsApp'
 import {
@@ -195,6 +198,7 @@ export default function Ajustes() {
       <TarjetaRespaldo />
       <TarjetaRetenidos />
       <TarjetaUsuarios />
+      <TarjetaBolsa />
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">Qué hay guardado</p>
@@ -453,6 +457,63 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
  * Los turnos que la subida inicial retuvo para no duplicar (ver
  * sync/retener.ts). Quien esta al mando decide, turno por turno.
  */
+/**
+ * El costo de la bolsa de regalo que lleva cada artículo vendido (30/11,
+ * COD-001). Ajustes lo ve solo quien está al mando. Ver lib/bolsa.ts.
+ */
+function TarjetaBolsa() {
+  const config = useLiveQuery(() => db.configuracion.get(ID_BOLSA), [])
+  const [texto, setTexto] = useState<string | null>(null)
+  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const actual = costoDeLaBolsa(config)
+  const valor = texto ?? (actual > 0 ? String(actual) : '')
+  const escrito = leerNumero(valor)
+  const cambio = texto !== null && (escrito ?? 0) !== actual
+
+  async function guardar() {
+    if (escrito !== null && escrito < 0) return setEstado({ ok: false, texto: 'El costo no puede ser negativo.' })
+    try {
+      await guardarCostoDeBolsa(escrito, hoyISO())
+      setTexto(null)
+      setEstado({
+        ok: true,
+        texto:
+          escrito && escrito > 0
+            ? `Listo: cada artículo vendido desde ahora cuenta ${plata(escrito)} de bolsa. Las ventas de antes no cambian.`
+            : 'Listo: desde ahora las ventas no cuentan bolsa.',
+      })
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  return (
+    <div className="tarjeta" aria-label="Bolsa de regalo">
+      <p className="tarjeta-titulo">Bolsa de regalo</p>
+      <p className="silencio" style={{ marginTop: 0 }}>
+        Lo que cuesta la bolsa que lleva cada artículo vendido. Se suma al precio sugerido sin rentabilidad encima, el
+        precio atrasado se mide contra eso, y en el margen y el resultado cuenta como costo de cada venta. Va aparte del
+        costo del proveedor: no la tocan la planilla ni los aumentos. Las compras de bolsas van en Gastos con la categoría
+        «{CATEGORIA_BOLSAS}», que no resta en el resultado.
+      </p>
+      <div className="campo">
+        <label htmlFor="bolsa-costo">Costo por artículo</label>
+        <CampoPlata id="bolsa-costo" value={valor} onChange={(t) => {
+            setTexto(t)
+            setEstado(null)
+          }} placeholder="0" />
+      </div>
+      {config?.desde && actual > 0 && !cambio && (
+        <p className="silencio">Rige desde el {fechaLinda(config.desde)}.</p>
+      )}
+      {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
+      <button className="boton-principal" style={{ width: '100%' }} disabled={!cambio} onClick={() => void guardar()}>
+        Guardar
+      </button>
+    </div>
+  )
+}
+
 function TarjetaRetenidos() {
   const estado = useEstadoNube()
   const sesion = useSesion()

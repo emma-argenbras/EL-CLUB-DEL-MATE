@@ -116,6 +116,9 @@ const TABLAS: NombreTabla[] = [
   // Los pedidos de insumos (06/11): los anota cualquiera, los resuelve
   // quien compra.
   'pedidos',
+  // Lo que comparten todos los aparatos (30/11): el costo de la bolsa de
+  // regalo tiene que ser el mismo en la Caja y en Productos.
+  'configuracion',
 ]
 
 /**

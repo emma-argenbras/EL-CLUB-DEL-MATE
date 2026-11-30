@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Producto } from '../db/db'
 import { comprasDeProducto, remarcar } from '../db/ingresoMercaderia'
 import { margenPorcentual, precioAtrasado } from '../lib/calculos'
+import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
 import { alcanzaPara, variacionDelCosto, ventasDelProducto } from '../lib/fichaProducto'
 import { fechaLinda, hoyISO, mesLindo, plata, porcentaje } from '../lib/formato'
 import { cambiosDelProducto, comoSeLee, etiquetaCampo } from '../lib/historialLegible'
@@ -30,6 +31,8 @@ export default function FichaProducto({
   onEditar: (p: Producto) => void
 }) {
   const hoy = hoyISO()
+  // La bolsa de regalo cuenta en el margen y en el precio que pide (COD-001).
+  const bolsa = useCostoDeBolsa()
   const datos = useLiveQuery(async () => {
     const producto = await db.productos.get(codigo)
     if (!producto) return { producto: null }
@@ -59,9 +62,9 @@ export default function FichaProducto({
     )
   }
   const { producto: p, ventas, compras, cambios, nombreProveedor } = datos
-  const atrasado = precioAtrasado(p)
+  const atrasado = precioAtrasado(p, bolsa)
   const llevaStock = p.stock !== null && p.stock !== undefined
-  const margen = p.precioVenta && p.precioCompra ? p.precioVenta - p.precioCompra : null
+  const margen = p.precioVenta && p.precioCompra ? p.precioVenta - p.precioCompra - bolsa : null
   const variacion = variacionDelCosto(compras)
   const proveedor = (p.proveedorId && nombreProveedor.get(p.proveedorId)) || p.proveedor
 
@@ -142,10 +145,13 @@ export default function FichaProducto({
             <span>Margen hoy</span>
             <strong>
               {margen !== null && p.precioVenta
-                ? `${plata(margen)} · ${porcentaje(margenPorcentual(p.precioVenta, p.precioCompra))}`
+                ? `${plata(margen)} · ${porcentaje(margenPorcentual(p.precioVenta, (p.precioCompra ?? 0) + bolsa))}`
                 : '—'}
             </strong>
           </div>
+          {bolsa > 0 && margen !== null && (
+            <p className="silencio">El margen ya descuenta {plata(bolsa)} de la bolsa de regalo.</p>
+          )}
           {p.fechaCompra && <p className="silencio">Costo del {fechaLinda(p.fechaCompra)}.</p>}
           {atrasado && (
             <div className="ficha-remarcar">

@@ -16,6 +16,7 @@ import { seccionesVisibles } from '../sync/sesion'
 import { obtenerEstadoNube, suscribirseAEstadoNube } from '../sync/estado'
 import { useSesion } from '../sync/useSesion'
 import { soloMira, veLosNumeros } from '../sync/permisos'
+import { costoDeLaBolsa, ID_BOLSA } from './bolsa'
 
 /** Prefijo de la clave con que se guarda un hallazgo pospuesto. */
 const PREFIJO_POSPUESTO = 'pospuesto_'
@@ -67,6 +68,7 @@ const TABLAS_DE_LA_AUDITORIA = [
   'ajustes',
   'vencimientos',
   'pedidos',
+  'configuracion',
 ] as const
 
 /** Lo leído de la base, con lo que ya se puede armar sin la nube. */
@@ -86,6 +88,7 @@ async function leerParaLaAuditoria() {
     ultimaSync,
     vencimientos,
     pedidos,
+    configBolsa,
   ] = await Promise.all([
     db.productos.toArray(),
     db.proveedores.toArray(),
@@ -98,6 +101,7 @@ async function leerParaLaAuditoria() {
     db.ajustes.get(CLAVE_ULTIMA_SYNC),
     db.vencimientos.toArray(),
     db.pedidos.where('estado').equals('pendiente').toArray(),
+    db.configuracion.get(ID_BOLSA),
   ])
 
   // Para calcular la diferencia de caja hace falta lo de cada turno
@@ -118,6 +122,7 @@ async function leerParaLaAuditoria() {
     cuentaCorriente,
     vencimientos,
     pedidos,
+    bolsa: costoDeLaBolsa(configBolsa),
     ultimaSync: ultimaSync ? Number(ultimaSync.valor) : null,
     ventasPorJornada: agrupar(ventasDeTurnos, (v) => v.jornadaId),
     movimientosPorJornada: agrupar(movimientosDeTurnos, (m) => m.jornadaId),
@@ -161,6 +166,7 @@ const auditoriaCompartida = crearAuditoriaCompartida<Leidos, Calculado>(
         cuentaCorriente: d.cuentaCorriente,
         vencimientos: d.vencimientos,
         pedidos: d.pedidos,
+        bolsa: d.bolsa,
         estadoNube: nube.estado,
         errorNube: nube.error,
         ultimaSync: d.ultimaSync,

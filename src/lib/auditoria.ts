@@ -91,6 +91,8 @@ export interface DatosAuditoria {
   vencimientos?: Vencimiento[]
   /** Los pedidos de insumos (06/11). Opcional, como la agenda. */
   pedidos?: PedidoInsumo[]
+  /** El costo de la bolsa de regalo (30/11, COD-001): entra en el precio que pide cada producto. */
+  bolsa?: number
   estadoNube: 'sin-configurar' | 'desconectado' | 'conectando' | 'sincronizado' | 'error'
   errorNube: string | null
   /**
@@ -551,7 +553,7 @@ function auditarProductos(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   // 1. Lo mas accionable: el precio quedo por debajo de su propia
   //    rentabilidad. No depende de ninguna fecha.
   const atrasados = visibles
-    .map((p) => ({ producto: p, atraso: precioAtrasado(p) }))
+    .map((p) => ({ producto: p, atraso: precioAtrasado(p, datos.bolsa ?? 0) }))
     .filter((x) => x.atraso !== null)
   if (atrasados.length > 0) {
     const falta = atrasados.reduce((suma, x) => suma + (x.atraso?.falta ?? 0), 0)

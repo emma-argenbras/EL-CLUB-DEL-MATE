@@ -16,11 +16,19 @@ import { precioAtrasado } from './calculos'
  * supera el costo (eso ya lo avisa el margen, y una rentabilidad cero o
  * negativa no es un objetivo).
  */
-export function rentabilidadDelPrecio(precioVenta: number | null, costo: number | null): number | null {
+export function rentabilidadDelPrecio(
+  precioVenta: number | null,
+  costo: number | null,
+  /**
+   * El costo de la bolsa de regalo (30/11, COD-001): el precio la cubre sin
+   * margen, así que la rentabilidad se mide sobre lo que queda sin ella.
+   */
+  bolsa = 0,
+): number | null {
   if (!precioVenta || !costo || costo <= 0) return null
-  let r = Math.floor(((precioVenta - costo) / costo) * 100 + 1e-9)
+  let r = Math.floor(((precioVenta - bolsa - costo) / costo) * 100 + 1e-9)
   const atrasado = (x: number) =>
-    precioAtrasado({ precioCompra: costo, precioVenta, rentabilidad: x / 100 } as Producto) !== null
+    precioAtrasado({ precioCompra: costo, precioVenta, rentabilidad: x / 100 } as Producto, bolsa) !== null
   while (r > 0 && atrasado(r)) r--
   return r > 0 ? r : null
 }

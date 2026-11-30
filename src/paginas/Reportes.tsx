@@ -8,6 +8,7 @@ import DesgloseGastos from '../componentes/DesgloseGastos'
 import ReporteAnual from '../componentes/ReporteAnual'
 import { soloMira } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
+import { costoDeLaVenta } from '../lib/bolsa'
 
 export default function Reportes() {
   const navegar = useNavigate()
@@ -38,7 +39,8 @@ export default function Reportes() {
     for (const v of ventas ?? []) {
       const actual = mapa.get(v.fecha) ?? { venta: 0, costo: 0 }
       actual.venta += v.total
-      actual.costo += (v.costoUnitario ?? 0) * v.cantidad
+      // Con la bolsa de regalo de cada unidad (COD-001).
+      actual.costo += costoDeLaVenta(v) ?? 0
       mapa.set(v.fecha, actual)
     }
     return [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0]))
@@ -59,9 +61,8 @@ export default function Reportes() {
       }
       actual.unidades += v.cantidad
       actual.venta += v.total
-      if (v.costoUnitario != null) {
-        actual.margen += (v.precioUnitario - v.costoUnitario) * v.cantidad
-      }
+      const costo = costoDeLaVenta(v)
+      if (costo !== null) actual.margen += v.precioUnitario * v.cantidad - costo
       mapa.set(clave, actual)
     }
     return [...mapa.entries()].sort((a, b) => b[1].venta - a[1].venta).slice(0, 12)

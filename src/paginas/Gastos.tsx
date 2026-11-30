@@ -27,6 +27,7 @@ import {
 } from '../db/db'
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
 import CampoPlata from '../componentes/CampoPlata'
+import { CATEGORIA_BOLSAS, restaEnElResultado } from '../lib/bolsa'
 
 export default function Gastos() {
   const perfil = useSesion().perfil
@@ -55,7 +56,7 @@ export default function Gastos() {
   )
   const turnoDe = useMemo(() => new Map((turnos ?? []).map((j) => [j.id, j])), [turnos])
 
-  const { gastos, aCajaGrande, ingresos, fijos, variables } = useMemo(() => {
+  const { gastos, aCajaGrande, ingresos, fijos, variables, bolsas } = useMemo(() => {
     const lista = movimientos ?? []
     const gastos = lista.filter(
       (m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA',
@@ -68,8 +69,11 @@ export default function Gastos() {
       ingresos: lista
         .filter((m) => m.tipo === 'INGRESO_CAJA_GRANDE')
         .reduce((s, m) => s + m.monto, 0),
-      fijos: gastos.filter((m) => !m.esVariable).reduce((s, m) => s + m.monto, 0),
-      variables: gastos.filter((m) => m.esVariable).reduce((s, m) => s + m.monto, 0),
+      // Las compras de bolsas de regalo van aparte: no restan en el
+      // resultado, porque cada bolsa ya restó al venderse (COD-001).
+      fijos: gastos.filter((m) => !m.esVariable && restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
+      variables: gastos.filter((m) => m.esVariable && restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
+      bolsas: gastos.filter((m) => !restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
     }
   }, [movimientos])
 
@@ -149,6 +153,15 @@ export default function Gastos() {
           <span className="fila-etiqueta">Total de gastos</span>
           <span className="fila-valor">{plata(fijos + variables)}</span>
         </div>
+        {bolsas > 0 && (
+          <div className="fila">
+            <span className="fila-etiqueta">
+              Compras de bolsas de regalo
+              <span className="silencio"> (no suman: cada bolsa ya cuenta como costo de su venta)</span>
+            </span>
+            <span className="fila-valor">{plata(bolsas)}</span>
+          </div>
+        )}
         <div className="fila">
           <span className="fila-etiqueta">Efectivo pasado a caja grande</span>
           <span className="fila-valor">{plata(aCajaGrande)}</span>
@@ -472,9 +485,11 @@ function FormularioGasto({
               </button>
             </div>
             <p className="silencio" style={{ marginTop: 6 }}>
-              {esVariable
-                ? 'Los gastos variables se restan del margen de contribución (suben si vendés más).'
-                : 'Los gastos fijos se pagan igual vendas o no, y se restan después del margen.'}
+              {categoria === CATEGORIA_BOLSAS
+                ? 'Las compras de bolsas de regalo no se restan en el resultado: cada bolsa ya cuenta como costo de la venta que la llevó.'
+                : esVariable
+                  ? 'Los gastos variables se restan del margen de contribución (suben si vendés más).'
+                  : 'Los gastos fijos se pagan igual vendas o no, y se restan después del margen.'}
             </p>
           </div>
         </>

@@ -3122,6 +3122,44 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## La bolsa de regalo en el costo de cada venta (30/11)
+
+Lo decidieron los dueños el 24/11 (Bandeja Code, COD-001): cada artículo vendido lleva una bolsa
+de regalo, y esa bolsa también cuesta. Emmanuel eligió el 28/11 la **opción B, la bolsa sin
+margen**.
+
+- **Dónde se pone:** Ajustes → «Bolsa de regalo» (Ajustes lo ve solo quien está al mando). Un
+  solo valor para todo el local, con el día desde el que rige. Vive en una tabla nueva,
+  `configuracion`, que viaja por el servidor como las demás (la cubre la regla general de
+  `firestore.rules`: no hubo que tocar reglas). Cada cambio queda en el historial con el de antes
+  y el nuevo. Va aparte del costo del proveedor: no lo pisan la planilla del proveedor, el ingreso
+  de mercadería ni el aumento en bloque. El monto no está en el código: lo carga quien está al
+  mando.
+- **El precio:** sugerido = costo × (1 + rentabilidad) + bolsa, redondeado para arriba a la
+  centena como siempre. A la bolsa no se le gana. El precio atrasado (el aviso del Panel, el
+  filtro de Productos, la ficha, la planilla del proveedor y el ingreso de mercadería) se mide
+  contra ese mismo sugerido. Un precio escrito a mano (COD-009) pone la rentabilidad sin contar
+  la bolsa. El margen de un producto es precio − (costo + bolsa), y la ficha lo dice.
+- **Las ventas:** cada renglón guarda lo que costaba la bolsa ese día (`costoBolsa`), en la venta
+  suelta del celular, en el ticket de la compu y en los cambios (con el signo de la cantidad: la
+  bolsa del que vuelve resta). El recargo de tarjeta no lleva bolsa. Las ventas de antes no
+  cambian. En el margen de contribución, el resultado del mes, el turno y los reportes, el costo
+  de lo vendido es mercadería más bolsa (`costoDeLaVenta`, `src/lib/bolsa.ts`).
+- **Sin contarla dos veces:** las compras de bolsas se cargan con la categoría nueva **BOLSAS DE
+  REGALO**, que no resta en el resultado ni en el desglose de gastos (en Gastos se ven aparte,
+  abajo del total). Las que ya estaban cargadas como OTROS quedan como estaban: pasarlas a la
+  categoría nueva es una decisión (ver «Próximos pasos»).
+
+Probado:
+- 13 pruebas (la cuenta, el resultado, el ingreso, la planilla, el Panel, guardar el costo, y la
+  venta, el ticket y el cambio guardando su bolsa), con montos inventados. Rotas a propósito de 19
+  maneras: 18 en rojo; la que no era una normalización que no cambiaba nada y se sacó.
+- En el navegador, contra los emuladores (`pruebas/e2e/bolsa.cjs`): el dueño pone la bolsa en
+  Ajustes y llega al servidor; un producto que estaba bien queda «BAJO SU MARKUP», con el margen
+  y el sugerido con la bolsa; una venta en la compu y otra en el celular de la empleada llegan al
+  servidor con su bolsa; una compra de bolsas queda aparte en Gastos, y Reportes da el resultado
+  con la bolsa en el costo y sin restar la compra. Ningún rechazo.
+
 ## Aumentar los costos solo a los productos elegidos (28/11)
 
 Pedido de Sandra (Bandeja Code, COD-002): el aumento en bloque de un proveedor se aplicaba a
@@ -4078,6 +4116,13 @@ sigue.
       «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
       en Caja, autorizar el pedido de cierre del 03/11 tarde, y el visto bueno de los que no
       cierren justo, como cualquier cierre.
+- [ ] **Cargar el costo de la bolsa de regalo** (con la versión del 30/11 publicada): quien está al
+      mando, en Ajustes → «Bolsa de regalo». Desde ese momento cada venta cuenta su bolsa, y los
+      productos que queden por debajo del sugerido nuevo aparecen como «precio atrasado».
+- [ ] **Las compras de bolsas ya cargadas como OTROS** (la seña, el saldo y el flete): decidir si
+      pasan a BOLSAS DE REGALO. Pasarlas hace que dejen de restar en su mes; conviene solo si esas
+      bolsas se van a vender con el costo de la bolsa ya cargado (si no, no se cuentan en ningún
+      lado). Se hace una por una desde la lista de Gastos.
 - [ ] **El aviso del Panel «N turnos no llegaron» cuenta con lo del aparato**, no con el
       servidor: en un aparato con copias viejas puede decir un número y que Turnos del día no
       muestre nada (lo que muestra Turnos del día es lo que vale). Si pasa, esas copias se
