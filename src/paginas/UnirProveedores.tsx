@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { plata } from '../lib/formato'
 import { fichasParecidas } from '../lib/fichasParecidas'
-import { planDeRepetidas } from '../lib/fichasRepetidas'
+import { planDeRepetidas, planDeUnionDeRepetidas } from '../lib/fichasRepetidas'
 import { useSesion } from '../sync/useSesion'
 import { nubeConfigurada } from '../sync/config'
 import {
@@ -15,10 +15,13 @@ import {
 import {
   armarUnion,
   MOTIVO_FICHAS_VACIAS,
+  MOTIVO_REPETIDAS,
+  textoDeConfirmacionRepetidas,
   textoDeConfirmacionUnion,
   textoDeConfirmacionVacias,
   unirFichasVacias,
   unirProveedores,
+  unirRepetidas,
   type ResultadoUnion,
 } from '../db/unirProveedores'
 
@@ -96,6 +99,23 @@ export default function UnirProveedores() {
     [datos],
   )
 
+  // Los que tienen datos en más de una ficha, para unir de una (30/11, COD-016).
+  const grupos = useMemo(
+    () =>
+      datos && repetidas
+        ? planDeUnionDeRepetidas(
+            datos.proveedores,
+            datos.productos,
+            datos.movimientos,
+            new Set(repetidas.vacias.map((r) => r.vacia.id)),
+          )
+        : [],
+    [datos, repetidas],
+  )
+  const [destildados, setDestildados] = useState<Set<string>>(new Set())
+  const elegidos = grupos.filter((g) => !destildados.has(g.clave))
+  const conSaldo = elegidos.reduce((s, g) => s + g.seUnen.filter((f) => f.saldo !== 0).length, 0)
+
   if (!datos) return <p className="vacio">Mirando las fichas…</p>
 
   const porId = new Map(datos.proveedores.map((p) => [p.id, p]))
@@ -119,8 +139,12 @@ export default function UnirProveedores() {
     ...(repetidas?.vacias.map((r) => r.vacia.nombre.trim()) ?? []),
     ...(repetidas?.aMano.map((g) => g.nombre) ?? []),
   ])
+  // Y los que ya están en la lista de repetidos con datos (30/11).
+  const grupoDe = new Map(grupos.flatMap((g) => [g.queda, ...g.seUnen].map((f) => [f.proveedor.id, g.clave] as const)))
   const sugeridosVisibles = sugeridos.filter(
-    (par) => !(par.a.nombre.trim() === par.b.nombre.trim() && cubiertos.has(par.a.nombre.trim())),
+    (par) =>
+      !(par.a.nombre.trim() === par.b.nombre.trim() && cubiertos.has(par.a.nombre.trim())) &&
+      !(grupoDe.has(par.a.id) && grupoDe.get(par.a.id) === grupoDe.get(par.b.id)),
   )
   const conProductos = (p: { id: string; nombre: string }) =>
     `${p.nombre}» · ${productosDe.get(p.id) ?? 0} ${productosDe.get(p.id) === 1 ? 'producto' : 'productos'}`
@@ -149,6 +173,36 @@ export default function UnirProveedores() {
         setIdSeAbsorbe('')
         void confirmarConstancias([vista.seAbsorbe.id])
       }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setTrabajando(false)
+    }
+  }
+
+  async function unirLasRepetidas() {
+    if (elegidos.length === 0) return
+    if (!confirm(textoDeConfirmacionRepetidas(elegidos))) return
+    setTrabajando(true)
+    setError(null)
+    setAvisoUnion(null)
+    try {
+      const r = await unirRepetidas(
+        elegidos.map((g) => ({ idQueda: g.queda.proveedor.id, idsSeUnen: g.seUnen.map((f) => f.proveedor.id) })),
+        sesion.email,
+      )
+      setHecho(
+        `Se ${r.unidas === 1 ? 'unió 1 ficha' : `unieron ${r.unidas} fichas`} a la que queda de su proveedor: ` +
+          `${r.productosTocados} productos y ${r.movimientosTocados} compras y pagos cambiaron de ficha.` +
+          (r.salteadas.length > 0
+            ? ` Se ${r.salteadas.length === 1 ? 'salteó 1, que cambió' : `saltearon ${r.salteadas.length}, que cambiaron`} desde que se armó la lista: ` +
+              r.salteadas.map((x) => `${x.nombre} (${x.porque})`).join('; ') +
+              '.'
+            : '') +
+          ` Está en el historial como «${MOTIVO_REPETIDAS}».`,
+      )
+      setDestildados(new Set())
+      void confirmarConstancias(r.idsUnidas)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -294,40 +348,106 @@ export default function UnirProveedores() {
         </div>
       )}
 
-      {repetidas && repetidas.aMano.length > 0 && (
-        <div className="tarjeta">
-          <p className="tarjeta-titulo">Mismo nombre, con datos en más de una · {repetidas.aMano.length}</p>
+      {grupos.length > 0 && (
+        <div className="tarjeta" aria-label="Proveedores repetidos con datos">
+          <p className="tarjeta-titulo">Proveedores repetidos, con datos en más de una ficha · {grupos.length}</p>
           <p className="silencio" style={{ marginTop: 0 }}>
-            Las dos tienen productos, compras o pagos: hay que mirarlas y unirlas de a una. «Elegir» las
-            pone abajo, con la de más productos como la que queda; antes de unir se ve qué pasa.
+            El mismo proveedor cargado en varias fichas (con el mismo nombre, o que solo cambia en mayúsculas,
+            acentos o espacios), con productos, compras o pagos en más de una. Queda la de más productos y las demás
+            se le unen: pasan sus productos y su cuenta corriente, y la que queda se completa con los datos que le
+            faltaban. Destildá los que no estés segura. No se toca nada hasta que confirmes.
           </p>
-          <ul className="lista">
-            {repetidas.aMano.map((g) => (
-              <li className="item" key={g.nombre} style={{ display: 'block' }}>
-                <div className="item-titulo">{g.nombre}</div>
-                <div className="item-sub silencio">
-                  {g.fichas
-                    .map(
-                      (f) =>
-                        `${cuantos(f.productos, 'producto', 'productos')}, ${cuantos(f.movimientos, 'compra o pago', 'compras y pagos')}`,
-                    )
-                    .join(' · ')}
-                </div>
-                <div className="botonera">
-                  <button
-                    className="boton-chico"
-                    onClick={() => {
-                      setIdQueda(g.fichas[0].proveedor.id)
-                      setIdSeAbsorbe(g.fichas[1].proveedor.id)
-                      setHecho(null)
-                    }}
-                  >
-                    Elegir
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="botonera" style={{ marginBottom: 8 }}>
+            <button className="boton-chico" onClick={() => setDestildados(new Set())}>
+              Todos
+            </button>
+            <button className="boton-chico" onClick={() => setDestildados(new Set(grupos.map((g) => g.clave)))}>
+              Ninguno
+            </button>
+            <span className="silencio">
+              Se unen {elegidos.length} de {grupos.length}
+            </span>
+          </div>
+          <div className="tabla-envoltorio">
+            <table className="tabla-turno">
+              <thead>
+                <tr>
+                  <th aria-label="Unir" />
+                  <th>Queda</th>
+                  <th>Se le unen</th>
+                  <th>Pasa</th>
+                </tr>
+              </thead>
+              <tbody>
+                {grupos.map((g) => (
+                  <tr key={g.clave}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Unir ${g.queda.proveedor.nombre}`}
+                        checked={!destildados.has(g.clave)}
+                        onChange={(e) => {
+                          const otros = new Set(destildados)
+                          if (e.target.checked) otros.delete(g.clave)
+                          else otros.add(g.clave)
+                          setDestildados(otros)
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <strong>{g.queda.proveedor.nombre}</strong>
+                      <div className="silencio">
+                        {cuantos(g.queda.productos, 'producto', 'productos')}
+                        {g.queda.movimientos > 0 && ` · ${cuantos(g.queda.movimientos, 'compra o pago', 'compras y pagos')}`}
+                      </div>
+                    </td>
+                    <td>
+                      {g.seUnen.map((f) => (
+                        <div key={f.proveedor.id}>
+                          {f.proveedor.nombre}
+                          <span className="silencio">
+                            {' '}
+                            ·{' '}
+                            {[
+                              cuantos(f.productos, 'producto', 'productos'),
+                              ...(f.compras > 0 ? [cuantos(f.compras, 'compra', 'compras')] : []),
+                              ...(f.pagos > 0 ? [cuantos(f.pagos, 'pago', 'pagos')] : []),
+                            ].join(', ')}
+                          </span>
+                          {f.saldo !== 0 && <span className="chip chip-alerta" style={{ marginLeft: 6 }}>saldo {plata(f.saldo)}</span>}
+                        </div>
+                      ))}
+                    </td>
+                    <td>
+                      {(() => {
+                        const pasa = g.seUnen.flatMap((f) => {
+                          const plan = armarUnion(g.queda.proveedor, f.proveedor, [], [])
+                          return [...plan.datosQueSeRescatan, ...plan.aliasNuevos.map((a) => `otro nombre: ${a}`)]
+                        })
+                        return pasa.length > 0 ? [...new Set(pasa)].join(', ') : <span className="silencio">solo productos y cuenta</span>
+                      })()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {conSaldo > 0 && (
+            <div className="aviso aviso-ojo" style={{ marginTop: 10 }}>
+              {conSaldo === 1 ? 'Una ficha que se une tiene' : `${conSaldo} fichas que se unen tienen`} saldo distinto de
+              cero: pasa a la cuenta corriente de la que queda. Miralo antes de unir.
+            </div>
+          )}
+          <button
+            className="boton-principal"
+            style={{ marginTop: 12 }}
+            onClick={() => void unirLasRepetidas()}
+            disabled={trabajando || elegidos.length === 0}
+          >
+            {trabajando
+              ? 'Uniendo…'
+              : `Unir ${elegidos.length === 1 ? 'el proveedor repetido elegido' : `los ${elegidos.length} proveedores repetidos elegidos`}`}
+          </button>
         </div>
       )}
 

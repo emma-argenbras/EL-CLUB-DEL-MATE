@@ -1,4 +1,6 @@
 import { conMotivo, db, type Borrado, type MovimientoProveedor, type Producto, type Proveedor } from './db'
+import { idDeProveedor } from '../lib/idProveedor'
+import { plata } from '../lib/formato'
 
 /**
  * Unir dos fichas de proveedor que son el mismo.
@@ -20,6 +22,7 @@ import { conMotivo, db, type Borrado, type MovimientoProveedor, type Producto, t
 
 export const MOTIVO_UNION = 'Unión de proveedores'
 export const MOTIVO_FICHAS_VACIAS = 'Unión de fichas repetidas vacías'
+export const MOTIVO_REPETIDAS = 'Unión de proveedores repetidos'
 
 /**
  * La constancia de que la ficha se borro a proposito (10/11). Sin ella, un
@@ -147,51 +150,150 @@ export async function unirProveedores(
         db.proveedores.get(idSeAbsorbe),
       ])
       if (!queda || !seAbsorbe) return 'no-existe' as const
-
-      const [productos, movimientos] = await Promise.all([
-        db.productos.where('proveedorId').equals(idSeAbsorbe).toArray(),
-        db.movimientosProveedor.where('proveedorId').equals(idSeAbsorbe).toArray(),
-      ])
-      const plan = armarUnion(queda, seAbsorbe, productos, movimientos)
-
-      // 1. Los productos, con el nombre escrito tambien: si quedara el
-      //    viejo, el filtro de "proveedor inexistente" lo volveria a
-      //    marcar como suelto.
-      for (const p of productos) {
-        await db.productos.update(p.codigo, {
-          proveedorId: queda.id,
-          proveedor: queda.nombre,
-        })
-      }
-
-      // 2. La cuenta corriente.
-      for (const m of movimientos) {
-        await db.movimientosProveedor.update(m.id, { proveedorId: queda.id })
-      }
-
-      // 3. La ficha que queda: los otros nombres y los datos rescatados.
-      const cambios: Partial<Proveedor> = { actualizadoEn: Date.now() }
-      if (plan.aliasNuevos.length > 0) {
-        cambios.alias = [...(queda.alias ?? []), ...plan.aliasNuevos]
-      }
-      for (const [campo] of RESCATABLES) {
-        if (!cargado(queda[campo]) && cargado(seAbsorbe[campo])) {
-          ;(cambios as Record<string, unknown>)[campo] = seAbsorbe[campo]
-        }
-      }
-      // Si la que queda estaba inactiva y ahora tiene productos, se
-      // reactiva: si no, desaparece del selector al editar un producto.
-      if (queda.activo === false && productos.length > 0) cambios.activo = true
-      await db.proveedores.update(queda.id, cambios)
-
-      // 4. Recien ahora, cuando ya no cuelga nada de ella. La constancia
-      //    primero, como en borrarJornada.
-      await db.borrados.put(constanciaDeBorrado(seAbsorbe.id, quien, MOTIVO_UNION))
-      await db.proveedores.delete(seAbsorbe.id)
-
-      return { productosTocados: productos.length, movimientosTocados: movimientos.length }
+      return unirAdentro(queda, seAbsorbe, quien, MOTIVO_UNION)
     }),
   )
+}
+
+/**
+ * Lo que hace la unión, adentro de una transacción que ya abarca
+ * proveedores, productos, movimientosProveedor y borrados.
+ */
+async function unirAdentro(queda: Proveedor, seAbsorbe: Proveedor, quien: string | null, motivo: string): Promise<ResultadoUnion> {
+  const [productos, movimientos] = await Promise.all([
+    db.productos.where('proveedorId').equals(seAbsorbe.id).toArray(),
+    db.movimientosProveedor.where('proveedorId').equals(seAbsorbe.id).toArray(),
+  ])
+  const plan = armarUnion(queda, seAbsorbe, productos, movimientos)
+
+  // 1. Los productos, con el nombre escrito tambien: si quedara el
+  //    viejo, el filtro de "proveedor inexistente" lo volveria a
+  //    marcar como suelto.
+  for (const p of productos) {
+    await db.productos.update(p.codigo, {
+      proveedorId: queda.id,
+      proveedor: queda.nombre,
+    })
+  }
+
+  // 2. La cuenta corriente.
+  for (const m of movimientos) {
+    await db.movimientosProveedor.update(m.id, { proveedorId: queda.id })
+  }
+
+  // 3. La ficha que queda: los otros nombres y los datos rescatados.
+  const cambios: Partial<Proveedor> = { actualizadoEn: Date.now() }
+  if (plan.aliasNuevos.length > 0) {
+    cambios.alias = [...(queda.alias ?? []), ...plan.aliasNuevos]
+  }
+  for (const [campo] of RESCATABLES) {
+    if (!cargado(queda[campo]) && cargado(seAbsorbe[campo])) {
+      ;(cambios as Record<string, unknown>)[campo] = seAbsorbe[campo]
+    }
+  }
+  // Si la que queda estaba inactiva y ahora tiene productos, se
+  // reactiva: si no, desaparece del selector al editar un producto.
+  if (queda.activo === false && productos.length > 0) cambios.activo = true
+  await db.proveedores.update(queda.id, cambios)
+
+  // 4. Recien ahora, cuando ya no cuelga nada de ella. La constancia
+  //    primero, como en borrarJornada.
+  await db.borrados.put(constanciaDeBorrado(seAbsorbe.id, quien, motivo))
+  await db.proveedores.delete(seAbsorbe.id)
+
+  return { productosTocados: productos.length, movimientosTocados: movimientos.length }
+}
+
+export interface ResultadoRepetidas {
+  /** Cuántas fichas se unieron (y se borraron). */
+  unidas: number
+  idsUnidas: string[]
+  productosTocados: number
+  movimientosTocados: number
+  /** Las que se dejaron porque cambiaron desde que se armó la lista. */
+  salteadas: { id: string; nombre: string; porque: string }[]
+}
+
+/**
+ * Une de una los proveedores repetidos que se eligieron en la lista
+ * (30/11, COD-016; ver planDeUnionDeRepetidas). Cada ficha se une a la que
+ * queda igual que en la unión de a una: pasan sus productos y su cuenta
+ * corriente, la que queda se completa con los datos que le faltaban y con
+ * sus otros nombres, y la unida se borra con su constancia.
+ *
+ * Todo se vuelve a mirar adentro de la transacción, porque la lista se
+ * mostró antes: si alguna ya no está o ya no se llama como su grupo, se
+ * saltea y se dice. Todo junto: si algo falla, no queda nada a medias.
+ */
+export async function unirRepetidas(
+  grupos: { idQueda: string; idsSeUnen: string[] }[],
+  quien: string | null,
+): Promise<ResultadoRepetidas> {
+  return conMotivo(MOTIVO_REPETIDAS, async () =>
+    db.transaction('rw', [db.proveedores, db.productos, db.movimientosProveedor, db.borrados], async () => {
+      const r: ResultadoRepetidas = { unidas: 0, idsUnidas: [], productosTocados: 0, movimientosTocados: 0, salteadas: [] }
+      for (const { idQueda, idsSeUnen } of grupos) {
+        const queda = await db.proveedores.get(idQueda)
+        for (const id of idsSeUnen) {
+          const seUne = await db.proveedores.get(id)
+          const saltear = (porque: string) => r.salteadas.push({ id, nombre: seUne?.nombre ?? id, porque })
+          if (!queda) {
+            saltear('la ficha que quedaba ya no está')
+            continue
+          }
+          if (id === idQueda) {
+            saltear('es la misma ficha que queda')
+            continue
+          }
+          if (!seUne) {
+            saltear('ya no está')
+            continue
+          }
+          if (idDeProveedor(seUne.nombre) !== idDeProveedor(queda.nombre)) {
+            saltear('ya no se llama como la que queda')
+            continue
+          }
+          const hecho = await unirAdentro((await db.proveedores.get(idQueda))!, seUne, quien, MOTIVO_REPETIDAS)
+          r.unidas++
+          r.idsUnidas.push(id)
+          r.productosTocados += hecho.productosTocados
+          r.movimientosTocados += hecho.movimientosTocados
+        }
+      }
+      return r
+    }),
+  )
+}
+
+/** La pregunta antes de unir de una: cuántos nombres, cuántas fichas, qué pasa y los saldos. */
+export function textoDeConfirmacionRepetidas(
+  grupos: { queda: { proveedor: Proveedor }; seUnen: { proveedor: Proveedor; productos: number; movimientos: number; saldo: number }[] }[],
+): string {
+  const fichas = grupos.reduce((s, g) => s + g.seUnen.length, 0)
+  const productos = grupos.reduce((s, g) => s + g.seUnen.reduce((x, f) => x + f.productos, 0), 0)
+  const movimientos = grupos.reduce((s, g) => s + g.seUnen.reduce((x, f) => x + f.movimientos, 0), 0)
+  const conSaldo = grupos.flatMap((g) => g.seUnen.filter((f) => f.saldo !== 0).map((f) => ({ f, g })))
+  const ej = [...grupos].sort((a, b) => b.seUnen.length - a.seUnen.length)[0]
+  return [
+    `Vas a unir ${fichas} ${fichas === 1 ? 'ficha' : 'fichas'} de ${grupos.length} ${grupos.length === 1 ? 'proveedor repetido' : 'proveedores repetidos'}.`,
+    '',
+    ej ? `Por ejemplo: ${ej.seUnen.map((f) => `"${f.proveedor.nombre}"`).join(', ')} dentro de "${ej.queda.proveedor.nombre}".` : '',
+    '',
+    `· ${productos} ${productos === 1 ? 'producto pasa' : 'productos pasan'} a la ficha que queda, y ${movimientos} ${movimientos === 1 ? 'compra o pago pasa' : 'compras y pagos pasan'} a su cuenta corriente.`,
+    '· Si a la que queda le faltaba el teléfono, el alias para transferir o las notas, se completan con los de la que se une.',
+    '· Cada ficha unida se borra, con su constancia: no vuelve aunque un aparato haya estado apagado.',
+    ...(conSaldo.length > 0
+      ? [
+          `· OJO: ${conSaldo.length === 1 ? '1 ficha tiene' : `${conSaldo.length} fichas tienen`} saldo distinto de cero, que pasa a la que queda: ` +
+            conSaldo.map(({ f }) => `${f.proveedor.nombre} (${plata(f.saldo)})`).join(', ') +
+            '.',
+        ]
+      : []),
+    '',
+    `Queda en el historial como «${MOTIVO_REPETIDAS}».`,
+    '',
+    '¿Unir?',
+  ].join('\n')
 }
 
 export interface ResultadoFichasVacias {
