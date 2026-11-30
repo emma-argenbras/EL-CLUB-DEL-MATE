@@ -16,7 +16,9 @@ import {
 } from '../db/db'
 import { costoDesactualizado } from '../lib/calculos'
 import { costoAumentado, motivoDelAumento, productosElegidos, textoDeConfirmacionAumento, textoDelAumentoHecho } from '../lib/aumentoCostos'
-import { ETIQUETA_CUENTA, FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
+import { FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
+import { cuentasParaElegir } from '../lib/cuentas'
+import { useCuentas } from '../lib/useCuentas'
 import { idDeProveedor } from '../lib/idProveedor'
 import { enlaceWhatsApp, soloDigitos } from '../lib/whatsapp'
 import { fechaLinda, hoyISO, leerNumero, normalizar, plata } from '../lib/formato'
@@ -886,6 +888,7 @@ function CuentaCorriente({
 /* ------------------------------------------------------------------ */
 
 function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir: () => void }) {
+  const cuentas = useCuentas()
   const sesion = useSesion()
   const [fecha, setFecha] = useState(hoyISO())
   const [monto, setMonto] = useState('')
@@ -992,20 +995,19 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
             value={cuenta}
             onChange={(e) => setCuenta(e.target.value as CuentaDePago)}
           >
-            <option value="cajon" disabled={!turnoAbierto}>
-              {ETIQUETA_CUENTA.cajon}
-              {turnoAbierto ? '' : ' (no hay turno abierto)'}
-            </option>
-            <option value="cajaGrande">{ETIQUETA_CUENTA.cajaGrande}</option>
-            <option value="banco">{ETIQUETA_CUENTA.banco}</option>
-            <option value="mercadoPago">{ETIQUETA_CUENTA.mercadoPago}</option>
+            {cuentasParaElegir(cuentas.todas, cuenta).map((c) => (
+              <option key={c.id} value={c.id} disabled={c.id === 'cajon' && !turnoAbierto}>
+                {c.nombre}
+                {c.id === 'cajon' && !turnoAbierto ? ' (no hay turno abierto)' : ''}
+              </option>
+            ))}
           </select>
           <p className="silencio" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
             {cuenta === 'cajon'
               ? 'Se descuenta del efectivo esperado del turno abierto, así el cierre da bien.'
               : cuenta === 'cajaGrande'
                 ? 'No toca la caja del turno. Si pagaste con plata del cajón, elegí esa opción o el turno va a cerrar con faltante.'
-                : `No toca ninguna caja: el gasto queda registrado con la cuenta de ${ETIQUETA_CUENTA[cuenta]}, para poder conciliarla después.`}
+                : `No toca ninguna caja: el gasto queda registrado con la cuenta de ${cuentas.nombre(cuenta)}, para poder conciliarla después.`}
           </p>
         </div>
       <div className="campo">

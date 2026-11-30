@@ -3,12 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CATEGORIAS_GASTO,
   db,
-  ETIQUETA_CUENTA,
   type CategoriaGasto,
   type CuentaDePago,
   type Usuario,
   type Vencimiento,
 } from '../db/db'
+import { cuentasParaElegir } from '../lib/cuentas'
+import { useCuentas } from '../lib/useCuentas'
 import {
   archivarVencimiento,
   engancharGasto,
@@ -222,6 +223,7 @@ function RenglonVencimiento({
   turnoAbierto: import('../db/db').Jornada | null
   onListo: (texto: string) => void
 }) {
+  const cuentas = useCuentas()
   const v = s.vencimiento
   const cuota = cuotaDelPeriodo(v, s.periodo)
   const chip =
@@ -252,7 +254,7 @@ function RenglonVencimiento({
           <div className="item-sub">
             {cuota !== null && v.cuotas && s.estado !== 'terminado' ? `Cuota ${cuota} de ${v.cuotas.total} · ` : ''}
             {nombreDe(v.aQuien) ? `A ${nombreDe(v.aQuien)} · ` : ''}
-            {v.categoria} · {ETIQUETA_CUENTA[v.cuenta]}
+            {v.categoria} · {cuentas.nombre(v.cuenta)}
             {v.notas ? ` · ${v.notas}` : ''}
           </div>
         </div>
@@ -287,6 +289,7 @@ function PagarVencimiento({
   turnoAbierto: import('../db/db').Jornada | null
   onListo: (texto: string) => void
 }) {
+  const cuentas = useCuentas()
   const v = s.vencimiento
   const [monto, setMonto] = useState(v.montoAproximado ? String(v.montoAproximado) : '')
   const [cuenta, setCuenta] = useState<CuentaDePago>(v.cuenta === 'cajon' && !turnoAbierto ? 'cajaGrande' : v.cuenta)
@@ -363,9 +366,9 @@ function PagarVencimiento({
       <div className="campo">
         <label htmlFor={`pv-cuenta-${v.id}`}>¿De dónde salió la plata?</label>
         <select id={`pv-cuenta-${v.id}`} value={cuenta} onChange={(e) => setCuenta(e.target.value as CuentaDePago)}>
-          {(Object.keys(ETIQUETA_CUENTA) as CuentaDePago[]).map((c) => (
+          {cuentasParaElegir(cuentas.todas, cuenta).map(({ id: c, nombre }) => (
             <option key={c} value={c} disabled={c === 'cajon' && !turnoAbierto}>
-              {ETIQUETA_CUENTA[c]}
+              {nombre}
               {c === 'cajon' && !turnoAbierto ? ' (no hay turno abierto)' : ''}
             </option>
           ))}
@@ -392,6 +395,7 @@ function FormularioVencimiento({
   hoy: string
   onSalir: (texto?: string) => void
 }) {
+  const cuentas = useCuentas()
   const [concepto, setConcepto] = useState(vencimiento?.concepto ?? '')
   const [dia, setDia] = useState(vencimiento ? String(vencimiento.dia) : '')
   const [monto, setMonto] = useState(vencimiento?.montoAproximado != null ? String(vencimiento.montoAproximado) : '')
@@ -510,9 +514,9 @@ function FormularioVencimiento({
         <div className="campo">
           <label htmlFor="v-cuenta">Sale de</label>
           <select id="v-cuenta" value={cuenta} onChange={(e) => setCuenta(e.target.value as CuentaDePago)}>
-            {(Object.keys(ETIQUETA_CUENTA) as CuentaDePago[]).map((c) => (
-              <option key={c} value={c}>
-                {ETIQUETA_CUENTA[c]}
+            {cuentasParaElegir(cuentas.todas, cuenta).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
               </option>
             ))}
           </select>
