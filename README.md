@@ -2971,6 +2971,48 @@ Probado:
   el conteo del historial, el historial tiene los 3 «creó» con el motivo, las ventas siguen
   siendo las mismas, el aviso del Panel desaparece y no hay ningún rechazo.
 
+### Lo que cambió el 30/11 (COD-003)
+
+El 21/11, con los datos de verdad, la herramienta no sirvió: mostraba 23 turnos «que faltaban»,
+y los tres de Gabriela salían sin el conteo del cierre y uno con el horario cambiado. Tres
+causas, las tres arregladas:
+
+- **Leía del aparato, no del servidor.** Un aparato con copias viejas tiene ventas de turnos
+  que no existen en ningún lado: de ahí los 23. Ahora la lista se le pregunta al servidor una
+  vez, al abrir Turnos del día (`src/sync/rearmarDelServidor.ts`): todos los turnos (son pocos,
+  y los que están a medias no tienen fecha para buscarlos), las ventas de los últimos 60 días, y
+  los egresos y el historial solo de los turnos que faltan, de a 30. Sin conexión, la tarjeta
+  lo dice y no inventa nada.
+- **Los tres SÍ estaban en el servidor, a medias.** Un documento con su id y algunos campos
+  (el conteo y la hora del cierre, o el pedido de cierre) pero sin la fecha ni el horario. Pasa
+  cuando un aparato manda una edición de un turno que el servidor no tiene: desde el 31/10 las
+  ediciones mandan solo los campos que cambiaron, y el servidor guarda solo eso. Ningún aparato
+  puede guardar ese documento (no tiene el id adentro): por eso en `rechazos` hay un «no pudo
+  guardar jornadas/…, que llegó del servidor» por cada uno, de cada aparato. Esos campos son lo
+  más directo que hay y mandan sobre el historial; el turno se completa sobre ese mismo
+  documento, y lo que ya tenía del cierre (un visto bueno, el motivo, las notas) se conserva.
+- **El horario.** Si el historial no lo dice, sale de la hora de apertura o de la de cierre, y
+  recién después de la hora de las ventas. Si faltan los dos turnos de un día y quedan en el
+  mismo horario, el que arrancó primero es la mañana. La lista dice de dónde salió.
+
+Además, el turno que había quedado con **el pedido de cierre sin autorizar** se rearma abierto y
+con su pedido: lo autoriza el dueño en Caja, como cualquier cierre tardío. Para la cadena de
+caja, su conteo es el del pedido. La pregunta antes de escribir dice cuál queda así y cuáles
+se completan sobre lo que está a medias.
+
+Probado:
+- 23 pruebas de la cuenta y 4 de las escrituras, con el caso armado como el real (montos
+  inventados): los tres a medias, sin historial, uno con el pedido pendiente. Rotas a propósito
+  de 17 maneras, las 17 en rojo (tres necesitaron un caso más: la fecha del servidor distinta de
+  la de las ventas, un pedido con hora de cierre escrita, y las 9:40 contra las 10:30). Dos
+  controles que ninguna prueba ponía en rojo estaban repetidos y se sacaron.
+- En el navegador, contra los emuladores (`pruebas/e2e/turnos-a-medias.cjs`): con cinco copias
+  viejas metidas en la base del aparato, la lista muestra solo los tres, con el horario de la
+  hora del cierre y del orden del día; «Rearmar los 3 turnos» completa los tres documentos en el
+  servidor, el de la tarde del 03/11 queda abierto con su pedido y aparece en Caja para
+  autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
+  caso del 20/11, con historial) sigue igual, sin rechazos.
+
 ## Aumentar los costos solo a los productos elegidos (28/11)
 
 Pedido de Sandra (Bandeja Code, COD-002): el aumento en bloque de un proveedor se aplicaba a
@@ -3905,7 +3947,7 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 
 ## Próximos pasos
 
-Lo que está pendiente de verdad, al 28/11/2026. Lo de arriba de la lista es lo que
+Lo que está pendiente de verdad, al 30/11/2026. Lo de arriba de la lista es lo que
 sigue.
 
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
@@ -3926,10 +3968,15 @@ sigue.
       cuotas», y en Gastos, el selector de categoría. Ver «Equipamiento y deudas en cuotas».
 - [ ] **EQUIPAMIENTO y los retiros en el resultado del mes:** mirar con el contador si entran
       como gasto o se separan (y si el equipamiento se amortiza).
-- [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con esta versión
-      publicada): Turnos del día → mirar la lista (que cada uno diga «Engancha» y de dónde
-      sale cada número) → «Rearmar los 3 turnos». Después, el visto bueno de los que no
+- [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con la versión
+      del 30/11 publicada): Turnos del día → mirar que la lista tenga esos tres y nada más, con
+      «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
+      en Caja, autorizar el pedido de cierre del 03/11 tarde, y el visto bueno de los que no
       cierren justo, como cualquier cierre.
+- [ ] **El aviso del Panel «N turnos no llegaron» cuenta con lo del aparato**, no con el
+      servidor: en un aparato con copias viejas puede decir un número y que Turnos del día no
+      muestre nada (lo que muestra Turnos del día es lo que vale). Si pasa, esas copias se
+      miran en «Sin subir».
 
 **Hecho el 31/10** — cada edición manda solo los campos que cambió (la venta de Gabriela
 ya no choca con un precio que su celular no había recibido), los ecos de una edición se

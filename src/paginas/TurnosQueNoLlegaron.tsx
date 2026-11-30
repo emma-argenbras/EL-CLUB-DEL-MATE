@@ -1,9 +1,8 @@
-import { useState } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
 import { leerTurnosParaRearmar, rearmarTurnos } from '../db/rearmarTurnos'
 import { totalArqueo } from '../lib/calculos'
 import { fechaLinda, hoyISO, plata } from '../lib/formato'
-import { MOTIVO_REARMADO, nombreDelTurno, textoDeConfirmacion, type TurnoParaRearmar } from '../lib/rearmarTurnos'
+import { MOTIVO_REARMADO, nombreDelTurno, saleDe, textoDeConfirmacion, type TurnoParaRearmar } from '../lib/rearmarTurnos'
 
 /**
  * Los turnos que tienen ventas pero no están en el servidor, con todo lo
@@ -13,12 +12,33 @@ import { MOTIVO_REARMADO, nombreDelTurno, textoDeConfirmacion, type TurnoParaRea
  * Primero la lista: de dónde sale cada número, si engancha con el turno
  * que sigue y qué no se puede rearmar. Recién abajo el botón, que pregunta
  * cuántos va a crear.
+ *
+ * Desde el 30/11 (COD-003) se le pregunta al servidor, una vez al abrir la
+ * pantalla: no a este aparato, que puede tener copias viejas.
  */
 export default function TurnosQueNoLlegaron() {
-  const turnos = useLiveQuery(leerTurnosParaRearmar, [])
+  const [turnos, setTurnos] = useState<TurnoParaRearmar[] | null>(null)
+  const [noSePudoMirar, setNoSePudoMirar] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
 
+  useEffect(() => {
+    let vigente = true
+    leerTurnosParaRearmar()
+      .then((t) => vigente && setTurnos(t))
+      .catch((e) => vigente && setNoSePudoMirar(e instanceof Error ? e.message : String(e)))
+    return () => {
+      vigente = false
+    }
+  }, [])
+
+  if (noSePudoMirar) {
+    return (
+      <p className="silencio" role="status">
+        No se pudo mirar en el servidor si falta algún turno: {noSePudoMirar}
+      </p>
+    )
+  }
   if (!turnos || (turnos.length === 0 && !mensaje)) return null
   const listos = turnos.filter((t) => !t.problema)
 
@@ -29,6 +49,10 @@ export default function TurnosQueNoLlegaron() {
     setMensaje(null)
     try {
       const r = await rearmarTurnos(turnos, hoyISO())
+      // Lo que se hizo sale de la lista; volver a preguntarle al servidor
+      // ahora daría lo de antes, porque lo nuevo todavía está viajando.
+      const hechos = new Set([...r.creados, ...r.yaEstaban])
+      setTurnos(turnos.filter((t) => !hechos.has(t.id)))
       const partes = [
         `${r.creados.length} ${r.creados.length === 1 ? 'turno rearmado' : 'turnos rearmados'}. Quedan en el historial con el motivo «${MOTIVO_REARMADO}».`,
         r.yaEstaban.length > 0
@@ -50,8 +74,9 @@ export default function TurnosQueNoLlegaron() {
       {turnos.length > 0 && (
         <>
           <p className="silencio" style={{ marginTop: 0 }}>
-            Sus ventas están, el turno no: falta con cuánto abrió, el conteo del cierre y la diferencia. Se rearman con
-            el historial y con la caja de los turnos de al lado. Las ventas y los egresos no se tocan.
+            Sus ventas están, el turno no (o está a medias, sin el día ni el horario): falta con cuánto abrió, el
+            conteo del cierre y la diferencia. Se rearman con lo que ya está en el servidor, el historial y la caja de
+            los turnos de al lado. Las ventas y los egresos no se tocan.
           </p>
           <ul className="lista">
             {turnos.map((t) => (
@@ -86,8 +111,9 @@ function Renglon({ t }: { t: TurnoParaRearmar }) {
         {t.horaApertura ? ` · abrió ${t.horaApertura}` : ''}
         {t.horaCierre ? ` · cerró ${t.horaCierre}` : ''}
       </div>
-      {t.turnoPorLaHora && (
-        <div className="item-sub">El horario sale de la hora de las ventas: el historial no lo tiene.</div>
+      {t.deDondeElHorario && <div className="item-sub">El horario sale {saleDe(t.deDondeElHorario)}.</div>}
+      {t.incompletoEnElServidor && (
+        <div className="item-sub">En el servidor está a medias: se completa ese mismo.</div>
       )}
       {t.problema ? (
         <div className="aviso aviso-error" style={{ marginTop: 6 }}>
@@ -99,7 +125,8 @@ function Renglon({ t }: { t: TurnoParaRearmar }) {
             Abrió con <strong>{plata(t.cajaInicial ?? 0)}</strong>: {t.deDondeAbre}.
           </div>
           <div className="item-sub">
-            Contó al cerrar <strong>{plata(totalArqueo(t.arqueoCierre))}</strong>: {t.deDondeCierra}.
+            {t.estado === 'abierto' ? 'Contó en el pedido de cierre ' : 'Contó al cerrar '}
+            <strong>{plata(totalArqueo(t.arqueoCierre))}</strong>: {t.deDondeCierra}.
           </div>
           <div className="item-sub">
             Tendría que haber dado {plata(t.esperado ?? 0)}:{' '}
@@ -110,7 +137,12 @@ function Renglon({ t }: { t: TurnoParaRearmar }) {
                 {(t.diferencia ?? 0) > 0 ? 'sobran' : 'faltan'} {plata(Math.abs(t.diferencia ?? 0))}
               </strong>
             )}
-            {t.diferencia !== 0 ? ' (queda esperando el visto bueno, como cualquier cierre)' : ''}.
+            {t.estado === 'abierto'
+              ? ' (lo ves al autorizar el pedido, en Caja)'
+              : t.diferencia !== 0
+                ? ' (queda esperando el visto bueno, como cualquier cierre)'
+                : ''}
+            .
           </div>
           {t.engancha && (
             <div className="item-sub">
