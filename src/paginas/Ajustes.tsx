@@ -20,10 +20,14 @@ import {
   CUENTAS_FIJAS,
   cuentasParaElegir,
   MEDIOS_QUE_ACREDITAN,
+  nombreDeCuenta,
   problemaDeLasCuentas,
   type CuentaDelNegocio,
 } from '../lib/cuentas'
 import { guardarCuentas } from '../db/cuentas'
+import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
+import { problemaDeLosPlanes, type PlanTarjeta } from '../lib/tarjetas'
+import { guardarPlanesDeTarjeta } from '../db/tarjetas'
 import CampoContrasena from '../componentes/CampoContrasena'
 import { CompartirCatalogo } from '../componentes/BotonWhatsApp'
 import {
@@ -209,6 +213,7 @@ export default function Ajustes() {
       <TarjetaUsuarios />
       <TarjetaBolsa />
       <TarjetaCuentas />
+      <TarjetaPlanes />
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">Qué hay guardado</p>
@@ -628,6 +633,137 @@ function TarjetaCuentas() {
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
       <button className="boton-principal" style={{ width: '100%' }} disabled={!borrador || problema !== null} onClick={() => void guardar()}>
         Guardar las cuentas
+      </button>
+    </div>
+  )
+}
+
+/** Un número escrito en la tabla de planes; null si está vacío. */
+const numeroDePlan = (texto: string): number | null => (texto.trim() === '' ? null : (leerNumero(texto) ?? Number.NaN))
+
+/**
+ * Las tarjetas y sus planes (30/11, COD-007): lo que se ofrece en la Caja
+ * al cobrar con débito o crédito, con su recargo, y lo que hace falta para
+ * «Tarjetas a cobrar». Ver lib/tarjetas.ts. Los porcentajes los carga
+ * quien está al mando acá: no van al repo.
+ */
+function TarjetaPlanes() {
+  const vigentes = usePlanesDeTarjeta()
+  const { todas: cuentas, acreditaEn } = useCuentas()
+  const [borrador, setBorrador] = useState<PlanTarjeta[] | null>(null)
+  // Lo escrito en cada número, tal cual: si no, «3,» se volvía «3» al tipear.
+  const [textos, setTextos] = useState<Record<string, string>>({})
+  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const lista = borrador ?? vigentes
+  const editar = (id: string, campos: Partial<PlanTarjeta>) => {
+    setBorrador(lista.map((p) => (p.id === id ? { ...p, ...campos } : p)))
+    setEstado(null)
+  }
+  const problema = problemaDeLosPlanes(lista)
+  const paraAcreditar = cuentas.filter((c) => c.tipo !== 'efectivo' && c.activa)
+
+  async function guardar() {
+    try {
+      await guardarPlanesDeTarjeta(lista)
+      setBorrador(null)
+      setTextos({})
+      setEstado({ ok: true, texto: 'Listo. La Caja ya cobra con estos planes; lo cobrado antes no cambia.' })
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  const celdaNumero = (p: PlanTarjeta, campo: 'cuotas' | 'recargoPct' | 'comisionPct' | 'diasAcreditacion', etiqueta: string) => (
+    <input
+      aria-label={`${etiqueta} de ${p.tarjeta} ${p.nombre}`}
+      inputMode="decimal"
+      value={
+        textos[`${p.id}|${campo}`] ??
+        (p[campo] === null || p[campo] === undefined || Number.isNaN(p[campo]) ? '' : String(p[campo]).replace('.', ','))
+      }
+      onChange={(e) => {
+        setTextos({ ...textos, [`${p.id}|${campo}`]: e.target.value })
+        const n = numeroDePlan(e.target.value)
+        editar(p.id, { [campo]: campo === 'cuotas' || campo === 'recargoPct' ? (n ?? 0) : n })
+      }}
+      style={{ width: 70 }}
+    />
+  )
+
+  return (
+    <div className="tarjeta" aria-label="Tarjetas y planes">
+      <p className="tarjeta-titulo">Tarjetas y planes</p>
+      <p className="silencio" style={{ marginTop: 0 }}>
+        Lo que se ofrece en la Caja al cobrar con débito o crédito. El recargo lo paga el cliente; lo que se queda la
+        procesadora, los días y la cuenta sirven para saber cuánto y cuándo entra cada cobro (Caja grande → «Tarjetas a
+        cobrar»). Lo cobrado antes no cambia.
+      </p>
+      <div className="tabla-envoltorio">
+        <table className="tabla-turno">
+          <thead>
+            <tr>
+              <th>Tarjeta</th>
+              <th>Plan</th>
+              <th>Medio</th>
+              <th>Cuotas</th>
+              <th>Recargo %</th>
+              <th>Procesadora %</th>
+              <th>Días</th>
+              <th>Acredita en</th>
+              <th>Activo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <input aria-label={`Tarjeta de ${p.id}`} value={p.tarjeta} onChange={(e) => editar(p.id, { tarjeta: e.target.value })} style={{ width: 130 }} />
+                </td>
+                <td>
+                  <input aria-label={`Plan de ${p.id}`} value={p.nombre} onChange={(e) => editar(p.id, { nombre: e.target.value })} style={{ width: 90 }} />
+                </td>
+                <td>
+                  <select aria-label={`Medio de ${p.tarjeta} ${p.nombre}`} value={p.medio} onChange={(e) => editar(p.id, { medio: e.target.value as PlanTarjeta['medio'] })} style={{ minWidth: 95 }}>
+                    <option value="DEBITO">Débito</option>
+                    <option value="CREDITO">Crédito</option>
+                  </select>
+                </td>
+                <td>{celdaNumero(p, 'cuotas', 'Cuotas')}</td>
+                <td>{celdaNumero(p, 'recargoPct', 'Recargo')}</td>
+                <td>{celdaNumero(p, 'comisionPct', 'Procesadora')}</td>
+                <td>{celdaNumero(p, 'diasAcreditacion', 'Días')}</td>
+                <td>
+                  <select aria-label={`Cuenta de ${p.tarjeta} ${p.nombre}`} value={p.cuenta ?? ''} onChange={(e) => editar(p.id, { cuenta: e.target.value || null })} style={{ minWidth: 170 }}>
+                    <option value="">La del {p.medio === 'DEBITO' ? 'débito' : 'crédito'} ({nombreDeCuenta(acreditaEn[p.medio], cuentas)})</option>
+                    {cuentasParaElegir(paraAcreditar, p.cuenta).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input type="checkbox" aria-label={`Activo ${p.tarjeta} ${p.nombre}`} checked={p.activo !== false} onChange={(e) => editar(p.id, { activo: e.target.checked })} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        className="boton-chico"
+        style={{ marginTop: 8 }}
+        onClick={() => {
+          setBorrador([...lista, { id: `plan-${nuevoId()}`, tarjeta: '', nombre: '', medio: 'CREDITO', cuotas: 1, recargoPct: 0, comisionPct: null, diasAcreditacion: null, cuenta: null, activo: true }])
+          setEstado(null)
+        }}
+      >
+        + Plan
+      </button>
+      {problema && borrador && <div className="aviso aviso-error" style={{ marginTop: 8 }}>{problema}</div>}
+      {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'} style={{ marginTop: 8 }}>{estado.texto}</div>}
+      <button className="boton-principal" style={{ width: '100%', marginTop: 8 }} disabled={!borrador || problema !== null} onClick={() => void guardar()}>
+        Guardar los planes
       </button>
     </div>
   )
