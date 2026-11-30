@@ -3122,6 +3122,30 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
+tarjeta estaban fijos en `src/lib/tarjetas.ts`. Ahora:
+
+- **Ajustes → «Tarjetas y planes»** (quien está al mando): tarjeta, plan, débito o crédito,
+  cuotas, recargo al cliente, lo que se queda la procesadora, días de acreditación, en qué cuenta
+  acredita (de entrada, la de su medio) y activo. Vive en el documento `tarjetas` de
+  `configuracion`. Los planes que estaban en el código quedan como punto de partida hasta que se
+  guarde una lista; los porcentajes nuevos los carga Sandra en la app, no van al repo.
+- **La Caja** cobra con la lista vigente (`usePlanesDeTarjeta` la mantiene al día, y el cobro la
+  vuelve a leer antes de armar el ticket): el vendedor elige tarjeta y plan como siempre y el
+  recargo sale de lo cargado. Un plan apagado deja de ofrecerse.
+- **Cada cobro con tarjeta** guarda, además, la comisión, los días y la cuenta del plan. Las
+  ventas de antes no se tocan.
+- **Caja grande → «Tarjetas a cobrar»** (`tarjetasACobrar`): lo que todavía no acreditó, por día
+  y por cuenta, con lo que se queda la procesadora y el neto.
+
+Probado: 5 pruebas nuevas (rotas a propósito de 13 maneras, las 13 en rojo; una encontró que el
+control del ticket miraba la lista vieja antes de cargar la guardada) y en el navegador contra
+los emuladores (`pruebas/e2e/planes.cjs`): se carga comisión y días a un plan, se agrega uno
+nuevo y se apaga otro, la Caja ofrece la lista nueva y cobra el recargo, la venta guarda los
+datos del plan y aparece en «Tarjetas a cobrar».
+
 ## Las cuentas del negocio, editables (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-008). Hasta ahora las cuentas eran cuatro fijas (cajón,
@@ -4195,6 +4219,10 @@ sigue.
 - [ ] **Las compras de bolsas ya cargadas como OTROS** (la seña, el saldo y el flete): pasan a
       BOLSAS DE REGALO (decisión de Emmanuel del 30/11). Las recategoriza Sandra a mano, una por
       una desde la lista de Gastos, sin migración.
+- [ ] **Cargar las tarjetas y sus planes** (publicado el 30/11): Sandra, en Ajustes → «Tarjetas
+      y planes», con lo que dicen las liquidaciones (recargo, lo que se queda cada procesadora,
+      días y cuenta). Después, sacar de `src/lib/tarjetas.ts` los porcentajes de entrada (el
+      repo es público) y dejar la lista vacía o sin porcentajes.
 - [ ] **Unir los proveedores repetidos con datos** (con la versión que lo trae publicada): lo
       corre el asistente con Sandra mirando la lista, en Ajustes → «Unir proveedores» →
       «Proveedores repetidos, con datos en más de una ficha». Destildar lo dudoso, mirar los

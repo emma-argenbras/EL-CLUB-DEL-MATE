@@ -13,6 +13,7 @@ import { sinStock } from '../lib/calculos'
 import { horaAhora, leerNumero, plata, plataDelCampo } from '../lib/formato'
 import { useSinGuardar } from '../lib/sinGuardar'
 import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, recargoDe } from '../lib/tarjetas'
+import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
 import {
   descripcionesAnteriores,
   descripcionParaVender,
@@ -93,6 +94,8 @@ export default function FormularioTicket({
   /** En la compu, el boton para pasar a un cambio de producto. */
   onCambio?: () => void
 }) {
+  // La lista de planes de Ajustes, al día (COD-007).
+  usePlanesDeTarjeta()
   const [lineas, setLineas] = useState<Linea[]>(() =>
     inicial
       ? [

@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, nuevoId, type Arqueo, type CuentaDePago } from '../db/db'
 import { CUENTAS_FIJAS, cuentasParaElegir } from '../lib/cuentas'
 import { useCuentas } from '../lib/useCuentas'
+import { tarjetasACobrar } from '../lib/tarjetasACobrar'
+import { sumarDias } from '../lib/tablero'
 import { arqueoVacio, totalArqueo } from '../lib/calculos'
 import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, mesActualISO, plata } from '../lib/formato'
 import { cajaVirtual, saldoDeCuenta } from '../lib/cajaGrande'
@@ -25,13 +27,15 @@ export default function CajaGrande() {
   const hoy = hoyISO()
   const mes = mesActualISO()
   const datos = useLiveQuery(async () => {
-    const [conteos, movimientos, ventasHoy, ventasMes] = await Promise.all([
+    const [conteos, movimientos, ventasHoy, ventasMes, ventasConTarjeta] = await Promise.all([
       db.arqueosCuenta.where('cuenta').equals('cajaGrande').toArray(),
       db.movimientos.toArray(),
       db.ventas.where('fecha').equals(hoy).toArray(),
       db.ventas.where('fecha').between(`${mes}-00`, `${mes}-32`).toArray(),
+      // Para «Tarjetas a cobrar»: lo de los últimos 60 días alcanza.
+      db.ventas.where('fecha').aboveOrEqual(sumarDias(hoy, -60)).toArray(),
     ])
-    return { conteos, movimientos, ventasHoy, ventasMes }
+    return { conteos, movimientos, ventasHoy, ventasMes, ventasConTarjeta }
   }, [hoy, mes])
 
   const [contando, setContando] = useState(false)
@@ -103,6 +107,7 @@ export default function CajaGrande() {
   }
 
   const conteosAnteriores = [...datos.conteos].sort((a, b) => b.cuando - a.cuando).slice(0, 6)
+  const aCobrar = tarjetasACobrar(datos.ventasConTarjeta, cuentas.acreditaEn, hoy)
   const virtualHoy = cajaVirtual(datos.ventasHoy)
   const virtualMes = cajaVirtual(datos.ventasMes)
 
@@ -278,6 +283,29 @@ export default function CajaGrande() {
           </div>
         ))}
       </div>
+
+      {aCobrar.length > 0 && (
+        <div className="tarjeta" aria-label="Tarjetas a cobrar">
+          <p className="tarjeta-titulo">Tarjetas a cobrar</p>
+          <p className="silencio" style={{ marginTop: 0 }}>
+            Lo cobrado con tarjeta que todavía no acreditó, según los días y lo que se queda la procesadora de cada plan
+            (Ajustes → «Tarjetas y planes»). Los cobros de planes sin esos datos no entran.
+          </p>
+          {aCobrar.map((a) => (
+            <div className="fila" key={`${a.fecha}|${a.cuenta}`}>
+              <span className="fila-etiqueta">
+                {fechaLinda(a.fecha)} · {cuentas.nombre(a.cuenta)}
+                <span className="silencio">
+                  {' '}
+                  · {a.cobros} {a.cobros === 1 ? 'cobro' : 'cobros'} por {plata(a.bruto)}
+                  {a.comision > 0 ? `, menos ${plata(a.comision)} de la procesadora` : ''}
+                </span>
+              </span>
+              <span className="fila-valor">{plata(a.neto)}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {conteosAnteriores.length > 0 && (
         <div className="tarjeta">
