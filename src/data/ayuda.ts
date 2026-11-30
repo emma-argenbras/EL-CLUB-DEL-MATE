@@ -1203,6 +1203,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'gastos',
   },
   {
+    id: 'asistente',
+    categoria: 'Primeros pasos',
+    pregunta: '¿Cómo le escribo al asistente desde la app?',
+    respuesta:
+      'En «Asistente», en el menú (si todavía no aparece, es que no está prendido). Escribí lo que necesites y tocá «Mandar». El asistente lo lee enseguida o, si mandás varios seguidos, dentro de los 10 minutos, y la respuesta aparece en la misma pantalla.\n\nLos mensajes los ven solo quienes están al mando y el asistente. No quedan guardados en el aparato: hace falta conexión para verlos.',
+    palabrasClave: ['asistente', 'claude', 'mensaje', 'consulta', 'preguntar', 'chat'],
+    soloOwner: true,
+  },
+  {
     id: 'cuentas-del-negocio',
     categoria: 'Gastos',
     pregunta: '¿Cómo cambio el nombre de una cuenta, agrego un banco o elijo dónde acredita cada cobro?',

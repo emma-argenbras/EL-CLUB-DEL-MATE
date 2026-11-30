@@ -1694,3 +1694,19 @@ a.boton-verde-enlace {
 .ficha-cambio:last-of-type {
   border-bottom: none;
 }
+
+/* La conversación con el asistente (30/11, COD-018). */
+.conversacion .mensaje {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 10px;
+  margin: 6px 0;
+  max-width: 85%;
+}
+.conversacion .mensaje-persona {
+  margin-left: auto;
+  background: #f6efe4;
+}
+.conversacion .mensaje-asistente {
+  background: #e8f1ea;
+}

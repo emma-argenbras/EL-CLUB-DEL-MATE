@@ -3122,6 +3122,67 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## El timbre del asistente: armado en la rama, apagado (30/11)
+
+Pedido de Emmanuel (Bandeja Code, COD-018): la opción (b) de
+`docs/propuestas/timbre-del-asistente.md`. **Está solo en la rama de trabajo y apagado.** Las
+reglas de la colección nueva y el despliegue de las funciones necesitan el OK de Emmanuel en la
+conversación de Code (quedaron para cuando vuelva).
+
+- **La pantalla «Asistente»** (`src/paginas/Asistente.tsx`, solo quien está al mando): Sandra
+  escribe, ve la respuesta en la misma pantalla (pregunta cada 20 segundos mientras está
+  abierta) y las respuestas vistas quedan marcadas. Los mensajes van directo al servidor con la
+  versión liviana de Firestore (`src/sync/asistenteNube.ts`): no quedan en el aparato, como los
+  sueldos. Está apagada (`ASISTENTE_PRENDIDO` en `src/lib/asistente.ts`): solo aparece si la app
+  se arma con `VITE_ASISTENTE=1`.
+- **Las funciones** (`functions/src`, Node 22, Firebase Functions v2), sin desplegar:
+  - `alLlegarMensaje`: con cada mensaje de una persona despierta a la tarea del asistente en
+    claude.ai/code, como mucho una vez cada 10 minutos (decide en una transacción, así dos
+    mensajes juntos no disparan dos veces). El texto del disparo dice cuántos mensajes hay, no
+    qué dicen. Si el disparo falla, los mensajes quedan esperando.
+  - `dispararPendientes`: cada 10 minutos saca lo que quedó esperando.
+  - `mensajesAsistente`: la puerta de la tarea, con la segunda clave: `GET` devuelve los
+    mensajes sin contestar; `POST {texto, enRespuestaA?}` guarda la respuesta y marca lo
+    contestado.
+  - La lógica (`functions/src/logica.ts`) está aparte, sin Firebase, y la prueban
+    `functions/src/logica.test.ts` (entran en `npm test`).
+- **Las reglas propuestas**, sin aplicar: `docs/propuestas/reglas-asistente.md`.
+- **Ninguna clave** en el repo, la app, la planilla ni el chat: las dos viven en Google Cloud
+  Secret Manager; el id de la tarea no es secreto.
+
+**Paso a paso para Emmanuel**, cuando vuelva y en este orden:
+1. Dar el OK a las reglas en la conversación de Code. Code las pasa a `firestore.rules` con sus
+   pruebas, y Emmanuel las pega en la consola de Firebase (Firestore → Reglas).
+2. Crear la tarea del asistente en claude.ai/code (Routines → nueva) con las instrucciones del
+   asistente de hoy, más cómo leer y contestar: `GET` y `POST` a la dirección de la función
+   `mensajesAsistente`, con `Authorization: Bearer <segunda clave>`.
+3. En esa tarea: Editar → Disparador → API → «Generar token». La clave se ve una sola vez: desde
+   la terminal de la compu de Emmanuel, en la carpeta del repo, `firebase functions:secrets:set
+   ASISTENTE_CLAVE_DISPARO` y pegarla cuando la pide (no en el chat).
+4. La segunda clave: generarla en la compu (por ejemplo `openssl rand -hex 32`), guardarla con
+   `firebase functions:secrets:set ASISTENTE_CLAVE_RESPUESTA`, y cargar la misma como secreto
+   del entorno de la tarea en claude.ai (el formulario de secretos, no el chat), para el host de
+   la función.
+5. Desplegar: `cd functions && npm install && npm run build`, y `firebase deploy --only
+   functions`. Pide `ASISTENTE_ID_TAREA`: es el id de la tarea (está en su dirección).
+6. Crear el índice de `mensajesAsistente` (ver `docs/propuestas/reglas-asistente.md`).
+7. Prender la pantalla: Code cambia `ASISTENTE_PRENDIDO` (o arma con `VITE_ASISTENTE=1`) y la
+   publica.
+
+**Antes de avisarle a Sandra:** (a) desde la cuenta de Emmanuel, un mensaje de prueba: tiene que
+llegar el disparo a la tarea (en su historial) con «Hay 1 mensaje nuevo»; (b) dos mensajes
+seguidos: un solo disparo, y el segundo sale en la pasada de los 10 minutos; (c) la tarea
+contesta y la respuesta aparece en la pantalla en menos de un minuto; (d) un `GET` sin clave o
+con una clave mal da 401; (e) con la cuenta de una empleada, la pantalla no aparece y el
+servidor no deja leer los mensajes; (f) en la compu del local, después de cerrar la pantalla, no
+queda nada de la conversación en el aparato.
+
+Probado: 10 pruebas (la lógica del timbre y de la pantalla; rotas a propósito de 6 maneras, las 6
+en rojo), las funciones compilan con sus tipos, y en el navegador contra los emuladores
+(`VITE_ASISTENTE=1 bash pruebas/e2e/correr.sh asistente`): el mensaje llega al servidor, la
+respuesta aparece sola y queda vista, y una empleada que entra a la dirección vuelve a «Mi día».
+Las funciones no se corrieron contra el emulador de funciones.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

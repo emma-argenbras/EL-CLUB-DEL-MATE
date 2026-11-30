@@ -32,6 +32,8 @@ import VentasSinCodigo from './paginas/VentasSinCodigo'
 import UnirProveedores from './paginas/UnirProveedores'
 import RevisionProveedores from './paginas/RevisionProveedores'
 import TurnosDelDia from './paginas/TurnosDelDia'
+import Asistente from './paginas/Asistente'
+import { ASISTENTE_PRENDIDO } from './lib/asistente'
 import SinSubir from './paginas/SinSubir'
 import CajaGrande from './paginas/CajaGrande'
 import IngresoMercaderia from './paginas/IngresoMercaderia'
@@ -155,6 +157,10 @@ export default function App() {
 
   const secciones: ItemMenu[] = [
     ...SECCIONES_CONFIGURABLES.filter(puedeVer).map((s) => NAV_POR_SECCION[s]),
+    // El asistente (COD-018): apagado hasta que estén sus reglas (lib/asistente.ts).
+    ...(alMando && ASISTENTE_PRENDIDO
+      ? [{ ruta: '/asistente', icono: '💬', texto: 'Asistente', textoLargo: 'Asistente', dibujo: 'asistente' as const }]
+      : []),
     ...(alMando
       ? [{ ruta: '/ajustes', icono: '⚙️', texto: 'Ajustes', textoLargo: 'Ajustes', dibujo: 'ajustes' as const }]
       : mira
@@ -366,6 +372,10 @@ export default function App() {
           <Route
             path="/ajustes"
             element={alMando ? <Ajustes /> : <Navigate to="/mi-actividad" replace />}
+          />
+          <Route
+            path="/asistente"
+            element={alMando && ASISTENTE_PRENDIDO ? <Asistente /> : <Navigate to="/mi-actividad" replace />}
           />
           <Route
             path="/turnos"
