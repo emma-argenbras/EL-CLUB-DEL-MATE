@@ -1,4 +1,4 @@
-import type { Arqueo, EntradaHistorial, Jornada, Movimiento, Turno, Venta } from '../db/db'
+import type { Arqueo, EntradaHistorial, Jornada, Movimiento, SolicitudCierre, Turno, Venta } from '../db/db'
 import { resumirJornada, totalArqueo } from './calculos'
 import { fechaLinda } from './formato'
 import { HORA_CAMBIO_DE_TURNO } from './turnoSegunHora'
@@ -27,6 +27,23 @@ import { HORA_CAMBIO_DE_TURNO } from './turnoSegunHora'
  * Lo que no se sabe no se inventa: el motivo de la diferencia y el primer
  * conteo quedan vacíos, y si la caja no dio justa el cierre espera el
  * visto bueno como cualquier otro.
+ *
+ * Corregido el 30/11 (Bandeja Code, COD-003), después de que el 21/11 no
+ * sirvió con los datos de verdad:
+ * - Se lee del servidor, no del aparato: en un aparato con copias viejas
+ *   aparecían 23 turnos «que faltaban», casi todos de esas copias.
+ * - Esos tres turnos SÍ están en el servidor, a medias: un documento con
+ *   su id y algunos campos (el conteo y la hora del cierre, el pedido de
+ *   cierre) pero sin la fecha ni el horario. Pasa cuando un aparato manda
+ *   una edición de un turno que el servidor no tiene: se guarda solo lo
+ *   editado. Esos campos son lo más directo que hay y mandan sobre el
+ *   historial; el turno se completa sobre ese mismo documento.
+ * - El horario: si el historial no lo dice, sale de la hora de apertura o
+ *   de cierre del turno antes que de la hora de las ventas (marcaba la
+ *   tarde como mañana).
+ * - Un turno que quedó con el pedido de cierre pendiente se rearma así,
+ *   abierto y con su pedido, para que lo autorice el dueño como cualquier
+ *   cierre tardío. Para la cadena, su conteo es el del pedido.
  */
 
 export const MOTIVO_REARMADO = 'Turno rearmado: no había llegado al servidor'
@@ -50,6 +67,18 @@ export interface TurnoParaRearmar {
   efectivo: number
   /** Egresos de la caja chica y pases a caja grande del turno. */
   egresos: number
+  /** De dónde sale el horario, en palabras. */
+  deDondeElHorario: string
+  /** Si ya hay un documento a medias de este turno en el servidor (se completa ese). */
+  incompletoEnElServidor: boolean
+  /** 'abierto' si queda con su pedido de cierre pendiente, para que lo autorice el dueño. */
+  estado: 'cerrado' | 'abierto'
+  solicitudCierre: SolicitudCierre | null
+  /**
+   * Lo del cierre que ya está en el documento a medias (el visto bueno, el
+   * motivo de la diferencia, las notas): se conserva al completarlo.
+   */
+  loQueYaTenia: Partial<Pick<Jornada, 'cierreAutorizado' | 'motivoDiferencia' | 'primerConteo' | 'notas'>>
   cajaInicial: number | null
   arqueoApertura: Arqueo | null
   /** De dónde sale la caja inicial, en palabras. */
@@ -103,11 +132,29 @@ function ultimo(renglones: EntradaHistorial[], campo: string): EntradaHistorial 
 }
 
 /**
- * Los turnos que tienen ventas en el servidor pero no están, con lo que se
- * puede reconstruir de cada uno, en el orden en que pasaron.
+ * Un turno completo: con su fecha y su horario. Los que no los tienen son
+ * documentos a medias (ver arriba) y se tratan como turnos que faltan.
+ */
+export function esTurnoCompleto(j: Partial<Jornada>): boolean {
+  return typeof j.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.fecha) && (j.turno === 'M' || j.turno === 'T')
+}
+
+const horarioPorLaHora = (hora: string): Turno => (Number(hora.split(':')[0]) < HORA_CAMBIO_DE_TURNO ? 'M' : 'T')
+const esHora = (x: unknown): x is string => typeof x === 'string' && /^\d{1,2}:\d{2}/.test(x)
+/** «sale de» + «el historial» → «sale del historial». */
+export const saleDe = (deDonde: string) => (deDonde.startsWith('el ') ? `del ${deDonde.slice(3)}` : `de ${deDonde}`)
+/** «9:40» → «09:40», para poder ordenar horas como texto. */
+const conCero = (hora: string) => hora.padStart(5, '0')
+
+/**
+ * Los turnos que tienen ventas en el servidor pero no están (o están a
+ * medias), con lo que se puede reconstruir de cada uno, en el orden en que
+ * pasaron.
  */
 export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
-  const existentes = new Map(datos.jornadas.map((j) => [j.id, j]))
+  const completos = datos.jornadas.filter(esTurnoCompleto)
+  const existentes = new Map(completos.map((j) => [j.id, j]))
+  const aMedias = new Map(datos.jornadas.filter((j) => !esTurnoCompleto(j)).map((j) => [j.id, j as Partial<Jornada>]))
   const faltan = new Map<string, { ventas: Venta[]; movimientos: Movimiento[] }>()
   for (const v of datos.ventas) {
     if (!v.jornadaId || existentes.has(v.jornadaId)) continue
@@ -115,79 +162,204 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     t.ventas.push(v)
     faltan.set(v.jornadaId, t)
   }
+  // Uno a medias sin ventas también es un turno que no llegó.
+  for (const id of aMedias.keys()) if (!faltan.has(id)) faltan.set(id, { ventas: [], movimientos: [] })
   if (faltan.size === 0) return []
   for (const m of datos.movimientos) {
     if (m.jornadaId && faltan.has(m.jornadaId)) faltan.get(m.jornadaId)!.movimientos.push(m)
   }
 
-  // Primero lo que dice el historial de cada uno.
+  // Primero lo que dice el servidor de cada uno, y después el historial.
   const armados: TurnoParaRearmar[] = []
   for (const [id, { ventas, movimientos }] of faltan) {
+    const p = aMedias.get(id) ?? null
     const renglones = datos.historial
       .filter((h) => h.tabla === 'jornadas' && h.clave === id)
       .sort((a, b) => a.cuando - b.cuando)
     const creo = renglones.find((h) => h.accion === 'creo')
     const dice = creo ? COMO_DICE_EL_HISTORIAL.exec(creo.queEs) : null
     const primera = [...ventas].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0]
-    const fecha = dice?.[1] ?? primera.fecha
-    const corregido = ultimo(renglones, 'turno')?.valorNuevo
-    const turnoDelHistorial: Turno | null =
-      corregido === 'M' || corregido === 'T' ? corregido : dice ? (dice[2] === 'mañana' ? 'M' : 'T') : null
-    const turno = turnoDelHistorial ?? (Number((primera.hora || '0').split(':')[0]) < HORA_CAMBIO_DE_TURNO ? 'M' : 'T')
+    const fecha = (typeof p?.fecha === 'string' && p.fecha) || dice?.[1] || primera?.fecha || ''
 
     const cierre = ultimo(renglones, 'arqueoCierre')
     const cerro = renglones.filter((h) => h.accion === 'edito' && h.campo === 'estado' && h.valorNuevo === 'cerrado').at(-1)
+    const horaApertura = esHora(p?.horaApertura) ? p!.horaApertura! : creo ? horaDelMomento(creo.cuando) : null
+    const horaCierre = esHora(p?.horaCierre)
+      ? p!.horaCierre!
+      : cerro
+        ? horaDelMomento(cerro.cuando)
+        : cierre
+          ? horaDelMomento(cierre.cuando)
+          : null
+
+    // El horario: lo que dice el servidor, lo corregido, lo que dice el
+    // historial, y recién después las horas.
+    const corregido = ultimo(renglones, 'turno')?.valorNuevo
+    let turno: Turno
+    let deDondeElHorario: string
+    if (p?.turno === 'M' || p?.turno === 'T') {
+      turno = p.turno
+      deDondeElHorario = 'el turno en el servidor'
+    } else if (corregido === 'M' || corregido === 'T') {
+      turno = corregido
+      deDondeElHorario = 'la corrección del historial'
+    } else if (dice) {
+      turno = dice[2] === 'mañana' ? 'M' : 'T'
+      deDondeElHorario = 'el historial'
+    } else if (horaApertura) {
+      turno = horarioPorLaHora(horaApertura)
+      deDondeElHorario = `la hora de apertura (${horaApertura}): el historial no lo tiene`
+    } else if (horaCierre) {
+      turno = horarioPorLaHora(horaCierre)
+      deDondeElHorario = `la hora del cierre (${horaCierre}): el historial no lo tiene`
+    } else if (primera) {
+      turno = horarioPorLaHora(primera.hora || '0')
+      deDondeElHorario = 'la hora de las ventas: el historial no lo tiene'
+    } else {
+      turno = 'M'
+      deDondeElHorario = ''
+    }
+
     const vendedorCorregido = ultimo(renglones, 'vendedor')?.valorNuevo
     const nota = ultimo(renglones, 'notaCierre')?.valorNuevo
     const cajaCorregida = ultimo(renglones, 'cajaInicial')?.valorNuevo
     const aperturaCorregida = ultimo(renglones, 'arqueoApertura')?.valorNuevo
     const resumen = resumirJornada(0, ventas, movimientos)
 
+    // Lo del servidor manda sobre el historial.
+    const cajaDelServidor = typeof p?.cajaInicial === 'number' ? p.cajaInicial : null
+    const aperturaDelServidor = esArqueo(p?.arqueoApertura) ? p!.arqueoApertura! : null
+    const cierreDelServidor = esArqueo(p?.arqueoCierre) ? p!.arqueoCierre! : null
+    const pedido =
+      p?.solicitudCierre && p.solicitudCierre.estado === 'pendiente' && esArqueo(p.solicitudCierre.arqueo) ? p.solicitudCierre : null
+    const cierreDelHistorial = cierre && esArqueo(cierre.valorNuevo) ? cierre.valorNuevo : null
+    // Con un pedido de cierre pendiente y sin cierre, queda abierto con su pedido.
+    const quedaConElPedido = !cierreDelServidor && !cierreDelHistorial && pedido !== null
+
     armados.push({
       id,
       fecha,
       turno,
-      turnoPorLaHora: turnoDelHistorial === null,
+      turnoPorLaHora: !(p?.turno === 'M' || p?.turno === 'T') && corregido !== 'M' && corregido !== 'T' && !dice,
+      deDondeElHorario,
+      incompletoEnElServidor: p !== null,
+      estado: quedaConElPedido ? 'abierto' : 'cerrado',
+      solicitudCierre: quedaConElPedido ? { ...pedido!, arqueo: copiar(pedido!.arqueo) } : null,
+      loQueYaTenia: Object.fromEntries(
+        (['cierreAutorizado', 'motivoDiferencia', 'primerConteo', 'notas'] as const)
+          .filter((campo) => p?.[campo] !== undefined && p?.[campo] !== null && !(quedaConElPedido && campo !== 'notas'))
+          .map((campo) => [campo, p![campo]]),
+      ),
       vendedor:
-        typeof vendedorCorregido === 'string'
-          ? vendedorCorregido
-          : (ventas.find((v) => v.vendedor)?.vendedor ?? creo?.quienNombre ?? null),
+        typeof p?.vendedor === 'string' && p.vendedor
+          ? p.vendedor
+          : typeof vendedorCorregido === 'string'
+            ? vendedorCorregido
+            : (ventas.find((v) => v.vendedor)?.vendedor ?? creo?.quienNombre ?? pedido?.porNombre ?? null),
       ventas: ventas.length,
       totalVendido: resumen.totalVentas,
       efectivo: resumen.efectivo,
       egresos: resumen.egresosCaja + resumen.aCajaGrande,
-      cajaInicial: typeof cajaCorregida === 'number' ? cajaCorregida : esArqueo(aperturaCorregida) ? totalArqueo(aperturaCorregida) : null,
-      arqueoApertura: esArqueo(aperturaCorregida) ? copiar(aperturaCorregida) : null,
+      cajaInicial:
+        cajaDelServidor ??
+        (aperturaDelServidor
+          ? totalArqueo(aperturaDelServidor)
+          : typeof cajaCorregida === 'number'
+            ? cajaCorregida
+            : esArqueo(aperturaCorregida)
+              ? totalArqueo(aperturaCorregida)
+              : null),
+      arqueoApertura: aperturaDelServidor ? copiar(aperturaDelServidor) : esArqueo(aperturaCorregida) ? copiar(aperturaCorregida) : null,
       deDondeAbre:
-        typeof cajaCorregida === 'number' || esArqueo(aperturaCorregida) ? 'lo que se corrigió en el turno, según el historial' : '',
-      arqueoCierre: cierre && esArqueo(cierre.valorNuevo) ? copiar(cierre.valorNuevo) : null,
-      deDondeCierra:
-        cierre && esArqueo(cierre.valorNuevo)
-          ? `el conteo del cierre, del historial (${cierre.quienNombre}, ${fechaLinda(fecha).slice(0, 5)} a las ${horaDelMomento(cierre.cuando)})`
-          : '',
-      horaApertura: creo ? horaDelMomento(creo.cuando) : null,
-      horaCierre: cerro ? horaDelMomento(cerro.cuando) : cierre ? horaDelMomento(cierre.cuando) : null,
-      notaCierre: typeof nota === 'string' && nota.trim() ? nota : null,
-      creadoEn: creo?.cuando ?? null,
+        cajaDelServidor !== null || aperturaDelServidor
+          ? 'lo que ya está en el servidor de este turno'
+          : typeof cajaCorregida === 'number' || esArqueo(aperturaCorregida)
+            ? 'lo que se corrigió en el turno, según el historial'
+            : '',
+      arqueoCierre: cierreDelServidor
+        ? copiar(cierreDelServidor)
+        : cierreDelHistorial
+          ? copiar(cierreDelHistorial)
+          : quedaConElPedido
+            ? copiar(pedido!.arqueo)
+            : null,
+      deDondeCierra: cierreDelServidor
+        ? 'el conteo del cierre que ya está en el servidor'
+        : cierreDelHistorial
+          ? `el conteo del cierre, del historial (${cierre!.quienNombre}, ${fechaLinda(fecha).slice(0, 5)} a las ${horaDelMomento(cierre!.cuando)})`
+          : quedaConElPedido
+            ? `el conteo del pedido de cierre que está en el servidor (${pedido!.porNombre}: «${pedido!.motivo}»). Queda abierto, con ese pedido, para que lo autorice el dueño`
+            : '',
+      horaApertura,
+      horaCierre: quedaConElPedido ? null : horaCierre,
+      notaCierre:
+        typeof p?.notaCierre === 'string' && p.notaCierre.trim()
+          ? p.notaCierre
+          : typeof nota === 'string' && nota.trim()
+            ? nota
+            : null,
+      creadoEn: typeof p?.creadoEn === 'number' ? p.creadoEn : (creo?.cuando ?? null),
       esperado: null,
       diferencia: null,
       engancha: null,
-      problema: null,
+      problema: fecha ? null : 'No se sabe de qué día es: no tiene ventas, ni fecha en el servidor, ni historial.',
     })
+  }
+
+  // Dos que faltan del mismo día, los dos con el horario sacado de las
+  // horas, que quedaron en el mismo horario: el que arrancó antes es la
+  // mañana y el otro la tarde (así marcaba la tarde como mañana).
+  const porLasHoras = (t: TurnoParaRearmar) => t.turnoPorLaHora
+  const momentoDe = new Map(
+    armados.map((t) => {
+      const ventas = datos.ventas.filter((v) => v.jornadaId === t.id).map((v) => v.hora).filter(esHora).map(conCero).sort()
+      const momento = t.horaApertura ?? ventas[0] ?? t.horaCierre
+      return [t.id, momento ? conCero(momento) : '99:99'] as const
+    }),
+  )
+  const delDia = new Map<string, TurnoParaRearmar[]>()
+  for (const t of armados) if (t.fecha && !t.problema) delDia.set(t.fecha, [...(delDia.get(t.fecha) ?? []), t])
+  for (const [fecha, lista] of delDia) {
+    if (lista.length !== 2 || lista[0].turno !== lista[1].turno || !lista.some(porLasHoras)) continue
+    const [antes, despues] = [...lista].sort((a, b) => momentoDe.get(a.id)!.localeCompare(momentoDe.get(b.id)!))
+    const libre = (turno: Turno) => !completos.some((j) => j.fecha === fecha && j.turno === turno)
+    if (antes.turno === despues.turno && momentoDe.get(antes.id) !== momentoDe.get(despues.id) && libre('M') && libre('T')) {
+      for (const [t, turno] of [[antes, 'M'], [despues, 'T']] as const) {
+        if (t.turno === turno || !porLasHoras(t)) continue
+        t.turno = turno
+        t.deDondeElHorario = `el orden del día: faltan los dos turnos del ${fechaLinda(fecha).slice(0, 5)} y este arrancó ${turno === 'M' ? 'primero' : 'después'}`
+      }
+    }
+  }
+
+  // Dos que faltan no pueden quedar en el mismo día y horario.
+  const porMomento = new Map<string, TurnoParaRearmar[]>()
+  for (const t of armados) {
+    if (t.problema) continue
+    const lista = porMomento.get(orden(t)) ?? []
+    lista.push(t)
+    porMomento.set(orden(t), lista)
+  }
+  for (const lista of porMomento.values()) {
+    if (lista.length < 2) continue
+    for (const t of lista) {
+      t.problema = `Hay ${lista.length} turnos que faltan que quedarían como el ${elTurno(t.fecha, t.turno)}: hay que mirarlos con Claude.`
+    }
   }
 
   // Después, la cadena: con lo que cerró el anterior abre este, y con lo
   // que cerró este abrió el siguiente. En orden, porque dos seguidos que
   // faltan se apoyan uno en el otro.
   armados.sort((a, b) => orden(a).localeCompare(orden(b)))
-  const ocupados = new Map(datos.jornadas.map((j) => [orden(j), j]))
+  const ocupados = new Map(completos.map((j) => [orden(j), j]))
   type Eslabon = { fecha: string; turno: Turno; rearmado?: TurnoParaRearmar; jornada?: Jornada }
   const cadena: Eslabon[] = [
-    ...datos.jornadas.map((j): Eslabon => ({ fecha: j.fecha, turno: j.turno, jornada: j })),
-    ...armados.map((t): Eslabon => ({ fecha: t.fecha, turno: t.turno, rearmado: t })),
+    ...completos.map((j): Eslabon => ({ fecha: j.fecha, turno: j.turno, jornada: j })),
+    ...armados.filter((t) => t.fecha).map((t): Eslabon => ({ fecha: t.fecha, turno: t.turno, rearmado: t })),
   ].sort((a, b) => orden(a).localeCompare(orden(b)) || (a.rearmado ? 1 : 0) - (b.rearmado ? 1 : 0))
 
   for (const t of armados) {
+    if (t.problema) continue
     const repetido = ocupados.get(orden(t))
     if (repetido) {
       t.problema = `Ya hay un turno del ${elTurno(t.fecha, t.turno)} en el servidor: sus ventas habría que pasarlas a ese, no armar otro.`
@@ -196,7 +368,6 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     const pos = cadena.findIndex((e) => e.rearmado === t)
     const anterior = cadena[pos - 1]
     const siguiente = cadena[pos + 1]
-
     if (t.cajaInicial === null && anterior) {
       const cierreAnterior = anterior.jornada?.estado === 'cerrado' ? anterior.jornada.arqueoCierre : anterior.rearmado?.arqueoCierre
       if (cierreAnterior) {
@@ -233,28 +404,38 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
   return armados
 }
 
-/** El turno tal como se guarda, con el mismo id que tenía en el aparato. */
+/**
+ * El turno tal como se guarda, con el mismo id que tenía en el aparato. Si
+ * quedó con su pedido de cierre pendiente, se guarda abierto y con el
+ * pedido: lo cierra el dueño al autorizarlo, como cualquier cierre tardío.
+ */
 export function jornadaRearmada(t: TurnoParaRearmar, hoy: string): Jornada {
   if (t.problema || t.cajaInicial === null || !t.arqueoCierre) throw new Error(t.problema ?? 'Al turno le falta algo para rearmarlo.')
+  const conPedido = t.estado === 'abierto' && t.solicitudCierre !== null
   return {
     id: t.id,
     fecha: t.fecha,
     turno: t.turno,
-    estado: 'cerrado',
+    estado: conPedido ? 'abierto' : 'cerrado',
     vendedor: t.vendedor,
     cajaInicial: t.cajaInicial,
     horaApertura: t.horaApertura,
+    // Con el pedido pendiente ya viene sin hora de cierre.
     horaCierre: t.horaCierre,
     arqueoApertura: t.arqueoApertura,
-    arqueoCierre: t.arqueoCierre,
+    arqueoCierre: conPedido ? null : t.arqueoCierre,
     notaCierre: t.notaCierre,
-    motivoDiferencia: null,
-    primerConteo: null,
     // El servidor no deja crear un turno con el visto bueno puesto. Si la
-    // caja no dio justa, espera el del dueño como cualquier cierre.
-    cierreAutorizado: null,
-    solicitudCierre: null,
-    notas: `Rearmado el ${fechaLinda(hoy)}: no había llegado al servidor. Con cuánto abrió sale de ${t.deDondeAbre}; el cierre, de ${t.deDondeCierra}.`,
+    // caja no dio justa, espera el del dueño como cualquier cierre. Si el
+    // documento a medias ya lo tenía, se conserva (ahí no es crear).
+    motivoDiferencia: t.loQueYaTenia.motivoDiferencia ?? null,
+    primerConteo: t.loQueYaTenia.primerConteo ?? null,
+    cierreAutorizado: t.loQueYaTenia.cierreAutorizado ?? null,
+    solicitudCierre: conPedido ? t.solicitudCierre : null,
+    notas:
+      (t.loQueYaTenia.notas ? `${t.loQueYaTenia.notas}\n` : '') +
+      `Rearmado el ${fechaLinda(hoy)}: no había llegado al servidor. El horario sale ${saleDe(t.deDondeElHorario)}. ` +
+      `Con cuánto abrió sale de ${t.deDondeAbre}; el cierre, de ${t.deDondeCierra}.`,
     ...(t.creadoEn ? { creadoEn: t.creadoEn } : {}),
   }
 }
@@ -262,9 +443,16 @@ export function jornadaRearmada(t: TurnoParaRearmar, hoy: string): Jornada {
 /** La pregunta antes de escribir: cuántos turnos y cuáles. */
 export function textoDeConfirmacion(turnos: TurnoParaRearmar[]): string {
   const listos = turnos.filter((t) => !t.problema)
-  const cuales = listos.map((t) => `• ${elTurno(t.fecha, t.turno)}${t.vendedor ? ` (${t.vendedor})` : ''}`).join('\n')
+  const cuales = listos
+    .map(
+      (t) =>
+        `• ${elTurno(t.fecha, t.turno)}${t.vendedor ? ` (${t.vendedor})` : ''}` +
+        (t.estado === 'abierto' ? ': queda abierto con su pedido de cierre, para que lo autorice el dueño' : ': cerrado') +
+        (t.incompletoEnElServidor ? ' (se completa el que está a medias en el servidor)' : ''),
+    )
+    .join('\n')
   return (
-    `Se van a crear ${listos.length} ${listos.length === 1 ? 'turno' : 'turnos'} en el servidor, cerrados, con su caja inicial y su conteo del cierre:\n${cuales}\n\n` +
+    `Se van a rearmar ${listos.length} ${listos.length === 1 ? 'turno' : 'turnos'} en el servidor, con su caja inicial y su conteo del cierre:\n${cuales}\n\n` +
     `Las ventas y los egresos no se tocan. Queda en el historial con el motivo «${MOTIVO_REARMADO}». ¿Seguir?`
   )
 }

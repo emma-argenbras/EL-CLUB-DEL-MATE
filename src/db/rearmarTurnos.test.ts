@@ -72,4 +72,13 @@ describe('rearmar los turnos que no llegaron (20/11)', () => {
     expect(await rearmarTurnos(turnos, '2026-11-20')).toEqual({ creados: [], yaEstaban: [] })
     expect(await db.jornadas.count()).toBe(0)
   })
+
+  it('uno a medias en este aparato (sin fecha ni horario) se completa sobre ese mismo, con lo que ya tenía (30/11)', async () => {
+    await db.jornadas.put({ id: 'falta', horaCierre: '13:20' } as Jornada)
+    const turnos = await leerTurnosParaRearmar()
+    expect(turnos.map((t) => [t.id, t.incompletoEnElServidor, t.horaCierre])).toEqual([['falta', true, '13:20']])
+    expect(await rearmarTurnos(turnos, '2026-11-30')).toEqual({ creados: ['falta'], yaEstaban: [] })
+    expect(await db.jornadas.get('falta')).toMatchObject({ fecha: '2026-11-03', turno: 'M', estado: 'cerrado', horaCierre: '13:20', cajaInicial: 30000 })
+    expect(await db.jornadas.count()).toBe(2)
+  })
 })
