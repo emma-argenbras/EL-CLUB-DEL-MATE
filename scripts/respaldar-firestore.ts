@@ -52,6 +52,7 @@ const COLECCIONES = [
   'arqueosCuenta',
   'vencimientos',
   'pedidos',
+  'configuracion',
 ]
 
 const carpeta = process.argv[2]
