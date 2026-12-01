@@ -3006,6 +3006,15 @@ formatos y deja «18:41», y el turno rearmado se guarda así. Además, un turno
 propósito (con su constancia en `borrados`) ya no se ofrece aunque haya quedado alguna venta
 suya: sería revivirlo.
 
+**El 1/12 (COD-020), las ventas cargadas otro día.** Con #117 el 03/11 seguía al revés: las
+ventas de la tarde se cargaron a la mañana siguiente desde el cuaderno, y su hora («09:06 a. m.»)
+es la de la carga. Ahora la hora de una venta solo cuenta para el horario si se cargó el mismo
+día de su fecha (`horaQueSirve`, con su `creadoEn`). Si faltan los dos turnos de un día, el que
+cerró antes de las 14 es la mañana; si no hay hora de cierre que decida, el que arrancó primero,
+y como control se prefiere el orden en que lo contado al cerrar la tarde es con lo que abrió el
+turno siguiente (la caja nunca da vuelta lo que dice la hora del cierre). Un turno sin ningún
+dato del horario no se rearma: dice que hay que mirarlo.
+
 Además, el turno que había quedado con **el pedido de cierre sin autorizar** se rearma abierto y
 con su pedido: lo autoriza el dueño en Caja, como cualquier cierre tardío. Para la cadena de
 caja, su conteo es el del pedido. La pregunta antes de escribir dice cuál queda así y cuáles
@@ -3021,8 +3030,12 @@ Probado:
   propósito de 13 maneras, las 13 en rojo; dos necesitaron un caso más: las 11:50 contra las
   14:10 de un mismo turno, y «01:30 p. m.» contra «10:15 a. m.» en el orden del día; un
   reemplazo de espacios que ninguna prueba ponía en rojo no hacía falta y se sacó).
+- El 1/12 (COD-020): 7 pruebas más con ventas cargadas al día siguiente (rotas a propósito de 7
+  maneras, las 7 en rojo; tres necesitaron un caso aparte, porque en el caso real las tres
+  reglas coinciden y se tapan entre sí).
 - En el navegador, contra los emuladores (`pruebas/e2e/turnos-a-medias.cjs`, desde el 1/12 con
-  las horas en 12 horas y una venta de un turno borrado a propósito): con cinco copias
+  las horas en 12 horas, la tarde del 03/11 cargada a la mañana siguiente y una venta de un turno
+  borrado a propósito): con cinco copias
   viejas metidas en la base del aparato, la lista muestra solo los tres, con el horario de la
   hora del cierre y del orden del día; «Rearmar los 3 turnos» completa los tres documentos en el
   servidor, el de la tarde del 03/11 queda abierto con su pedido y aparece en Caja para

@@ -8,6 +8,7 @@ import { totalArqueo } from './calculos'
 import {
   esTurnoCompleto,
   hora24,
+  horaQueSirve,
   jornadaRearmada,
   MOTIVO_REARMADO,
   textoDeConfirmacion,
@@ -258,7 +259,7 @@ describe('turnos a medias en el servidor (30/11, COD-003)', () => {
       'id-04t 2026-11-04 T true',
     ])
     expect(ts[0].deDondeElHorario).toBe('la hora del cierre (11:53): el historial no lo tiene')
-    expect(ts[1].deDondeElHorario).toMatch(/^el orden del día: faltan los dos turnos del 03\/11 y este arrancó después/)
+    expect(ts[1].deDondeElHorario).toBe('el orden del día: faltan los dos turnos del 03/11 y el otro cerró a la mañana')
     expect(ts[2].deDondeElHorario).toBe('la hora del cierre (18:41): el historial no lo tiene')
     expect(ts.every((t) => t.problema === null)).toBe(true)
   })
@@ -429,5 +430,105 @@ describe('las horas de 12 horas del servidor (1/12, COD-019)', () => {
     const caso = elCasoDe12Horas()
     caso.borrados = new Set(['id-04t', 'id-03t'])
     expect(turnosParaRearmar(caso).map((t) => t.id)).toEqual(['id-03m'])
+  })
+})
+
+/**
+ * Lo que vio Claude el 1/12 con #117 (COD-020): las ventas de la tarde del
+ * 03/11 se cargaron a la mañana siguiente desde el cuaderno, con la hora de
+ * la carga («09:06 a. m.»). Montos inventados.
+ */
+describe('ventas cargadas otro día (1/12, COD-020)', () => {
+  const el = (fecha: string, hora: string) => new Date(`${fecha}T${hora}:00`).getTime()
+
+  function elCasoDelCuaderno(): DatosParaRearmar {
+    const caso = elCaso()
+    caso.historial = []
+    caso.jornadas.push(
+      { id: 'id-03m', arqueoCierre: CIERRA_03M, horaCierre: '11:53 a. m.' } as Jornada,
+      {
+        id: 'id-03t',
+        solicitudCierre: { arqueo: CIERRA_03T, motivo: 'FALTA DE TIEMPO', por: 'gabi@prueba.test', porNombre: 'Gabriela', cuando: el('2026-11-04', '09:10'), estado: 'pendiente' },
+      } as Jornada,
+      { id: 'id-04t', arqueoCierre: CIERRA_04T, horaCierre: '06:41 p. m.' } as Jornada,
+    )
+    caso.ventas = caso.ventas.map((v) =>
+      v.jornadaId === 'id-03m'
+        ? { ...v, hora: '11:36 a. m.', creadoEn: el('2026-11-03', '11:36') }
+        : v.jornadaId === 'id-03t'
+          ? // La tarde, cargada el 04/11 a las 9: la hora es la de la carga.
+            { ...v, hora: '09:06 a. m.', creadoEn: el('2026-11-04', '09:06') }
+          : v.jornadaId === 'id-04t'
+            ? { ...v, hora: '06:02 p. m.', creadoEn: el('2026-11-04', '18:02') }
+            : v,
+    )
+    return caso
+  }
+
+  it('la hora de una venta cargada otro día no sirve para el horario', () => {
+    expect(horaQueSirve({ fecha: '2026-11-03', hora: '09:06 a. m.', creadoEn: el('2026-11-04', '09:06') })).toBeNull()
+    expect(horaQueSirve({ fecha: '2026-11-03', hora: '11:36 a. m.', creadoEn: el('2026-11-03', '11:36') })).toBe('11:36')
+    // Las de antes, sin creadoEn, valen como siempre.
+    expect(horaQueSirve({ fecha: '2026-11-03', hora: '05:30 p. m.' })).toBe('17:30')
+  })
+
+  it('el 03/11 a la mañana (cerró 11:53) y a la tarde (cargada al otro día), y engancha todo', () => {
+    const ts = turnosParaRearmar(elCasoDelCuaderno())
+    expect(ts.map((t) => `${t.id} ${t.turno} ${t.problema === null}`)).toEqual(['id-03m M true', 'id-03t T true', 'id-04t T true'])
+    expect(ts[1].deDondeElHorario).toBe('el orden del día: faltan los dos turnos del 03/11 y el otro cerró a la mañana')
+    expect([ts[0].diferencia, ts[1].engancha?.igual, ts[2].engancha?.igual]).toEqual([0, true, true])
+    expect(textoDeConfirmacion(ts)).toMatch(/^Se van a rearmar 3 turnos/)
+  })
+
+  it('sin hora del cierre, decide la caja: el orden en que la tarde engancha con el turno siguiente', () => {
+    const caso = elCasoDelCuaderno()
+    // Ninguno tiene hora de cierre, y las horas de las ventas dicen al revés.
+    caso.jornadas = caso.jornadas.map((j) => (j.id === 'id-03m' ? ({ id: 'id-03m', arqueoCierre: CIERRA_03M } as Jornada) : j))
+    caso.ventas = caso.ventas.map((v) =>
+      v.jornadaId === 'id-03m' ? { ...v, hora: '10:00 a. m.', creadoEn: el('2026-11-03', '10:00') } : v.jornadaId === 'id-03t' ? { ...v, hora: '09:00 a. m.', creadoEn: el('2026-11-03', '09:00') } : v,
+    )
+    const del03 = turnosParaRearmar(caso).filter((t) => t.fecha === '2026-11-03')
+    expect(del03.map((t) => `${t.id} ${t.turno}`)).toEqual(['id-03m M', 'id-03t T'])
+    expect(del03[1].deDondeElHorario).toBe('la caja: faltan los dos turnos del 03/11 y así engancha con el 04/11 mañana')
+  })
+
+  it('si no queda ninguna hora que sirva ni otro turno del día con quien ordenarse, no se rearma', () => {
+    const caso = elCasoDelCuaderno()
+    caso.ventas = caso.ventas.filter((v) => v.jornadaId !== 'id-03m')
+    caso.jornadas = caso.jornadas.filter((j) => j.id !== 'id-03m')
+    caso.jornadas.push(jornada('03M', '2026-11-03', 'M', CIERRA_02T, CIERRA_03M))
+    const t03 = turnosParaRearmar(caso).find((t) => t.id === 'id-03t')!
+    expect(t03.problema).toMatch(/^No se sabe si fue a la mañana o a la tarde/)
+  })
+
+  /** El 03/11 solo, sin turnos después: la caja no puede desempatar. */
+  function soloEl03(caso: DatosParaRearmar): DatosParaRearmar {
+    caso.jornadas = caso.jornadas.filter((j) => !['04M', '05M', 'id-04t'].includes(j.id))
+    caso.ventas = caso.ventas.filter((v) => v.jornadaId === 'id-03m' || v.jornadaId === 'id-03t')
+    return caso
+  }
+
+  it('sin cierre ni caja que decida, el orden del día no usa la hora de carga', () => {
+    const caso = soloEl03(elCasoDelCuaderno())
+    caso.jornadas = caso.jornadas.map((j) => (j.id === 'id-03m' ? ({ id: 'id-03m', arqueoCierre: CIERRA_03M } as Jornada) : j))
+    caso.ventas = caso.ventas.map((v) => (v.jornadaId === 'id-03m' ? { ...v, hora: '10:00 a. m.', creadoEn: el('2026-11-03', '10:00') } : v))
+    const ts = turnosParaRearmar(caso)
+    expect(ts.map((t) => `${t.id} ${t.turno}`)).toEqual(['id-03m M', 'id-03t T'])
+  })
+
+  it('el que cerró a la mañana es la mañana, aunque el otro tenga una hora más temprana', () => {
+    const caso = soloEl03(elCasoDelCuaderno())
+    caso.ventas = caso.ventas.map((v) => (v.jornadaId === 'id-03t' ? { ...v, hora: '08:50 a. m.', creadoEn: el('2026-11-03', '08:50') } : v))
+    const ts = turnosParaRearmar(caso)
+    expect(ts.map((t) => `${t.id} ${t.turno}`)).toEqual(['id-03m M', 'id-03t T'])
+  })
+
+  it('la caja es un control: no da vuelta lo que dice la hora del cierre', () => {
+    const caso = elCasoDelCuaderno()
+    // El 04/11 mañana abre con lo que contó la mañana del 03: la caja diría al revés.
+    caso.jornadas = caso.jornadas.map((j) => (j.id === '04M' ? { ...j, cajaInicial: totalArqueo(CIERRA_03M) } : j))
+    const del03 = turnosParaRearmar(caso).filter((t) => t.fecha === '2026-11-03')
+    expect(del03.map((t) => `${t.id} ${t.turno}`)).toEqual(['id-03m M', 'id-03t T'])
+    expect(del03[1].engancha?.igual).toBe(false)
   })
 })
