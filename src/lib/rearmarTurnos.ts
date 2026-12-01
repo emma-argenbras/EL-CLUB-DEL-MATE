@@ -147,6 +147,23 @@ export function esTurnoCompleto(j: Partial<Jornada>): boolean {
 
 export { hora24 } from './formato'
 
+/** El día (yyyy-mm-dd, hora del aparato) de un momento en ms. */
+function diaDelMomento(cuando: number): string {
+  const d = new Date(cuando)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * La hora de una venta, solo si sirve para saber el horario del turno: si
+ * la venta se cargó otro día que el de su fecha (la tarde anotada en el
+ * cuaderno y cargada a la mañana siguiente), su hora es la de la carga y
+ * no dice nada del turno (1/12, COD-020).
+ */
+export function horaQueSirve(v: Pick<Venta, 'fecha' | 'hora' | 'creadoEn'>): string | null {
+  if (typeof v.creadoEn === 'number' && diaDelMomento(v.creadoEn) !== v.fecha) return null
+  return hora24(v.hora)
+}
+
 const horarioPorLaHora = (hora: string): Turno => (Number(hora.split(':')[0]) < HORA_CAMBIO_DE_TURNO ? 'M' : 'T')
 /** «sale de» + «el historial» → «sale del historial». */
 export const saleDe = (deDonde: string) => (deDonde.startsWith('el ') ? `del ${deDonde.slice(3)}` : `de ${deDonde}`)
@@ -184,8 +201,9 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
       .sort((a, b) => a.cuando - b.cuando)
     const creo = renglones.find((h) => h.accion === 'creo')
     const dice = creo ? COMO_DICE_EL_HISTORIAL.exec(creo.queEs) : null
-    const clave = (v: Venta) => v.fecha + (hora24(v.hora) ?? '99:99')
+    const clave = (v: Venta) => v.fecha + (horaQueSirve(v) ?? '99:99')
     const primera = [...ventas].sort((a, b) => clave(a).localeCompare(clave(b)))[0]
+    const horaDeLasVentas = primera ? horaQueSirve(primera) : null
     const fecha = (typeof p?.fecha === 'string' && p.fecha) || dice?.[1] || primera?.fecha || ''
 
     const cierre = ultimo(renglones, 'arqueoCierre')
@@ -214,10 +232,12 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     } else if (horaCierre) {
       turno = horarioPorLaHora(horaCierre)
       deDondeElHorario = `la hora del cierre (${horaCierre}): el historial no lo tiene`
-    } else if (primera) {
-      turno = horarioPorLaHora(hora24(primera.hora) ?? '0')
+    } else if (horaDeLasVentas) {
+      turno = horarioPorLaHora(horaDeLasVentas)
       deDondeElHorario = 'la hora de las ventas: el historial no lo tiene'
     } else {
+      // Sin ninguna hora que sirva: lo decide el orden del día, si se puede.
+      // Si no, no se rearma (ver abajo).
       turno = 'M'
       deDondeElHorario = ''
     }
@@ -316,25 +336,70 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     armados.map((t) => {
       const ventas = datos.ventas
         .filter((v) => v.jornadaId === t.id)
-        .map((v) => hora24(v.hora))
+        .map(horaQueSirve)
         .filter((h): h is string => h !== null)
         .sort()
       const momento = t.horaApertura ?? ventas[0] ?? t.horaCierre
       return [t.id, momento ?? '99:99'] as const
     }),
   )
+  // El que cerró antes del cambio de turno es la mañana, aunque sus horas
+  // digan otra cosa (1/12, COD-020).
+  const cerroDeManana = (t: TurnoParaRearmar) => t.horaCierre !== null && horarioPorLaHora(t.horaCierre) === 'M'
+  /** Cuánto contó al cerrar (o en su pedido de cierre). */
+  const contoAlCerrar = (t: TurnoParaRearmar) => (t.arqueoCierre ? totalArqueo(t.arqueoCierre) : null)
   const delDia = new Map<string, TurnoParaRearmar[]>()
   for (const t of armados) if (t.fecha && !t.problema) delDia.set(t.fecha, [...(delDia.get(t.fecha) ?? []), t])
   for (const [fecha, lista] of delDia) {
     if (lista.length !== 2 || lista[0].turno !== lista[1].turno || !lista.some(porLasHoras)) continue
-    const [antes, despues] = [...lista].sort((a, b) => momentoDe.get(a.id)!.localeCompare(momentoDe.get(b.id)!))
     const libre = (turno: Turno) => !completos.some((j) => j.fecha === fecha && j.turno === turno)
-    if (antes.turno === despues.turno && momentoDe.get(antes.id) !== momentoDe.get(despues.id) && libre('M') && libre('T')) {
-      for (const [t, turno] of [[antes, 'M'], [despues, 'T']] as const) {
-        if (t.turno === turno || !porLasHoras(t)) continue
-        t.turno = turno
-        t.deDondeElHorario = `el orden del día: faltan los dos turnos del ${fechaLinda(fecha).slice(0, 5)} y este arrancó ${turno === 'M' ? 'primero' : 'después'}`
+    if (!libre('M') || !libre('T')) continue
+    let [antes, despues] = [...lista].sort(
+      (a, b) =>
+        Number(cerroDeManana(b)) - Number(cerroDeManana(a)) || momentoDe.get(a.id)!.localeCompare(momentoDe.get(b.id)!),
+    )
+    let porque: 'cierre' | 'horas' | 'caja' | null =
+      cerroDeManana(antes) !== cerroDeManana(despues)
+        ? 'cierre'
+        : momentoDe.get(antes.id) !== momentoDe.get(despues.id)
+          ? 'horas'
+          : null
+    // El control de la caja: lo que contó al cerrar la tarde es con lo que
+    // abrió el turno siguiente que ya está. Si con este orden no engancha y
+    // al revés sí, va al revés (salvo que lo diga la hora del cierre).
+    const siguiente = completos
+      .filter((j) => orden(j) > orden({ fecha, turno: 'T' }))
+      .sort((a, b) => orden(a).localeCompare(orden(b)))[0]
+    if (siguiente && porque !== 'cierre') {
+      const engancha = (t: TurnoParaRearmar) => {
+        const conto = contoAlCerrar(t)
+        return conto !== null && Math.abs(conto - siguiente.cajaInicial) < 1
       }
+      if (!engancha(despues) && engancha(antes)) {
+        ;[antes, despues] = [despues, antes]
+        porque = 'caja'
+      } else if (porque === null && engancha(despues)) {
+        porque = 'caja'
+      }
+    }
+    if (porque === null) continue
+    for (const [t, turno] of [[antes, 'M'], [despues, 'T']] as const) {
+      if (t.turno === turno && t.deDondeElHorario) continue
+      if (!porLasHoras(t)) continue
+      t.turno = turno
+      t.deDondeElHorario =
+        porque === 'cierre'
+          ? `el orden del día: faltan los dos turnos del ${fechaLinda(fecha).slice(0, 5)} y ${turno === 'M' ? 'este cerró a la mañana' : 'el otro cerró a la mañana'}`
+          : porque === 'caja'
+            ? `la caja: faltan los dos turnos del ${fechaLinda(fecha).slice(0, 5)} y así engancha con el ${elTurno(siguiente!.fecha, siguiente!.turno)}`
+            : `el orden del día: faltan los dos turnos del ${fechaLinda(fecha).slice(0, 5)} y este arrancó ${turno === 'M' ? 'primero' : 'después'}`
+    }
+  }
+
+  // Sin ninguna hora que sirva y sin el orden del día, no se sabe el horario.
+  for (const t of armados) {
+    if (!t.problema && t.fecha && !t.deDondeElHorario) {
+      t.problema = 'No se sabe si fue a la mañana o a la tarde: no tiene horas que sirvan (sus ventas se cargaron otro día). Hay que mirarlo con Claude.'
     }
   }
 
