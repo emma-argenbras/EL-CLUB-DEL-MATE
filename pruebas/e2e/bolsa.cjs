@@ -59,7 +59,7 @@ const prod = (codigo, extra = {}) => ({ id: codigo, codigo, descripcion: `MATE $
   await cel.screenshot({ path: `${CAP}/bolsa-celular.png` })
   await cel.locator('button.boton-principal', { hasText: /^Agregar/ }).click(); await cel.waitForTimeout(2500)
   const ventas = await A.listar('ventas')
-  console.log('VENTAS en el servidor:', JSON.stringify(ventas.map((v) => ({ codigo: v.codigo, costoUnitario: v.costoUnitario, costoBolsa: v.costoBolsa ?? null, vendedor: v.vendedor }))))
+  console.log('VENTAS en el servidor:', JSON.stringify(ventas.map((v) => ({ codigo: v.codigo, costoUnitario: v.costoUnitario, costoBolsa: v.costoBolsa ?? null, vendedor: v.vendedor, hora: v.hora }))))
 
   console.log('\n===== Gastos: una compra de bolsas =====')
   await p.goto(A.URL + '#/gastos'); await p.waitForTimeout(1500)

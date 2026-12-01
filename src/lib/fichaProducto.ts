@@ -1,6 +1,7 @@
 import type { Venta } from '../db/db'
 import type { CompraDeProducto } from '../db/ingresoMercaderia'
 import { sumarDias } from './tablero'
+import { claveFechaHora } from './formato'
 
 /**
  * Las cuentas de la ficha del producto en la compu (opcion B, 06/11):
@@ -20,7 +21,7 @@ export function ventasDelProducto(ventas: Pick<Venta, 'fecha' | 'hora' | 'cantid
   let ultima: VentasDelProducto['ultima'] = null
   for (const v of ventas) {
     if (v.fecha >= desde && v.fecha <= hoy) vendidos30 += v.cantidad
-    if (v.cantidad > 0 && (!ultima || `${v.fecha} ${v.hora}` > `${ultima.fecha} ${ultima.hora}`)) {
+    if (v.cantidad > 0 && (!ultima || claveFechaHora(v.fecha, v.hora) > claveFechaHora(ultima.fecha, ultima.hora))) {
       ultima = { fecha: v.fecha, hora: v.hora }
     }
   }

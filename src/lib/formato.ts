@@ -55,8 +55,44 @@ export function mesActualISO(): string {
   return hoyISO().slice(0, 7)
 }
 
-export function horaAhora(): string {
-  return new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+/**
+ * La hora de ahora, en 24 horas: «18:41» (1/12, COD-019). Hasta el 30/11
+ * salía de toLocaleTimeString('es-AR'), que en Chrome y en Node da
+ * «06:41 p. m.»: las horas guardadas hasta entonces están así, y para
+ * compararlas u ordenarlas se leen con hora24.
+ */
+export function horaAhora(ahora: Date = new Date()): string {
+  return `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`
+}
+
+/**
+ * Una hora como la guardan los aparatos, en 24 horas y con cero: «18:41».
+ * null si no es una hora.
+ *
+ * La app escribía la hora con toLocaleTimeString('es-AR'), que según el
+ * aparato sale «18:41» o «06:41 p. m.» (con espacios que no son espacios).
+ * En el servidor hay de las dos. Comparar «06:41 p. m.» como texto la ponía
+ * a la mañana, y el orden del día quedaba al revés (1/12, COD-019).
+ */
+export function hora24(hora: unknown): string | null {
+  if (typeof hora !== 'string') return null
+  // \s ya incluye los espacios raros de toLocaleTimeString (U+00A0, U+202F).
+  const limpia = hora.trim().toLowerCase()
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([ap])\.?\s*m\.?)?$/.exec(limpia)
+  if (!m) return null
+  let h = Number(m[1])
+  const min = Number(m[2])
+  if (min > 59) return null
+  if (m[3]) {
+    if (h < 1 || h > 12) return null
+    h = (h % 12) + (m[3] === 'p' ? 12 : 0)
+  } else if (h > 23) return null
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+}
+
+/** Para ordenar por fecha y hora, con las horas de cualquiera de los dos formatos. */
+export function claveFechaHora(fecha: string, hora: string | null | undefined): string {
+  return `${fecha} ${hora24(hora) ?? hora ?? ''}`
 }
 
 /** "2026-07-15" -> "15/07/2026" */

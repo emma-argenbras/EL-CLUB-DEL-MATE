@@ -349,6 +349,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'horas-am-pm',
+    categoria: 'Caja',
+    pregunta: '¿Por qué algunas ventas dicen «06:41 p. m.» y otras «18:41»?',
+    respuesta:
+      'Hasta el 30/11 la app guardaba la hora como la mostraba el aparato, y muchos la mostraban con «a. m.» y «p. m.». Desde el 1/12 se guarda siempre en 24 horas («18:41»). Las ventas de antes quedan como se guardaron, y la app las ordena bien igual.',
+    palabrasClave: ['hora', 'p. m.', 'a. m.', '24 horas', 'pm', 'am'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'tarjeta-con-recargo',
     categoria: 'Caja',
     pregunta: 'Me pagan con Consumax o Club del Este, ¿cómo cobro el recargo?',
