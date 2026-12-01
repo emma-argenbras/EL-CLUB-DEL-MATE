@@ -53,6 +53,12 @@ export interface DatosParaRearmar {
   ventas: Venta[]
   movimientos: Movimiento[]
   historial: EntradaHistorial[]
+  /**
+   * Los turnos que se borraron a propósito (tienen su constancia en
+   * `borrados`, ver borrarJornada.ts): no se ofrecen para rearmar, sería
+   * revivirlos (1/12, COD-019).
+   */
+  borrados?: Set<string>
 }
 
 export interface TurnoParaRearmar {
@@ -139,12 +145,34 @@ export function esTurnoCompleto(j: Partial<Jornada>): boolean {
   return typeof j.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.fecha) && (j.turno === 'M' || j.turno === 'T')
 }
 
+/**
+ * Una hora como la guardan los aparatos, en 24 horas y con cero: «18:41».
+ * null si no es una hora.
+ *
+ * La app escribía la hora con toLocaleTimeString('es-AR'), que según el
+ * aparato sale «18:41» o «06:41 p. m.» (con espacios que no son espacios).
+ * En el servidor hay de las dos. Comparar «06:41 p. m.» como texto la ponía
+ * a la mañana, y el orden del día quedaba al revés (1/12, COD-019).
+ */
+export function hora24(hora: unknown): string | null {
+  if (typeof hora !== 'string') return null
+  // \s ya incluye los espacios raros de toLocaleTimeString (U+00A0, U+202F).
+  const limpia = hora.trim().toLowerCase()
+  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([ap])\.?\s*m\.?)?$/.exec(limpia)
+  if (!m) return null
+  let h = Number(m[1])
+  const min = Number(m[2])
+  if (min > 59) return null
+  if (m[3]) {
+    if (h < 1 || h > 12) return null
+    h = (h % 12) + (m[3] === 'p' ? 12 : 0)
+  } else if (h > 23) return null
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+}
+
 const horarioPorLaHora = (hora: string): Turno => (Number(hora.split(':')[0]) < HORA_CAMBIO_DE_TURNO ? 'M' : 'T')
-const esHora = (x: unknown): x is string => typeof x === 'string' && /^\d{1,2}:\d{2}/.test(x)
 /** «sale de» + «el historial» → «sale del historial». */
 export const saleDe = (deDonde: string) => (deDonde.startsWith('el ') ? `del ${deDonde.slice(3)}` : `de ${deDonde}`)
-/** «9:40» → «09:40», para poder ordenar horas como texto. */
-const conCero = (hora: string) => hora.padStart(5, '0')
 
 /**
  * Los turnos que tienen ventas en el servidor pero no están (o están a
@@ -156,14 +184,15 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
   const existentes = new Map(completos.map((j) => [j.id, j]))
   const aMedias = new Map(datos.jornadas.filter((j) => !esTurnoCompleto(j)).map((j) => [j.id, j as Partial<Jornada>]))
   const faltan = new Map<string, { ventas: Venta[]; movimientos: Movimiento[] }>()
+  const borrados = datos.borrados ?? new Set<string>()
   for (const v of datos.ventas) {
-    if (!v.jornadaId || existentes.has(v.jornadaId)) continue
+    if (!v.jornadaId || existentes.has(v.jornadaId) || borrados.has(v.jornadaId)) continue
     const t = faltan.get(v.jornadaId) ?? { ventas: [], movimientos: [] }
     t.ventas.push(v)
     faltan.set(v.jornadaId, t)
   }
   // Uno a medias sin ventas también es un turno que no llegó.
-  for (const id of aMedias.keys()) if (!faltan.has(id)) faltan.set(id, { ventas: [], movimientos: [] })
+  for (const id of aMedias.keys()) if (!faltan.has(id) && !borrados.has(id)) faltan.set(id, { ventas: [], movimientos: [] })
   if (faltan.size === 0) return []
   for (const m of datos.movimientos) {
     if (m.jornadaId && faltan.has(m.jornadaId)) faltan.get(m.jornadaId)!.movimientos.push(m)
@@ -178,19 +207,15 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
       .sort((a, b) => a.cuando - b.cuando)
     const creo = renglones.find((h) => h.accion === 'creo')
     const dice = creo ? COMO_DICE_EL_HISTORIAL.exec(creo.queEs) : null
-    const primera = [...ventas].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0]
+    const clave = (v: Venta) => v.fecha + (hora24(v.hora) ?? '99:99')
+    const primera = [...ventas].sort((a, b) => clave(a).localeCompare(clave(b)))[0]
     const fecha = (typeof p?.fecha === 'string' && p.fecha) || dice?.[1] || primera?.fecha || ''
 
     const cierre = ultimo(renglones, 'arqueoCierre')
     const cerro = renglones.filter((h) => h.accion === 'edito' && h.campo === 'estado' && h.valorNuevo === 'cerrado').at(-1)
-    const horaApertura = esHora(p?.horaApertura) ? p!.horaApertura! : creo ? horaDelMomento(creo.cuando) : null
-    const horaCierre = esHora(p?.horaCierre)
-      ? p!.horaCierre!
-      : cerro
-        ? horaDelMomento(cerro.cuando)
-        : cierre
-          ? horaDelMomento(cierre.cuando)
-          : null
+    const horaApertura = hora24(p?.horaApertura) ?? (creo ? horaDelMomento(creo.cuando) : null)
+    const horaCierre =
+      hora24(p?.horaCierre) ?? (cerro ? horaDelMomento(cerro.cuando) : cierre ? horaDelMomento(cierre.cuando) : null)
 
     // El horario: lo que dice el servidor, lo corregido, lo que dice el
     // historial, y recién después las horas.
@@ -213,7 +238,7 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
       turno = horarioPorLaHora(horaCierre)
       deDondeElHorario = `la hora del cierre (${horaCierre}): el historial no lo tiene`
     } else if (primera) {
-      turno = horarioPorLaHora(primera.hora || '0')
+      turno = horarioPorLaHora(hora24(primera.hora) ?? '0')
       deDondeElHorario = 'la hora de las ventas: el historial no lo tiene'
     } else {
       turno = 'M'
@@ -312,9 +337,13 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
   const porLasHoras = (t: TurnoParaRearmar) => t.turnoPorLaHora
   const momentoDe = new Map(
     armados.map((t) => {
-      const ventas = datos.ventas.filter((v) => v.jornadaId === t.id).map((v) => v.hora).filter(esHora).map(conCero).sort()
+      const ventas = datos.ventas
+        .filter((v) => v.jornadaId === t.id)
+        .map((v) => hora24(v.hora))
+        .filter((h): h is string => h !== null)
+        .sort()
       const momento = t.horaApertura ?? ventas[0] ?? t.horaCierre
-      return [t.id, momento ? conCero(momento) : '99:99'] as const
+      return [t.id, momento ?? '99:99'] as const
     }),
   )
   const delDia = new Map<string, TurnoParaRearmar[]>()

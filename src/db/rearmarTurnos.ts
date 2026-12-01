@@ -20,11 +20,12 @@ export async function datosDeEsteAparato(): Promise<DatosParaRearmar> {
   const completos = new Set(jornadas.filter(esTurnoCompleto).map((j) => j.id))
   const faltan = [...new Set(ventas.filter((v) => v.jornadaId && !completos.has(v.jornadaId)).map((v) => v.jornadaId))]
   if (faltan.length === 0) return { jornadas, ventas, movimientos: [], historial: [] }
-  const [movimientos, historial] = await Promise.all([
+  const [movimientos, historial, constancias] = await Promise.all([
     db.movimientos.where('jornadaId').anyOf(faltan).toArray(),
     db.historial.where('tabla').equals('jornadas').toArray(),
+    db.borrados.where('tabla').equals('jornadas').toArray(),
   ])
-  return { jornadas, ventas, movimientos, historial }
+  return { jornadas, ventas, movimientos, historial, borrados: new Set(constancias.map((b) => b.clave)) }
 }
 
 /**

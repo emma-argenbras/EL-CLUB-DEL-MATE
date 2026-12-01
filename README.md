@@ -3104,6 +3104,17 @@ causas, las tres arregladas:
   recién después de la hora de las ventas. Si faltan los dos turnos de un día y quedan en el
   mismo horario, el que arrancó primero es la mañana. La lista dice de dónde salió.
 
+**El 1/12 (COD-019), las horas de 12 horas.** Con la versión del 30/11 la lista seguía mal: la
+mañana del 03/11 salía como tarde, la tarde como mañana y el 04/11 tarde como mañana. Las horas
+del servidor están en 12 horas («06:41 p. m.», con los espacios raros que pone
+`toLocaleTimeString`): la app las escribía con `toLocaleTimeString('es-AR')`, que según el
+aparato sale en 12 o en 24 horas. La herramienta las comparaba como de 24, así que «06:41 p. m.»
+era a la mañana y el orden del día quedaba al revés. Ahora todas las horas que usa (la de
+apertura, la de cierre, las de las ventas y el orden del día) pasan por `hora24`, que lee los dos
+formatos y deja «18:41», y el turno rearmado se guarda así. Además, un turno que se borró a
+propósito (con su constancia en `borrados`) ya no se ofrece aunque haya quedado alguna venta
+suya: sería revivirlo.
+
 Además, el turno que había quedado con **el pedido de cierre sin autorizar** se rearma abierto y
 con su pedido: lo autoriza el dueño en Caja, como cualquier cierre tardío. Para la cadena de
 caja, su conteo es el del pedido. La pregunta antes de escribir dice cuál queda así y cuáles
@@ -3115,7 +3126,12 @@ Probado:
   de 17 maneras, las 17 en rojo (tres necesitaron un caso más: la fecha del servidor distinta de
   la de las ventas, un pedido con hora de cierre escrita, y las 9:40 contra las 10:30). Dos
   controles que ninguna prueba ponía en rojo estaban repetidos y se sacaron.
-- En el navegador, contra los emuladores (`pruebas/e2e/turnos-a-medias.cjs`): con cinco copias
+- El 1/12: 6 pruebas más con horas como las del servidor y turnos borrados a propósito (rotas a
+  propósito de 13 maneras, las 13 en rojo; dos necesitaron un caso más: las 11:50 contra las
+  14:10 de un mismo turno, y «01:30 p. m.» contra «10:15 a. m.» en el orden del día; un
+  reemplazo de espacios que ninguna prueba ponía en rojo no hacía falta y se sacó).
+- En el navegador, contra los emuladores (`pruebas/e2e/turnos-a-medias.cjs`, desde el 1/12 con
+  las horas en 12 horas y una venta de un turno borrado a propósito): con cinco copias
   viejas metidas en la base del aparato, la lista muestra solo los tres, con el horario de la
   hora del cierre y del orden del día; «Rearmar los 3 turnos» completa los tres documentos en el
   servidor, el de la tarde del 03/11 queda abierto con su pedido y aparece en Caja para
@@ -4270,7 +4286,7 @@ sigue.
 - [ ] **EQUIPAMIENTO y los retiros en el resultado del mes:** mirar con el contador si entran
       como gasto o se separan (y si el equipamiento se amortiza).
 - [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con la versión
-      del 30/11 publicada, PR #111): Turnos del día → mirar que la lista tenga esos tres y nada más, con
+      del 1/12 publicada, COD-019): Turnos del día → mirar que la lista tenga esos tres y nada más, con
       «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
       en Caja, autorizar el pedido de cierre del 03/11 tarde, y el visto bueno de los que no
       cierren justo, como cualquier cierre.
