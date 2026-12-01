@@ -1,6 +1,7 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { loQueEstaSinGuardar, preguntaAntesDeActualizar, useLoQueEstaSinGuardar } from '../lib/sinGuardar'
+import { vigilarVersionNueva } from '../lib/buscarVersionNueva'
 
 interface EstadoActualizacion {
   necesitaActualizar: boolean
@@ -17,6 +18,7 @@ const ContextoActualizacion = createContext<EstadoActualizacion | null>(null)
  */
 export function ProveedorActualizacion({ children }: { children: ReactNode }) {
   const registro = useRef<ServiceWorkerRegistration | undefined>(undefined)
+  const dejarDeVigilar = useRef<(() => void) | undefined>(undefined)
 
   const {
     needRefresh: [necesitaActualizar],
@@ -24,6 +26,10 @@ export function ProveedorActualizacion({ children }: { children: ReactNode }) {
   } = useRegisterSW({
     onRegisteredSW(_url, reg) {
       registro.current = reg
+      // Busca sola al abrir, al volver a la app y cada media hora: el
+      // navegador solo mira al entrar desde cero (ver lib/buscarVersionNueva.ts).
+      dejarDeVigilar.current?.()
+      dejarDeVigilar.current = reg ? vigilarVersionNueva(() => reg.update()) : undefined
     },
     onRegisterError(error) {
       console.warn('No se pudo registrar el service worker:', error)
@@ -64,10 +70,10 @@ export function useActualizacionApp(): EstadoActualizacion {
 }
 
 /**
- * Cuando se publica una version nueva (npm run build + deploy), el
- * navegador la baja sola en segundo plano pero no la aplica hasta que
- * se cierran todas las pestañas: por eso avisamos con un boton, para
- * no cortar una venta a mitad de un cierre de caja.
+ * Cuando se publica una version nueva (npm run build + deploy), la app la
+ * encuentra sola (al abrir, al volver y cada media hora), la baja en
+ * segundo plano y no la aplica hasta que se toca el boton: asi no se corta
+ * una venta a mitad de un cierre de caja.
  */
 export default function ActualizarApp() {
   const { necesitaActualizar, aplicarActualizacion } = useActualizacionApp()

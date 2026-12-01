@@ -48,6 +48,17 @@ arriba de todo — no se actualiza sola de golpe para no cortar una venta a la m
 Al lado del botón de ayuda (?) también hay un botón manual **🔄** para buscar una
 versión nueva en cualquier momento, sin esperar a que avise sola.
 
+**Desde el 1/12 (COD-020) la app busca sola** al abrir, cada media hora mientras está
+abierta, y cuando vuelve a verse, recupera el foco o vuelve internet (con un minuto, por lo
+menos, entre una búsqueda y otra, y nunca sin internet): `src/lib/buscarVersionNueva.ts`. El
+navegador por su cuenta solo busca al entrar a la app desde cero, y la PC del local la deja
+abierta todo el día: el cartel no aparecía hasta que alguien tocaba 🔄. Buscar no aplica
+nada: la versión nueva se aplica cuando se toca «Actualizar». Probado: 7 pruebas (rotas a
+propósito de 16 maneras, las 16 en rojo) y en el navegador (`pruebas/e2e/version-nueva.cjs`):
+dos versiones de la app, la segunda publicada por debajo; con la app quieta el cartel aparece
+a la media hora y no antes, al volver a la app también, sin recargar, y «Actualizar» deja
+corriendo la nueva. Con la app de antes, el mismo guion no muestra el cartel.
+
 ---
 
 ## Todo 2026 ya está cargado
@@ -4313,7 +4324,7 @@ sigue.
 - [ ] **EQUIPAMIENTO y los retiros en el resultado del mes:** mirar con el contador si entran
       como gasto o se separan (y si el equipamiento se amortiza).
 - [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con la versión
-      del 1/12 publicada, COD-019): Turnos del día → mirar que la lista tenga esos tres y nada más, con
+      del 1/12 publicada, COD-019 y COD-020): Turnos del día → mirar que la lista tenga esos tres y nada más, con
       «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
       en Caja, autorizar el pedido de cierre del 03/11 tarde, y el visto bueno de los que no
       cierren justo, como cualquier cierre.

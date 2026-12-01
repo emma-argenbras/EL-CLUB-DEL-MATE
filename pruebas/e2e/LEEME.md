@@ -20,6 +20,11 @@ capturas de pantalla.
   pagos por semana, los apodos, los retiros de los dueños, cargar desde Caja y desde Gastos,
   «Mi sueldo», qué queda guardado en cada aparato, y qué contesta el servidor si se le pide
   una ficha directo con la sesión de cada una.
+- `version-nueva.cjs`: que la app encuentre sola una versión nueva (COD-020). Arma dos
+  versiones de la app y las sirve desde su propio servidor (puerto 4175) para publicar una
+  por debajo de la otra; el reloj de la página lo maneja la prueba, así la media hora dura un
+  instante. Para verlo dar mal: correrlo con `src/componentes/ActualizarApp.tsx` sin
+  `vigilarVersionNueva` y el cartel no aparece.
 
 ## Cómo se leen
 
