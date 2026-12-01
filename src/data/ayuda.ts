@@ -88,7 +88,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Primeros pasos',
     pregunta: 'Apareció un cartel naranja que dice "Actualizar", ¿qué hago?',
     respuesta:
-      'Significa que se publicó una versión nueva de la app. Tocá "Actualizar" cuando no estés a mitad de cargar una venta o un cierre de caja — la app se recarga sola y toma los cambios nuevos. No se pierde nada de lo que ya guardaste: eso queda en el dispositivo.\n\nSi tenés algo cargado y sin guardar —una compra a medias, el conteo del cierre, un producto nuevo—, el cartel te lo dice y el botón pasa a decir "Actualizar igual". Si lo tocás igual, la app te pregunta antes de recargar, porque lo que no guardaste se pierde. Lo mejor es guardar primero y actualizar después.',
+      'Significa que se publicó una versión nueva de la app. La app la busca sola: al abrirla, cuando volvés a ella (desde otra pestaña u otra app) y cada media hora mientras está abierta; buscar no cambia nada, solo trae el cartel.\n\nTocá "Actualizar" cuando no estés a mitad de cargar una venta o un cierre de caja — la app se recarga sola y toma los cambios nuevos. No se pierde nada de lo que ya guardaste: eso queda en el dispositivo.\n\nSi tenés algo cargado y sin guardar —una compra a medias, el conteo del cierre, un producto nuevo—, el cartel te lo dice y el botón pasa a decir "Actualizar igual". Si lo tocás igual, la app te pregunta antes de recargar, porque lo que no guardaste se pierde. Lo mejor es guardar primero y actualizar después.',
     palabrasClave: ['version nueva', 'cartel', 'aviso', 'actualizacion'],
   },
   {
@@ -96,7 +96,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Primeros pasos',
     pregunta: '¿Cómo busco si hay una versión nueva, sin esperar a que avise sola?',
     respuesta:
-      'Arriba de todo, al lado del signo de pregunta, hay un botón 🔄. Tocalo en cualquier momento: si hay una versión nueva esperando, se aplica directo; si no hay ninguna, el botón se pone ✅ un instante y listo, ya estás al día. Es el mismo mecanismo que el cartel naranja automático, solo que lo podés disparar vos cuando quieras en vez de esperarlo.\n\nPara saber qué versión tenés: en Ajustes, en la tarjeta de sincronización, dice «Versión de la app» con la fecha y la hora en que se publicó. También aparece abajo en la pantalla de entrada. Si te preguntan qué versión tenés, es ese dato.',
+      'Arriba de todo, al lado del signo de pregunta, hay un botón 🔄. Tocalo en cualquier momento: si hay una versión nueva esperando, se aplica directo; si no hay ninguna, el botón se pone ✅ un instante y listo, ya estás al día. Es el mismo mecanismo que el cartel naranja automático, solo que lo podés disparar vos cuando quieras en vez de esperarlo. Desde el 1/12 la app busca sola al abrirla, al volver a ella y cada media hora, así que casi nunca hace falta; sirve si sabés que se acaba de publicar algo y no querés esperar.\n\nPara saber qué versión tenés: en Ajustes, en la tarjeta de sincronización, dice «Versión de la app» con la fecha y la hora en que se publicó. También aparece abajo en la pantalla de entrada. Si te preguntan qué versión tenés, es ese dato.',
     palabrasClave: ['boton actualizar', 'chequear version', 'buscar version', 'refrescar'],
   },
   {
