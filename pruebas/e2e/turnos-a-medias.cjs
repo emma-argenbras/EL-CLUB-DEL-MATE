@@ -25,8 +25,11 @@ const venta = (id, jornadaId, fecha, total, medioPago = 'EFECTIVO', hora = '10:0
   await A.poner('jornadas/a75ebe2e', { solicitudCierre: { arqueo: C03T, motivo: 'FALTA DE TIEMPO', por: 'gabi@prueba.test', porNombre: 'Gabriela', cuando: new Date('2026-11-04T09:10:00-03:00').getTime(), estado: 'pendiente' } })
   await A.poner('jornadas/bf387987', { arqueoCierre: C04T, horaCierre: '06:41\u202fp.\u00a0m.' })
   await A.sembrar('ventas', [
-    venta('v1', '3fbc0d84', '2026-11-03', 5000, 'EFECTIVO', '10:15 a. m.'), venta('v2', '3fbc0d84', '2026-11-03', 2000, 'TRANSFERENCIA', '10:40 a. m.'),
-    venta('v3', 'a75ebe2e', '2026-11-03', 6000, 'EFECTIVO', '05:30 p. m.'), venta('v4', 'bf387987', '2026-11-04', 3000, 'EFECTIVO', '06:02 p. m.'),
+    { ...venta('v1', '3fbc0d84', '2026-11-03', 5000, 'EFECTIVO', '11:36 a. m.'), creadoEn: Date.parse('2026-11-03T11:36:00-03:00') },
+    { ...venta('v2', '3fbc0d84', '2026-11-03', 2000, 'TRANSFERENCIA', '11:37 a. m.'), creadoEn: Date.parse('2026-11-03T11:37:00-03:00') },
+    // La tarde del 03/11, cargada desde el cuaderno a la mañana siguiente (COD-020).
+    { ...venta('v3', 'a75ebe2e', '2026-11-03', 6000, 'EFECTIVO', '09:06 a. m.'), creadoEn: Date.parse('2026-11-04T09:06:00-03:00') },
+    { ...venta('v4', 'bf387987', '2026-11-04', 3000, 'EFECTIVO', '06:02 p. m.'), creadoEn: Date.parse('2026-11-04T18:02:00-03:00') },
     venta('v5', '04M', '2026-11-04', 9000),
     // Una venta que quedó de un turno que se borró a propósito (COD-019).
     venta('v6', 'borrado-20', '2026-10-20', 4000, 'EFECTIVO', '05:10 p. m.'),
