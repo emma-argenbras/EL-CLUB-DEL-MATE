@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Jornada } from '../db/db'
 import { borrarJornada, resumenJornada } from '../db/borrarJornada'
 import { contarOperaciones } from '../db/cambioProducto'
-import { fechaLinda, hoyISO, plata } from '../lib/formato'
+import { claveFechaHora, fechaLinda, hoyISO, plata } from '../lib/formato'
 import { useSesion } from '../sync/useSesion'
 import TurnosQueNoLlegaron from './TurnosQueNoLlegaron'
 
@@ -85,7 +85,7 @@ export default function TurnosDelDia() {
     return filas.sort(
       (a, b) =>
         a.jornada.turno.localeCompare(b.jornada.turno) ||
-        (a.jornada.horaApertura ?? '').localeCompare(b.jornada.horaApertura ?? ''),
+        claveFechaHora('', a.jornada.horaApertura).localeCompare(claveFechaHora('', b.jornada.horaApertura)),
     )
   }, [fecha])
 
