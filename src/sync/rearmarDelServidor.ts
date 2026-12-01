@@ -1,8 +1,8 @@
-import { collection, getDocsFromServer, query, where } from 'firebase/firestore'
+import { collection, documentId, getDocsFromServer, query, where } from 'firebase/firestore'
 import type { EntradaHistorial, Jornada, Movimiento, Venta } from '../db/db'
 import { sumarDias } from '../lib/tablero'
 import { esTurnoCompleto, type DatosParaRearmar } from '../lib/rearmarTurnos'
-import { aClaveLocal } from './claves'
+import { aClaveDeNube, aClaveLocal } from './claves'
 import { ID_NEGOCIO } from './config'
 import { obtenerAuth, obtenerFirestore } from './firebase'
 
@@ -59,13 +59,17 @@ export async function leerDelServidorParaRearmar(hoy: string): Promise<DatosPara
 
     const movimientos: Movimiento[] = []
     const historial: EntradaHistorial[] = []
+    const borrados = new Set<string>()
     for (const tanda of deA30(faltan)) {
-      const [m, h] = await Promise.all([
+      const [m, h, b] = await Promise.all([
         getDocsFromServer(query(coleccion('movimientos'), where('jornadaId', 'in', tanda))),
         getDocsFromServer(query(coleccion('historial'), where('clave', 'in', tanda))),
+        // Los que se borraron a propósito dejaron su constancia: no se reviven.
+        getDocsFromServer(query(coleccion('borrados'), where(documentId(), 'in', tanda.map((id) => aClaveDeNube(`jornadas/${id}`))))),
       ])
       movimientos.push(...m.docs.map((d) => d.data() as Movimiento))
       historial.push(...h.docs.map((d) => d.data() as EntradaHistorial).filter((x) => x.tabla === 'jornadas'))
+      for (const d of b.docs) borrados.add(aClaveLocal(d.id).slice('jornadas/'.length))
     }
     // Las ventas de los turnos que faltan que sean de antes de lo leído.
     const yaLeidas = new Set(ventas.map((v) => v.id))
@@ -75,7 +79,7 @@ export async function leerDelServidorParaRearmar(hoy: string): Promise<DatosPara
         if (!yaLeidas.has(v.id)) ventas.push(v)
       }
     }
-    return { jornadas, ventas, movimientos, historial }
+    return { jornadas, ventas, movimientos, historial, borrados }
   }
 
   let reloj: ReturnType<typeof setTimeout> | undefined

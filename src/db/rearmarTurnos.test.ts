@@ -21,7 +21,7 @@ const lineaDelHistorial = (clave: string, extra: Pick<EntradaHistorial, 'accion'
 })
 
 beforeEach(async () => {
-  await Promise.all([db.jornadas.clear(), db.ventas.clear(), db.movimientos.clear()])
+  await Promise.all([db.jornadas.clear(), db.ventas.clear(), db.movimientos.clear(), db.borrados.clear()])
   await historialAlDia()
   await db.historial.clear()
   engancharAutor(() => ({ email: 'dueno@prueba.test', nombre: 'Emmanuel', rol: 'owner' }))
@@ -80,5 +80,11 @@ describe('rearmar los turnos que no llegaron (20/11)', () => {
     expect(await rearmarTurnos(turnos, '2026-11-30')).toEqual({ creados: ['falta'], yaEstaban: [] })
     expect(await db.jornadas.get('falta')).toMatchObject({ fecha: '2026-11-03', turno: 'M', estado: 'cerrado', horaCierre: '13:20', cajaInicial: 30000 })
     expect(await db.jornadas.count()).toBe(2)
+  })
+
+  it('si el turno se borró a propósito en este aparato, sus ventas que quedaron no lo reviven (1/12)', async () => {
+    await db.borrados.put({ id: 'jornadas/falta', tabla: 'jornadas', clave: 'falta', cuando: Date.now(), quien: null, motivo: 'Turno repetido' })
+    expect(await leerTurnosParaRearmar()).toEqual([])
+    await db.borrados.clear()
   })
 })
