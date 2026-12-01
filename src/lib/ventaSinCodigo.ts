@@ -1,5 +1,5 @@
 import type { Producto, Venta } from '../db/db'
-import { normalizar } from './formato'
+import { claveFechaHora, normalizar } from './formato'
 
 /**
  * Las ventas sin código: lo que se vende en el mostrador y todavía no
@@ -66,7 +66,7 @@ export function esVentaSinCodigo(v: Pick<Venta, 'codigo'>): boolean {
 export function ventasSinCodigo(ventas: Venta[], desde = VENTAS_SIN_CODIGO_DESDE): Venta[] {
   return ventas
     .filter((v) => esVentaSinCodigo(v) && v.fecha >= desde)
-    .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))
+    .sort((a, b) => claveFechaHora(b.fecha, b.hora).localeCompare(claveFechaHora(a.fecha, a.hora)))
 }
 
 /**
@@ -112,7 +112,7 @@ export function descripcionParaVender(
 export function descripcionesAnteriores(codigo: string, ventas: Venta[], cuantas = 20): string[] {
   const vistas = new Set<string>()
   const lista: string[] = []
-  for (const v of [...ventas].sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))) {
+  for (const v of [...ventas].sort((a, b) => claveFechaHora(b.fecha, b.hora).localeCompare(claveFechaHora(a.fecha, a.hora)))) {
     if (v.codigo !== codigo) continue
     const clave = normalizar(v.descripcion).trim()
     if (!clave || vistas.has(clave)) continue

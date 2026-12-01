@@ -3029,6 +3029,20 @@ Probado:
   autorizar, las copias viejas no suben y la tarjeta no vuelve. `pruebas/e2e/turnos.cjs` (el
   caso del 20/11, con historial) sigue igual, sin rechazos.
 
+## Las horas, siempre en 24 horas (1/12)
+
+Encontrado con COD-019: la app escribía la hora de cada venta, de la apertura y del cierre con
+`toLocaleTimeString('es-AR')`, que en Chrome (y en Node) da «06:41 p. m.». Comparadas u
+ordenadas como texto, «01:30 p. m.» quedaba antes que «10:15 a. m.». Desde ahora `horaAhora()`
+escribe «18:41». Lo que ya está guardado no se toca: donde se compara u ordena por hora (la
+herramienta de rearmar turnos, el orden de los turnos del día, la lista de ventas sin código y
+la última venta de la ficha del producto) se lee con `hora24`, que entiende los dos formatos
+(`src/lib/formato.ts`). En las listas, las ventas de antes se siguen viendo como se guardaron.
+
+Probado: 3 pruebas (rotas a propósito de 4 maneras, las 4 en rojo) y en el navegador contra los
+emuladores: una venta nueva queda con «21:20», donde antes ese mismo navegador escribía
+«09:20 p. m.».
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

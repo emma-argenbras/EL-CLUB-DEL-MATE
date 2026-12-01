@@ -1,6 +1,6 @@
 import type { Arqueo, EntradaHistorial, Jornada, Movimiento, SolicitudCierre, Turno, Venta } from '../db/db'
 import { resumirJornada, totalArqueo } from './calculos'
-import { fechaLinda } from './formato'
+import { fechaLinda, hora24 } from './formato'
 import { HORA_CAMBIO_DE_TURNO } from './turnoSegunHora'
 
 /**
@@ -145,30 +145,7 @@ export function esTurnoCompleto(j: Partial<Jornada>): boolean {
   return typeof j.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(j.fecha) && (j.turno === 'M' || j.turno === 'T')
 }
 
-/**
- * Una hora como la guardan los aparatos, en 24 horas y con cero: «18:41».
- * null si no es una hora.
- *
- * La app escribía la hora con toLocaleTimeString('es-AR'), que según el
- * aparato sale «18:41» o «06:41 p. m.» (con espacios que no son espacios).
- * En el servidor hay de las dos. Comparar «06:41 p. m.» como texto la ponía
- * a la mañana, y el orden del día quedaba al revés (1/12, COD-019).
- */
-export function hora24(hora: unknown): string | null {
-  if (typeof hora !== 'string') return null
-  // \s ya incluye los espacios raros de toLocaleTimeString (U+00A0, U+202F).
-  const limpia = hora.trim().toLowerCase()
-  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:([ap])\.?\s*m\.?)?$/.exec(limpia)
-  if (!m) return null
-  let h = Number(m[1])
-  const min = Number(m[2])
-  if (min > 59) return null
-  if (m[3]) {
-    if (h < 1 || h > 12) return null
-    h = (h % 12) + (m[3] === 'p' ? 12 : 0)
-  } else if (h > 23) return null
-  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
-}
+export { hora24 } from './formato'
 
 const horarioPorLaHora = (hora: string): Turno => (Number(hora.split(':')[0]) < HORA_CAMBIO_DE_TURNO ? 'M' : 'T')
 /** «sale de» + «el historial» → «sale del historial». */
