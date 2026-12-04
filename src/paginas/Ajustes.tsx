@@ -11,7 +11,7 @@ import {
   type SeccionId,
   type Usuario,
 } from '../db/db'
-import { haceCuanto, hoyISO, leerNumero, normalizar, numero } from '../lib/formato'
+import { haceCuanto, hoyISO, leerNumero, normalizar, numero, porcentaje } from '../lib/formato'
 import CampoPlata from '../componentes/CampoPlata'
 import { CATEGORIA_BOLSAS, costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
 import { guardarCostoDeBolsa } from '../db/configuracion'
@@ -26,7 +26,7 @@ import {
 } from '../lib/cuentas'
 import { guardarCuentas } from '../db/cuentas'
 import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
-import { problemaDeLosPlanes, type PlanTarjeta } from '../lib/tarjetas'
+import { avisoDelRecargo, problemaDeLosPlanes, recargoMinimo, type PlanTarjeta } from '../lib/tarjetas'
 import { guardarPlanesDeTarjeta } from '../db/tarjetas'
 import CampoContrasena from '../componentes/CampoContrasena'
 import { CompartirCatalogo } from '../componentes/BotonWhatsApp'
@@ -661,6 +661,10 @@ function TarjetaPlanes() {
   }
   const problema = problemaDeLosPlanes(lista)
   const paraAcreditar = cuentas.filter((c) => c.tipo !== 'efectivo' && c.activa)
+  // El recargo mínimo para no perder (COD-021): solo avisa, no cambia nada.
+  const avisos = lista.map((p) => ({ p, aviso: avisoDelRecargo(p) }))
+  const pierden = avisos.filter((a) => a.aviso?.tipo === 'pierde')
+  const sinRecargo = avisos.filter((a) => a.aviso?.tipo === 'sin-recargo')
 
   async function guardar() {
     try {
@@ -708,6 +712,7 @@ function TarjetaPlanes() {
               <th>Cuotas</th>
               <th>Recargo %</th>
               <th>Procesadora %</th>
+              <th title="El recargo que cubre lo que se queda la procesadora">Mínimo %</th>
               <th>Días</th>
               <th>Acredita en</th>
               <th>Activo</th>
@@ -731,6 +736,13 @@ function TarjetaPlanes() {
                 <td>{celdaNumero(p, 'cuotas', 'Cuotas')}</td>
                 <td>{celdaNumero(p, 'recargoPct', 'Recargo')}</td>
                 <td>{celdaNumero(p, 'comisionPct', 'Procesadora')}</td>
+                <td
+                  aria-label={`Recargo mínimo de ${p.tarjeta} ${p.nombre}`}
+                  className={avisos.find((a) => a.p.id === p.id)?.aviso?.tipo === 'pierde' ? 'negativo' : undefined}
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  {porcentaje(recargoMinimo(p.comisionPct))}
+                </td>
                 <td>{celdaNumero(p, 'diasAcreditacion', 'Días')}</td>
                 <td>
                   <select aria-label={`Cuenta de ${p.tarjeta} ${p.nombre}`} value={p.cuenta ?? ''} onChange={(e) => editar(p.id, { cuenta: e.target.value || null })} style={{ minWidth: 170 }}>
@@ -760,6 +772,26 @@ function TarjetaPlanes() {
       >
         + Plan
       </button>
+      <p className="silencio" style={{ fontSize: 13 }}>
+        «Mínimo %» es el recargo que cubre lo que se queda la procesadora: ella se lo descuenta del total, recargo
+        incluido, así que con el mismo porcentaje no alcanza. No cuenta los días que tarda en acreditar.
+      </p>
+      {pierden.length > 0 && (
+        <div className="aviso aviso-error" aria-label="Recargos que no alcanzan" style={{ marginTop: 8 }}>
+          {pierden.map(({ p, aviso }) => (
+            <div key={p.id}>{aviso!.texto}</div>
+          ))}
+        </div>
+      )}
+      {sinRecargo.length > 0 && (
+        <p className="silencio" aria-label="Planes sin recargo" style={{ fontSize: 13 }}>
+          {sinRecargo.map(({ p, aviso }) => (
+            <span key={p.id} style={{ display: 'block' }}>
+              {aviso!.texto}
+            </span>
+          ))}
+        </p>
+      )}
       {problema && borrador && <div className="aviso aviso-error" style={{ marginTop: 8 }}>{problema}</div>}
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'} style={{ marginTop: 8 }}>{estado.texto}</div>}
       <button className="boton-principal" style={{ width: '100%', marginTop: 8 }} disabled={!borrador || problema !== null} onClick={() => void guardar()}>

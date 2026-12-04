@@ -1,4 +1,5 @@
 import type { MedioPago } from '../db/db'
+import { plata, porcentaje } from './formato'
 
 /**
  * Las tarjetas y sus planes (punto 7 del pedido del 06/11).
@@ -134,4 +135,61 @@ export function recargoDe(monto: number, plan: PlanTarjeta | null): number {
 
 export function nombreDelPlan(plan: PlanTarjeta): string {
   return plan.medio === 'DEBITO' ? 'Débito' : `${plan.tarjeta} ${plan.nombre}`
+}
+
+/**
+ * El recargo mínimo para no perder con un plan (3/12, COD-021).
+ *
+ * El recargo se calcula sobre el precio de lista, pero la procesadora se
+ * queda con su parte del TOTAL, recargo incluido. Con un precio P, un
+ * recargo r y la procesadora c (en porcentaje), al local le entra
+ * P × (1 + r/100) × (1 − c/100). Para que eso sea por lo menos P, el
+ * recargo tiene que ser c / (100 − c) × 100: si la procesadora se queda
+ * con lo mismo que el recargo, el local pierde.
+ *
+ * Redondeado para arriba al décimo: con un décimo menos ya no alcanza.
+ * null si no se cargó lo que se queda la procesadora.
+ */
+export function recargoMinimo(comisionPct: number | null | undefined): number | null {
+  if (!comisionValida(comisionPct)) return null
+  const exacto = (comisionPct / (100 - comisionPct)) * 100
+  // `|| 0`: con la procesadora en 0, Math.ceil da «-0».
+  return Math.ceil(exacto * 10 - 1e-9) / 10 || 0
+}
+
+function comisionValida(c: number | null | undefined): c is number {
+  // NaN e Infinity no pasan las comparaciones.
+  return typeof c === 'number' && c >= 0 && c < 100
+}
+
+/** De cada $ 100 del precio de lista, cuánto le entra al local con ese plan; null sin la procesadora. */
+export function cuantoEntraDeCada100(plan: Pick<PlanTarjeta, 'recargoPct' | 'comisionPct'>): number | null {
+  if (!comisionValida(plan.comisionPct)) return null
+  return ((100 + plan.recargoPct) * (100 - plan.comisionPct)) / 100
+}
+
+export interface AvisoDelRecargo {
+  /** «pierde»: tiene recargo y no alcanza. «sin-recargo»: no cobra recargo y el local paga la procesadora. */
+  tipo: 'pierde' | 'sin-recargo'
+  texto: string
+}
+
+/**
+ * Qué decir de un plan en Ajustes, o null si no hay nada que decir (sin la
+ * procesadora cargada, o con un recargo que alcanza). Solo avisa: no
+ * cambia el recargo ni lo cobrado.
+ */
+export function avisoDelRecargo(plan: PlanTarjeta): AvisoDelRecargo | null {
+  const entra = cuantoEntraDeCada100(plan)
+  const minimo = recargoMinimo(plan.comisionPct)
+  if (entra === null || minimo === null || entra >= 100 - 1e-9) return null
+  const nombre = nombreDelPlan({ ...plan, tarjeta: plan.tarjeta.trim(), nombre: plan.nombre.trim() }).trim()
+  const deCada100 = `de cada $ 100 del precio de lista le entran ${plata(entra, true)}`
+  if (plan.recargoPct > 0) {
+    return {
+      tipo: 'pierde',
+      texto: `«${nombre}»: con ${porcentaje(plan.recargoPct)} de recargo el local cobra menos que el precio de lista (${deCada100}). Para no perder, el recargo tiene que ser por lo menos ${porcentaje(minimo)}.`,
+    }
+  }
+  return { tipo: 'sin-recargo', texto: `«${nombre}» no tiene recargo: lo de la procesadora lo pone el local (${deCada100}).` }
 }
