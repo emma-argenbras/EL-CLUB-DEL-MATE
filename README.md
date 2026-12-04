@@ -3091,6 +3091,19 @@ los emuladores (`pruebas/e2e/planes.cjs`): se carga comisión y días a un plan,
 nuevo y se apaga otro, la Caja ofrece la lista nueva y cobra el recargo, la venta guarda los
 datos del plan y aparece en «Tarjetas a cobrar».
 
+**El 3/12 (COD-021), el recargo mínimo.** Sandra vio que con el recargo de un plan el local
+cobraba menos que el precio de lista: el recargo se calcula sobre el precio y la procesadora se
+queda su parte del total, recargo incluido. Ahora la tabla tiene la columna **«Mínimo %»**: el
+recargo que cubre lo que se queda la procesadora, `c / (100 − c) × 100`, redondeado para arriba
+al décimo (`recargoMinimo` en `src/lib/tarjetas.ts`). Si el recargo cargado es menor, el mínimo
+sale en rojo y abajo un aviso dice cuánto entra de cada $ 100 y cuál tendría que ser el recargo
+(`avisoDelRecargo`); un plan sin recargo dice que lo de la procesadora lo pone el local. Solo
+avisa: no cambia los recargos ni las ventas. La Ayuda explica que el plazo de acreditación
+también cuesta. Probado: 7 pruebas (rotas a propósito de 16 maneras, las 16 en rojo; dos
+necesitaron más: un mínimo justo que la coma flotante pasaba al décimo siguiente, y un control
+de números que sobraba y se sacó) y en el navegador, en la compu y en el celular
+(`pruebas/e2e/recargo-minimo.cjs`, porcentajes inventados).
+
 ## Las cuentas del negocio, editables (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-008). Hasta ahora las cuentas eran cuatro fijas (cajón,
@@ -4166,7 +4179,8 @@ sigue.
       una desde la lista de Gastos, sin migración.
 - [ ] **Cargar las tarjetas y sus planes** (publicado el 30/11): Sandra, en Ajustes → «Tarjetas
       y planes», con lo que dicen las liquidaciones (recargo, lo que se queda cada procesadora,
-      días y cuenta). Después, sacar de `src/lib/tarjetas.ts` los porcentajes de entrada (el
+      días y cuenta), y mirar «Mínimo %»: si un recargo no alcanza sale en rojo (COD-021; subirlo
+      o no lo decide quien está al mando). Después, sacar de `src/lib/tarjetas.ts` los porcentajes de entrada (el
       repo es público) y dejar la lista vacía o sin porcentajes.
 - [ ] **Unir los proveedores repetidos con datos** (con la versión que lo trae publicada): lo
       corre el asistente con Sandra mirando la lista, en Ajustes → «Unir proveedores» →
