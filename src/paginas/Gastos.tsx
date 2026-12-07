@@ -29,6 +29,15 @@ import CampoPlata from '../componentes/CampoPlata'
 import { CATEGORIA_BOLSAS, restaEnElResultado } from '../lib/bolsa'
 import { cuentasParaElegir } from '../lib/cuentas'
 import { useCuentas } from '../lib/useCuentas'
+import {
+  corregirDeDonde,
+  cuentaEquivocada,
+  cuentasDeOrigen,
+  deDondeVino,
+  esIngresoACajaGrande,
+  movimientoDeIngreso,
+  type DeDonde,
+} from '../lib/ingresosCajaGrande'
 
 export default function Gastos() {
   const cuentas = useCuentas()
@@ -58,7 +67,7 @@ export default function Gastos() {
   )
   const turnoDe = useMemo(() => new Map((turnos ?? []).map((j) => [j.id, j])), [turnos])
 
-  const { gastos, aCajaGrande, ingresos, fijos, variables, bolsas } = useMemo(() => {
+  const { gastos, aCajaGrande, ingresos, desdeCuentas, listaIngresos, fijos, variables, bolsas } = useMemo(() => {
     const lista = movimientos ?? []
     const gastos = lista.filter(
       (m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA',
@@ -71,6 +80,13 @@ export default function Gastos() {
       ingresos: lista
         .filter((m) => m.tipo === 'INGRESO_CAJA_GRANDE')
         .reduce((s, m) => s + m.monto, 0),
+      // Lo que se pasó a la caja grande desde el banco o Mercado Pago
+      // (una extracción del cajero, COD-024): no es plata de afuera.
+      desdeCuentas: lista
+        .filter((m) => m.tipo === 'PASE_ENTRE_CUENTAS' && esIngresoACajaGrande(m))
+        .reduce((s, m) => s + m.monto, 0),
+      // Uno por uno, para corregirlos o borrarlos (COD-024).
+      listaIngresos: lista.filter(esIngresoACajaGrande).sort((a, b) => b.fecha.localeCompare(a.fecha)),
       // Las compras de bolsas de regalo van aparte: no restan en el
       // resultado, porque cada bolsa ya restó al venderse (COD-001).
       fijos: gastos.filter((m) => !m.esVariable && restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
@@ -174,6 +190,12 @@ export default function Gastos() {
             <span className="fila-valor">{plata(ingresos)}</span>
           </div>
         )}
+        {desdeCuentas > 0 && (
+          <div className="fila">
+            <span className="fila-etiqueta">Pasado a caja grande desde otras cuentas</span>
+            <span className="fila-valor">{plata(desdeCuentas)}</span>
+          </div>
+        )}
       </div>
 
       {mostrarForm ? (
@@ -192,6 +214,76 @@ export default function Gastos() {
         <button className="boton-principal" onClick={() => setMostrarForm(true)}>
           + Cargar gasto
         </button>
+      )}
+
+      {listaIngresos.length > 0 && (
+        <div className="tarjeta" style={{ marginTop: 12 }} aria-label="Ingresos a caja grande">
+          <p className="tarjeta-titulo">Ingresos a caja grande</p>
+          <ul className="lista">
+            {listaIngresos.map((m) => {
+              const vino = deDondeVino(m)
+              const equivocada = cuentaEquivocada(m)
+              return (
+                <li className="item" key={m.id}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="item-titulo">{m.concepto}</div>
+                    <div className="item-sub">
+                      {fechaLinda(m.fecha)} ·{' '}
+                      {alMando ? (
+                        <select
+                          aria-label={`De dónde vino ${m.concepto}`}
+                          value={vino ?? ''}
+                          onChange={(e) => {
+                            const nuevo = e.target.value as DeDonde
+                            if (!nuevo) return
+                            void conMotivo('De dónde vino un ingreso a caja grande, corregido desde Gastos', () =>
+                              db.movimientos.update(m.id, corregirDeDonde(nuevo)),
+                            )
+                          }}
+                          style={{ padding: '2px 6px', fontSize: '0.78rem', width: 'auto' }}
+                        >
+                          {vino === null && <option value="">¿De dónde vino?</option>}
+                          <option value="afuera">De afuera (no es plata del negocio)</option>
+                          {cuentasParaElegir(cuentasDeOrigen(cuentas.todas), vino === 'afuera' ? null : vino).map((c) => (
+                            <option key={c.id} value={c.id}>
+                              De {c.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span>{vino === 'afuera' ? 'De afuera' : vino ? `De ${cuentas.nombre(vino)}` : 'Sin saber de dónde vino'}</span>
+                      )}
+                    </div>
+                    {equivocada && (
+                      <div className="aviso aviso-ojo" style={{ margin: '6px 0 0', padding: '6px 8px', fontSize: '0.8rem' }}>
+                        Quedó como ingreso a {cuentas.nombre(equivocada)}, así que la caja grande no lo suma. ¿Esta plata
+                        entró a la caja grande? {alMando ? 'Elegí de dónde vino' : 'Que quien está al mando elija de dónde vino'} y
+                        pasa a sumar. Si de verdad entró a {cuentas.nombre(equivocada)}, dejalo así.
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div className="item-monto positivo">{plata(m.monto)}</div>
+                    {/* Hasta ahora no se podían ver ni borrar: lo hace quien está al mando. */}
+                    {alMando && (
+                      <button
+                        className="boton-chico"
+                        style={{ marginTop: 4 }}
+                        onClick={() => {
+                          if (confirm(`¿Borrar el ingreso "${m.concepto}" de ${plata(m.monto)}? La caja grande deja de sumarlo.`)) {
+                            db.movimientos.delete(m.id)
+                          }
+                        }}
+                      >
+                        Borrar
+                      </button>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
 
       <div className="tarjeta" style={{ marginTop: 12 }}>
@@ -324,7 +416,11 @@ function FormularioGasto({
   const [esVariable, setEsVariable] = useState(esVariablePorDefecto('PROVEEDORES'))
   const [tipo, setTipo] = useState<TipoMovimiento>('GASTO_CAJA_GRANDE')
   const [cuenta, setCuenta] = useState<CuentaDePago | ''>('')
-  useCambiosSinGuardar('el gasto', [fecha, concepto, monto, categoria, esVariable, tipo, cuenta, persona])
+  // En un ingreso a la caja grande (COD-024): de dónde vino la plata.
+  const [deDonde, setDeDonde] = useState<DeDonde | ''>('')
+  const [falta, setFalta] = useState('')
+  const esIngreso = tipo === 'INGRESO_CAJA_GRANDE'
+  useCambiosSinGuardar('el gasto', [fecha, concepto, monto, categoria, esVariable, tipo, cuenta, persona, deDonde])
 
   // De quien es: en un sueldo, cualquiera del equipo; en un retiro de
   // socios, un dueño (19/11).
@@ -343,6 +439,13 @@ function FormularioGasto({
 
   async function guardar() {
     const valor = leerNumero(monto)
+    if (esIngreso) {
+      if (!valor || valor <= 0) return setFalta('Falta el monto.')
+      if (!deDonde) return setFalta('Falta decir de dónde vino la plata.')
+      await db.movimientos.add(movimientoDeIngreso({ id: nuevoId(), fecha, concepto, monto: valor, deDonde }, cuentas.nombre))
+      onSalir()
+      return
+    }
     if (!valor || valor <= 0 || !concepto.trim()) return
     const registro: Movimiento = {
       id: nuevoId(),
@@ -353,7 +456,7 @@ function FormularioGasto({
       categoria,
       cuenta: cuenta || null,
       jornadaId: null,
-      esVariable: tipo === 'INGRESO_CAJA_GRANDE' ? false : esVariable,
+      esVariable,
       // De quien es, solo en un pago de sueldo o en un retiro de socios.
       ...(tipo === 'GASTO_CAJA_GRANDE' && paraElegir.some((p) => p.id === persona) ? { persona } : {}),
     }
@@ -370,13 +473,46 @@ function FormularioGasto({
         <select
           id="g-tipo"
           value={tipo}
-          onChange={(e) => setTipo(e.target.value as TipoMovimiento)}
+          onChange={(e) => {
+            setTipo(e.target.value as TipoMovimiento)
+            setFalta('')
+          }}
         >
           <option value="GASTO_CAJA_GRANDE">Gasto pagado con caja grande</option>
           <option value="INGRESO_CAJA_GRANDE">Ingreso a caja grande</option>
         </select>
       </div>
 
+      {esIngreso && (
+        <div className="campo">
+          <label htmlFor="g-de-donde">¿De dónde vino la plata?</label>
+          <select
+            id="g-de-donde"
+            value={deDonde}
+            onChange={(e) => {
+              setDeDonde(e.target.value as DeDonde | '')
+              setFalta('')
+            }}
+          >
+            <option value="">Elegí…</option>
+            {cuentasParaElegir(cuentasDeOrigen(cuentas.todas)).map((c) => (
+              <option key={c.id} value={c.id}>
+                De {c.nombre}
+              </option>
+            ))}
+            <option value="afuera">De afuera (no es plata del negocio)</option>
+          </select>
+          <p className="silencio" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
+            {deDonde && deDonde !== 'afuera'
+              ? `Sale de ${cuentas.nombre(deDonde)} y entra en la caja grande, como «Depositar o pasar plata». Por ejemplo, una extracción del cajero.`
+              : deDonde === 'afuera'
+                ? 'Entra en la caja grande sin salir de ninguna cuenta del negocio. Por ejemplo, un aporte.'
+                : 'Si sacaste plata del cajero del banco para la caja grande, elegí el banco.'}
+          </p>
+        </div>
+      )}
+
+      {!esIngreso && (
       <div className="campo">
         <label htmlFor="g-cuenta">¿De qué cuenta salió? (opcional)</label>
         <select
@@ -387,7 +523,7 @@ function FormularioGasto({
             setCuenta(nueva)
             // Si sale del cajón del turno, es un egreso de esa caja y
             // no un gasto de caja grande: el tipo lo decide la cuenta.
-            if (nueva && tipo !== 'INGRESO_CAJA_GRANDE') setTipo(tipoSegunCuenta(nueva))
+            if (nueva) setTipo(tipoSegunCuenta(nueva))
           }}
         >
           <option value="">Sin especificar</option>
@@ -404,6 +540,7 @@ function FormularioGasto({
           turno se cargan desde Caja, en "Egresos".
         </p>
       </div>
+      )}
 
       <div className="grilla grilla-2">
         <div className="campo">
@@ -427,7 +564,7 @@ function FormularioGasto({
           id="g-concepto"
           value={concepto}
           onChange={(e) => setConcepto(e.target.value)}
-          placeholder="Ej: ALQUILER, TURCO, LUZ E INTERNET"
+          placeholder={esIngreso ? 'Ej: Extracción del cajero (opcional)' : 'Ej: ALQUILER, TURCO, LUZ E INTERNET'}
         />
       </div>
 
@@ -498,6 +635,7 @@ function FormularioGasto({
         </>
       )}
 
+      {falta && <div className="aviso aviso-error">{falta}</div>}
       <div className="botonera">
         <button onClick={onSalir}>Cancelar</button>
         <button className="boton-principal" onClick={guardar}>

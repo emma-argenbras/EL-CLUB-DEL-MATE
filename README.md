@@ -3067,6 +3067,32 @@ Probado: 3 pruebas (rotas a propósito de 4 maneras, las 4 en rojo) y en el nave
 emuladores: una venta nueva queda con «21:20», donde antes ese mismo navegador escribía
 «09:20 p. m.».
 
+## El ingreso a caja grande pregunta de dónde vino la plata (7/12)
+
+Pedido de Sandra (Bandeja Code, COD-024). Sandra sacó plata del cajero del banco para la caja
+grande y la cargó en Gastos como «Ingreso a caja grande» con el banco en «¿De qué cuenta salió?».
+La app lo guardaba como un ingreso AL banco (`efectoEnCuenta`: la cuenta del movimiento es la que
+lo recibe), así que la caja grande no lo sumaba, y los ingresos no se veían uno por uno para
+corregirlos. Ahora (`src/lib/ingresosCajaGrande.ts`):
+
+- Con Tipo «Ingreso a caja grande», la pregunta es **«¿De dónde vino la plata?»**: de una cuenta
+  del negocio (banco, Mercado Pago, las que se agreguen; no el cajón ni la caja grande) se guarda
+  como **pase entre cuentas** hacia la caja grande, igual que «Depositar o pasar plata»; de afuera,
+  como ingreso a la caja grande.
+- En Gastos, **«Ingresos a caja grande»** los lista uno por uno, con la fecha y de dónde vino. Quien
+  está al mando lo corrige ahí (queda en el historial con su motivo) y lo puede borrar; antes no se
+  podía ni ver.
+- Los que quedaron cargados en otra cuenta llevan un **aviso**: «Quedó como ingreso a … así que la
+  caja grande no lo suma. ¿Esta plata entró a la caja grande?». Elegir de dónde vino lo vuelve pase
+  (o ingreso de afuera) y la caja grande pasa a sumarlo. Nada se corrige solo: lo hace Sandra
+  desde la pantalla.
+- El resumen del mes suma aparte «Pasado a caja grande desde otras cuentas».
+
+Probado: 8 pruebas (rotas a propósito de 16 maneras, las 16 en rojo) y en el navegador contra los
+emuladores (`pruebas/e2e/ingreso-caja-grande.cjs`): el ingreso viejo con el aviso, corregido, y la
+caja grande que pasa a dar lo contado; uno nuevo desde Mercado Pago que llega al servidor como pase;
+borrarlo; y una empleada con Gastos que lo ve sin poder cambiarlo ni borrarlo.
+
 ## Cuentas corrientes de proveedores, en una pantalla (7/12)
 
 Pedido de Emmanuel (Bandeja Code, COD-023; Sandra: «dónde veo los ingresos de mercadería»). La
