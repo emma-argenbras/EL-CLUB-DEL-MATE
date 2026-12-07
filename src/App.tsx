@@ -30,6 +30,7 @@ import RecuperarProductos from './paginas/RecuperarProductos'
 import RevisionCostos from './paginas/RevisionCostos'
 import VentasSinCodigo from './paginas/VentasSinCodigo'
 import UnirProveedores from './paginas/UnirProveedores'
+import CuentasCorrientes from './paginas/CuentasCorrientes'
 import RevisionProveedores from './paginas/RevisionProveedores'
 import TurnosDelDia from './paginas/TurnosDelDia'
 import SinSubir from './paginas/SinSubir'
@@ -387,6 +388,10 @@ export default function App() {
           <Route
             path="/unir-proveedores"
             element={alMando ? <UnirProveedores /> : <Navigate to="/caja" replace />}
+          />
+          <Route
+            path="/cuentas-corrientes"
+            element={alMando && puedeVer('proveedores') ? <CuentasCorrientes /> : <Navigate to="/mi-actividad" replace />}
           />
           <Route
             path="/revision-proveedores"
