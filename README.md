@@ -3205,8 +3205,9 @@ conversación de Code (quedaron para cuando vuelva).
   Secret Manager; el id de la tarea no es secreto.
 
 **Paso a paso para Emmanuel**, cuando vuelva y en este orden:
-1. Dar el OK a las reglas en la conversación de Code. Code las pasa a `firestore.rules` con sus
-   pruebas, y Emmanuel las pega en la consola de Firebase (Firestore → Reglas).
+1. ~~Dar el OK a las reglas en la conversación de Code~~ (hecho el 7/12: están en
+   `firestore.rules` con sus pruebas, ver «Las reglas del 7/12»). Falta que Emmanuel las pegue en
+   la consola de Firebase (Firestore → Reglas).
 2. Crear la tarea del asistente en claude.ai/code (Routines → nueva) con las instrucciones del
    asistente de hoy, más cómo leer y contestar: `GET` y `POST` a la dirección de la función
    `mensajesAsistente`, con `Authorization: Bearer <segunda clave>`.

@@ -1,11 +1,13 @@
-# Reglas para el timbre del asistente (COD-018): propuesta, NO aplicada
+# Reglas para el timbre del asistente (COD-018)
 
-Estas reglas **no están en `firestore.rules`**: tocar reglas necesita el OK de
-Emmanuel en la conversación de Code. Con ese OK, Code las pasa a
-`firestore.rules` con sus pruebas (`npm run test:reglas`) y Emmanuel las pega
-en la consola de Firebase (Firestore → Reglas). Hasta entonces la pantalla
-«Asistente» queda apagada: con las reglas de hoy, la colección nueva la podría
-leer cualquiera con usuario.
+**Desde el 7/12 están en `firestore.rules`** (OK de Emmanuel en la conversación
+de Code), con sus pruebas en `pruebas/reglas-asistente.test.ts`. Falta que
+Emmanuel las pegue en la consola de Firebase (Firestore → Reglas). Hasta
+entonces la pantalla «Asistente» queda apagada: con las reglas que están
+publicadas, la colección nueva la podría leer cualquiera con usuario.
+
+Lo de abajo es la propuesta tal como se escribió; el texto que vale es el de
+`firestore.rules`.
 
 ## Lo que hacen
 
