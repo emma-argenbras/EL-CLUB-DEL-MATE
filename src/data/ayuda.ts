@@ -891,6 +891,26 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'proveedores',
   },
   {
+    id: 'cuentas-corrientes',
+    categoria: 'Proveedores',
+    pregunta: '¿Dónde veo cuánto le debemos a cada proveedor y los ingresos de mercadería?',
+    respuesta:
+      'En Proveedores, arriba, el botón «💰 Cuentas corrientes». Ahí está todo junto:\n\n• Arriba, cuánto les debemos a los proveedores en total, y aparte lo que está a favor nuestro (si a alguno se le pagó de más).\n• «Proveedores con saldo»: los que tienen algo pendiente, primero a quién le debemos más y al final los saldos a favor nuestro, con la fecha del último movimiento. Tocá uno y se abre su cuenta corriente de siempre, donde se registra un pago o se borra lo que se cargó mal.\n• «Ingresos de mercadería recientes»: las últimas compras de todos los proveedores, con la fecha, el comprobante y el monto. «Ver la cuenta» abre la cuenta de ese proveedor, con esa compra en la lista de movimientos.\n\nEl saldo es el mismo de la ficha de cada proveedor: cada compra suma a lo que se le debe y cada pago lo descuenta. Esta pantalla no cambia nada: solo junta lo que ya está cargado. El aviso del Panel «Se le debe plata a N proveedores» también lleva acá.',
+    palabrasClave: ['cuentas corrientes', 'cuanto debemos', 'deuda proveedores', 'saldo', 'ingresos de mercaderia', 'compras recientes', 'donde veo las compras'],
+    soloOwner: true,
+    requiereSeccion: 'proveedores',
+  },
+  {
+    id: 'compra-mal-sin-saber-proveedor',
+    categoria: 'Proveedores',
+    pregunta: 'Cargué mal un ingreso de mercadería y no me acuerdo de qué proveedor era, ¿cómo lo encuentro?',
+    respuesta:
+      'En Proveedores → «💰 Cuentas corrientes», abajo, en «Ingresos de mercadería recientes», están las últimas compras de todos los proveedores. Buscá la que cargaste mal (por la fecha, el comprobante o el monto) y tocá «Ver la cuenta»: se abre la cuenta corriente de ese proveedor, con la compra en la lista de movimientos y su botón «Borrar». Al borrarla pasa lo mismo que desde la ficha: se descuenta del stock lo que había sumado, y el costo de los productos hay que corregirlo a mano si hace falta.',
+    palabrasClave: ['borrar compra', 'ingreso mal', 'me equivoque', 'no se de que proveedor', 'corregir ingreso'],
+    soloOwner: true,
+    requiereSeccion: 'proveedores',
+  },
+  {
     id: 'borrar-movimiento-proveedor',
     categoria: 'Proveedores',
     pregunta: 'Cargué mal una compra o un pago, ¿cómo lo borro?',

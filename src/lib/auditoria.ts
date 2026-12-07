@@ -764,7 +764,8 @@ function auditarProveedores(datos: DatosAuditoria, hallazgos: Hallazgo[]): void 
     titulo: `Se le debe plata a ${deudores.length} ${plural(deudores.length, 'proveedor', 'proveedores')}`,
     detalle: `${plata(total)} en total. El saldo más grande es con ${nombres.get(mayor[0]) ?? 'un proveedor'}: ${plata(mayor[1])}.`,
     comoSeResuelve: 'Cuando le pagues, registrá el pago en su cuenta corriente: descuenta la deuda y queda cargado como gasto.',
-    ruta: '/proveedores',
+    // Desde el 7/12 (COD-023), a la pantalla con todas las cuentas juntas.
+    ruta: '/cuentas-corrientes',
     cantidad: deudores.length,
     monto: total,
     soloOwner: true,
