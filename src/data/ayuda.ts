@@ -1216,10 +1216,19 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Gastos',
     pregunta: '¿Dónde veo la caja grande y cuánta plata tiene?',
     respuesta:
-      'En Gastos, arriba de todo, «Ver caja grande». La ven Emmanuel y Sandra.\n\nLa primera vez hay que contarla: «Contar la caja grande», cargás los billetes y guardás. Desde ahí la app lleva la cuenta sola: le suma los pases desde el cajón del turno y los ingresos, y le resta los gastos pagados con ella y los depósitos. Lo que la movió desde el último conteo aparece en una lista.\n\nConviene contarla de vez en cuando, por ejemplo una vez por semana. Como en el cierre del turno, primero se cuenta y después se ve cuánto debería haber. Si no da justo, falta anotar algo: un gasto pagado con esa plata, un pase, un depósito.\n\nPara un depósito al banco o un pase a Mercado Pago: «Depositar o pasar plata». No es un gasto, la plata sigue siendo del negocio. Los pases desde el cajón del turno se siguen cargando en Caja, en Egresos.\n\nAbajo está la caja virtual: lo cobrado hoy y en el mes con débito, crédito, transferencia y QR, que va al banco o a Mercado Pago.',
+      'En Gastos, arriba de todo, «Ver caja grande». La ven Emmanuel y Sandra.\n\nLa primera vez hay que contarla: «Contar la caja grande», cargás los billetes y guardás. Desde ahí la app lleva la cuenta sola: le suma los pases desde el cajón del turno y los ingresos, y le resta los gastos pagados con ella y los depósitos. Lo que la movió desde el último conteo aparece en una lista.\n\nConviene contarla de vez en cuando, por ejemplo una vez por semana. Como en el cierre del turno, primero se cuenta y después se ve cuánto debería haber. Si no da justo, falta anotar algo: un gasto pagado con esa plata, un pase, un depósito, o un ingreso que quedó en otra cuenta (ver «Saqué plata del cajero para la caja grande, ¿cómo la cargo?»).\n\nPara un depósito al banco o un pase a Mercado Pago: «Depositar o pasar plata». No es un gasto, la plata sigue siendo del negocio. Los pases desde el cajón del turno se siguen cargando en Caja, en Egresos.\n\nAbajo está la caja virtual: lo cobrado hoy y en el mes con débito, crédito, transferencia y QR, que va al banco o a Mercado Pago.',
     palabrasClave: ['caja grande', 'saldo', 'contar', 'deposito', 'banco', 'mercado pago', 'caja virtual', 'tres cajas'],
     // La pantalla es solo para quien esta al mando: a un empleado no le sirve leer como se usa.
     soloOwner: true,
+    requiereSeccion: 'gastos',
+  },
+  {
+    id: 'ingreso-caja-grande',
+    categoria: 'Gastos',
+    pregunta: 'Saqué plata del cajero para la caja grande, ¿cómo la cargo?',
+    respuesta:
+      'En Gastos, «+ Cargar gasto», y en Tipo elegí «Ingreso a caja grande». La pregunta es «¿De dónde vino la plata?»:\n\n• Si salió del banco (una extracción del cajero) o de Mercado Pago, elegí esa cuenta. Queda como un pase: sale de esa cuenta y entra en la caja grande, igual que «Depositar o pasar plata». No es un ingreso nuevo: la plata ya era del negocio.\n• Si es plata que no venía de ninguna cuenta del negocio (por ejemplo, un aporte), elegí «De afuera».\n\nEl monto es lo que entró a la caja grande. El concepto es opcional («Extracción del cajero»).\n\nEn la lista de Gastos de ese mes, «Ingresos a caja grande» los muestra uno por uno. Hasta el 7/12 la pregunta era «¿De qué cuenta salió?», y un ingreso cargado con el banco quedaba como plata que entró AL banco: la caja grande no lo sumaba y daba menos de lo contado. Esos aparecen con un aviso amarillo. Quien está al mando lo corrige eligiendo de dónde vino la plata, y la caja grande pasa a sumarlo. Si de verdad era plata que entró al banco, se deja como está.',
+    palabrasClave: ['cajero', 'extraccion', 'saque plata', 'ingreso a caja grande', 'de donde vino', 'banco', 'caja grande no da', 'aporte'],
     requiereSeccion: 'gastos',
   },
   {
