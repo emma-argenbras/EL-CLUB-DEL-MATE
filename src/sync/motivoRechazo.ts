@@ -16,6 +16,13 @@
 /** Lo que la regla deja cambiar solo a un dueño o a un encargado. */
 export const CAMPOS_DE_MANDO = ['archivado', 'precioVenta'] as const
 
+/**
+ * Lo que también es solo de dueño o encargado, pero la regla lo mira por
+ * VALOR (cambiaElValor, 7/12, COD-012): un campo que aparece en null no
+ * cuenta como cambio.
+ */
+export const CAMPOS_DE_MANDO_POR_VALOR = ['precioLiquidacion', 'liquidacionHasta'] as const
+
 /** Lo que la regla no deja pisar con vacío (noPisaConVacio). */
 export const CAMPOS_QUE_NO_SE_VACIAN = [
   'precioCompra',
@@ -108,7 +115,8 @@ export function motivosDelRechazo(
       (c) => !(c in servidor) && (enviado[c] === null || enviado[c] === false),
     )
     const deVerdad = tocados.filter((c) => !aparecen.includes(c))
-    if (deVerdad.length > 0) motivos.push({ tipo: 'rol', rol, campos: deVerdad })
+    const porValor = CAMPOS_DE_MANDO_POR_VALOR.filter((c) => !iguales(leer(enviado, c), leer(servidor, c)))
+    if (deVerdad.length + porValor.length > 0) motivos.push({ tipo: 'rol', rol, campos: [...deVerdad, ...porValor] })
     if (aparecen.length > 0) motivos.push({ tipo: 'aparece', campos: aparecen })
   }
 
@@ -143,6 +151,8 @@ export function camposParaConservar(motivos: MotivoRechazo[]): string[] | null {
 const NOMBRE_CAMPO: Record<string, string> = {
   archivado: 'archivar o desarchivar',
   precioVenta: 'el precio de venta',
+  precioLiquidacion: 'el precio de liquidación',
+  liquidacionHasta: 'hasta cuándo dura la liquidación',
   precioCompra: 'el costo',
   proveedorId: 'la ficha del proveedor',
   proveedor: 'el proveedor',
