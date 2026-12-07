@@ -165,12 +165,27 @@ service cloud.firestore {
       );
     }
 
+    // Un dato que cambia de VALOR. A diferencia de diff().affectedKeys(),
+    // un campo que no estaba y aparece en null no cuenta como cambio: asi
+    // un aparato que manda el producto con «precioLiquidacion: null» (sin
+    // liquidacion) no se lo rechaza a una empleada que solo cargo stock.
+    function cambiaElValor(campo) {
+      return request.resource.data.get(campo, null) != resource.data.get(campo, null);
+    }
+
+    // El precio de liquidacion (7/12, COD-012, con el OK de Emmanuel):
+    // como el precio de venta, lo pone, lo cambia y lo saca solo quien
+    // esta al mando. Tambien su fecha de fin: correrla es estirar la
+    // liquidacion.
     match /negocios/el-club-del-mate/productos/{codigo} {
       allow read: if estaLogueado();
       allow create: if puedoCargar();
       allow update: if puedoCargar() && (
-        estoyAlMando() ||
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['archivado', 'precioVenta'])
+        estoyAlMando() || (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['archivado', 'precioVenta']) &&
+          !cambiaElValor('precioLiquidacion') &&
+          !cambiaElValor('liquidacionHasta')
+        )
       ) &&
         noPisaConVacio('precioCompra') &&
         noPisaConVacio('proveedorId') &&
@@ -239,6 +254,35 @@ service cloud.firestore {
       allow delete: if puedoCargar();
     }
 
+    // El asistente (7/12, COD-018, con el OK de Emmanuel): los mensajes
+    // los ven y los escriben solo quienes estan al mando, y no quedan en
+    // los aparatos (la app los pide sin cache). Cada uno manda mensajes
+    // suyos, a su nombre y sin contestar; de una respuesta del asistente
+    // solo se puede marcar que se vio. Las respuestas las escribe la
+    // funcion `mensajesAsistente` como administrador, que no pasa por
+    // estas reglas. Nadie borra: es una conversacion con el registro de lo
+    // que se pidio.
+    match /negocios/el-club-del-mate/mensajesAsistente/{id} {
+      allow read: if estoyAlMando();
+      allow create: if estoyAlMando()
+        && request.resource.data.de == 'persona'
+        && request.resource.data.quien == request.auth.token.email
+        && request.resource.data.contestado == false
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() > 0
+        && request.resource.data.texto.size() <= 4000;
+      allow update: if estoyAlMando()
+        && resource.data.de == 'asistente'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leido']);
+      allow delete: if false;
+    }
+
+    // Cuando fue el ultimo disparo del asistente: lo lleva la funcion.
+    // Desde la app no se lee ni se escribe.
+    match /negocios/el-club-del-mate/timbreAsistente/{doc} {
+      allow read, write: if false;
+    }
+
     // Todo lo demas del negocio (caja, ventas, gastos, proveedores): la
     // lectura alcanza con estar logueado (mismo motivo que en productos),
     // pero escribir requiere estar activo. La separacion de que ve cada
@@ -251,14 +295,18 @@ service cloud.firestore {
         coleccion != 'historialProductos' &&
         coleccion != 'productos' &&
         coleccion != 'jornadas' &&
-        coleccion != 'sueldos';
+        coleccion != 'sueldos' &&
+        coleccion != 'mensajesAsistente' &&
+        coleccion != 'timbreAsistente';
       allow write: if puedoCargar() &&
         coleccion != 'usuarios' &&
         coleccion != 'historial' &&
         coleccion != 'historialProductos' &&
         coleccion != 'productos' &&
         coleccion != 'jornadas' &&
-        coleccion != 'sueldos';
+        coleccion != 'sueldos' &&
+        coleccion != 'mensajesAsistente' &&
+        coleccion != 'timbreAsistente';
     }
 
     // Los sueldos acordados (19/11): cuanto cobra cada persona, una

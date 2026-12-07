@@ -3893,6 +3893,30 @@ Necesita Java. Cubre que Gabriela pueda cerrar hoy, que no pueda cerrar ayer, qu
 se saltee el bloqueo borrando su propio pedido, que sí pueda dejarlo, y que Emmanuel
 pueda hacer las dos cosas. Si tocás las reglas, corré esto antes de pegarlas en Firebase.
 
+### Las reglas del 7/12: precio de liquidación y asistente
+
+Con el OK de Emmanuel del 7/12 en la conversación de Code (COD-012 y COD-018):
+
+- **Precio de liquidación** (`productos`): `precioLiquidacion` y `liquidacionHasta` los pone,
+  los cambia y los saca solo quien está al mando, como el precio de venta. La regla los mira
+  por valor (`cambiaElValor`), no con `diff()`: un aparato que manda el producto con
+  `precioLiquidacion: null` en uno sin liquidación no le hace rechazar el stock o el costo a
+  una empleada. `src/sync/motivoRechazo.ts` repite lo mismo para explicar un rechazo.
+- **Asistente** (`mensajesAsistente`): leen y escriben solo los dueños y la encargada; cada uno
+  manda mensajes suyos, a su nombre, sin contestar, de 1 a 4000 letras; de una respuesta solo se
+  marca «leído»; nadie borra. `timbreAsistente` no se toca desde la app. Las dos salen de la
+  regla general, que las dejaba leer a cualquiera con sesión.
+
+Probado: `pruebas/reglas-liquidacion.test.ts` (6), `pruebas/reglas-asistente.test.ts` (11) y
+cuatro casos más en la prueba que compara `motivoRechazo` con la regla; rotas a propósito de 19
+maneras, las 19 en rojo (tres necesitaron un caso más: un texto que es una lista, marcar visto
+un mensaje de una persona, y cambiar «leído» junto con el texto en una respuesta sin ver).
+
+**Cómo se pegan:** Firebase Console → Firestore Database → pestaña **Reglas** → borrar todo →
+pegar el contenido entero de `firestore.rules` (en GitHub, el archivo en `main`, botón «Raw») →
+**Publicar**. Las reglas nuevas no cambian nada de lo que la app hace hoy: la pantalla del
+precio de liquidación todavía no está y la del asistente está apagada.
+
 ---
 
 ## Visto bueno sobre las diferencias de caja
@@ -4558,8 +4582,11 @@ lados, como HUGO-LA ENTRERRIANA, los une Sandra a mano desde la misma pantalla.
 - [ ] **Tarjetas a cobrar**: lo vendido con cada tarjeta, cuándo se acredita y cuánto se
       queda la procesadora, para controlar contra la liquidación. Falta que Sandra junte,
       de cada tarjeta, los días de acreditación y el porcentaje que descuentan.
-- [ ] **Precio de oferta o liquidación por producto.** Toca `productos` en el servidor:
-      necesita cambio de reglas y el OK de Emmanuel (y quién puede ponerlo).
+- [ ] **Precio de oferta o liquidación por producto** (COD-012). Las reglas están desde el
+      7/12, con el OK de Emmanuel (lo pone quien está al mando; ver «Las reglas del 7/12»), y
+      las pega Emmanuel. Falta la pantalla: el precio con su fecha de fin en la ficha, la Caja
+      que lo cobra con el de lista tachado, la venta marcada, el filtro en Productos y que no
+      cuente como precio atrasado.
 - [x] **Ingreso de mercadería** con remito, **prorrateo del flete** en el costo, y las
       compras de cada producto en su ficha (ver «El ingreso de mercadería»).
 - [x] **Pedidos de insumos** (ver «Los pedidos de insumos»).
