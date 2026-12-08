@@ -861,6 +861,11 @@ describe('motivoRechazo dice lo mismo que la regla de productos', () => {
     // estaba archivando.
     { nombre: 'empleada edita el costo de un producto sin «archivado»', uid: 'uid-gabi', enviado: { ...SERVIDOR, archivado: false, precioCompra: 2500 }, sinArchivado: true },
     { nombre: 'empleada archiva un producto sin «archivado»', uid: 'uid-gabi', enviado: { ...SERVIDOR, archivado: true }, sinArchivado: true },
+    // El precio de liquidación (7/12, COD-012): la regla lo mira por valor.
+    { nombre: 'empleada pone precio de liquidación', uid: 'uid-gabi', enviado: { ...SERVIDOR, precioLiquidacion: 3000 } },
+    { nombre: 'empleada estira la liquidación', uid: 'uid-gabi', enviado: { ...SERVIDOR, liquidacionHasta: '2027-01-31' } },
+    { nombre: 'empleada carga costo y la liquidación va en null', uid: 'uid-gabi', enviado: { ...SERVIDOR, precioCompra: 2500, precioLiquidacion: null, liquidacionHasta: null } },
+    { nombre: 'encargada pone precio de liquidación', uid: 'uid-sandra', enviado: { ...SERVIDOR, precioLiquidacion: 3000, liquidacionHasta: '2026-12-31' } },
   ]
 
   for (const caso of CASOS) {
