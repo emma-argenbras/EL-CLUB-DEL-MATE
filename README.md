@@ -3289,6 +3289,35 @@ compu y en el celular, contra los emuladores (`pruebas/e2e/cuentas-corrientes.cj
 orden, los ingresos, abrir la cuenta de un proveedor y borrar una compra desde «Ver la cuenta», y
 la empleada sin acceso.
 
+## El precio de liquidación (8/12)
+
+Pedido de Emmanuel (Bandeja Code, COD-012), con su OK del 7/12 para la pantalla y para las reglas
+(ver «Las reglas del 7/12»). `src/lib/liquidacion.ts`:
+
+- **En la ficha del producto** (Productos → Editar), quien está al mando pone el precio de
+  liquidación (`precioLiquidacion`) y, si quiere, hasta qué día vale (`liquidacionHasta`,
+  inclusive). Tiene que ser menor que el de lista. «Sacar la liquidación» la termina. Al pasar la
+  fecha vuelve solo al precio de lista. Una empleada ve el aviso y no la puede tocar; la regla de
+  productos lo controla del lado del servidor, y el formulario le conserva la que había para que
+  una edición de stock no la borre.
+- **La Caja** la cobra: el precio viene puesto con el de liquidación (venta común, ticket y
+  cambio) y se muestra con el cartel «LIQUIDACIÓN» y el de lista tachado (`PrecioConLiquidacion`)
+  en el buscador, en lo más vendido, en la consulta de precios, en la ficha y en la lista de
+  Productos.
+- **La venta queda marcada** (`liquidacion`, `precioLista` del día) y se ve en «Ventas del turno»
+  y en el detalle del ticket. En un cambio, solo lo que se lleva.
+- **Reportes**: abajo de las ventas totales, cuánto se vendió en liquidación, cuántas unidades y
+  cuánto más hubiera sido al precio de lista (`vendidoEnLiquidacion`).
+- **No cuenta como precio atrasado** mientras vale.
+- **En Productos**, el botón «🏷️ En liquidación (N)» filtra esos (también `?liquidacion=1`).
+
+Probado: 10 pruebas (el cálculo, el ticket y el cambio; rotas a propósito de 18 maneras, las 18 en
+rojo) y en el navegador contra los emuladores, con las reglas nuevas
+(`pruebas/e2e/liquidacion.cjs`): la dueña la pone (y un precio mayor que el de lista no la deja),
+la ficha y el historial la muestran, el filtro, la empleada vende en el celular a ese precio y la
+venta llega marcada al servidor, la empleada carga stock sin que se le borre ni se le rechace,
+Reportes, y al sacarla la Caja vuelve al precio de lista.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -3916,7 +3945,8 @@ un mensaje de una persona, y cambiar «leído» junto con el texto en una respue
 **Cómo se pegan:** Firebase Console → Firestore Database → pestaña **Reglas** → borrar todo →
 pegar el contenido entero de `firestore.rules` (en GitHub, el archivo en `main`, botón «Raw») →
 **Publicar**. Las reglas nuevas no cambian nada de lo que la app hace hoy: la pantalla del
-precio de liquidación todavía no está y la del asistente está apagada.
+asistente está apagada, y la del precio de liquidación (ver «El precio de liquidación») se
+publica recién con las reglas pegadas.
 
 ---
 
@@ -4583,11 +4613,8 @@ lados, como HUGO-LA ENTRERRIANA, los une Sandra a mano desde la misma pantalla.
 - [ ] **Tarjetas a cobrar**: lo vendido con cada tarjeta, cuándo se acredita y cuánto se
       queda la procesadora, para controlar contra la liquidación. Falta que Sandra junte,
       de cada tarjeta, los días de acreditación y el porcentaje que descuentan.
-- [ ] **Precio de oferta o liquidación por producto** (COD-012). Las reglas están desde el
-      7/12, con el OK de Emmanuel (lo pone quien está al mando; ver «Las reglas del 7/12»), y
-      las pega Emmanuel. Falta la pantalla: el precio con su fecha de fin en la ficha, la Caja
-      que lo cobra con el de lista tachado, la venta marcada, el filtro en Productos y que no
-      cuente como precio atrasado.
+- [ ] **Precio de liquidación por producto** (COD-012). Hecho (ver «El precio de
+      liquidación»); se publica cuando Emmanuel confirme que pegó las reglas del 7/12.
 - [x] **Ingreso de mercadería** con remito, **prorrateo del flete** en el costo, y las
       compras de cada producto en su ficha (ver «El ingreso de mercadería»).
 - [x] **Pedidos de insumos** (ver «Los pedidos de insumos»).

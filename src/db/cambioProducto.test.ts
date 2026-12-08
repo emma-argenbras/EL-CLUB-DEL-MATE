@@ -256,3 +256,19 @@ describe('agruparCambios: un ticket en una linea (06/11)', () => {
     expect(contarOperaciones([venta('a', { ticketId: 't' }), venta('b', { ticketId: 't' }), venta('c')])).toBe(2)
   })
 })
+
+describe('un cambio con un producto en liquidación (COD-012)', () => {
+  it('lo que se lleva queda marcado si estaba en liquidación; lo que vuelve, no', () => {
+    const enLiquidacion = { ...prod('B', 45000, 20000, 1), precioLiquidacion: 35000 }
+    const [v, l] = armarCambio(
+      JORNADA,
+      lado({ ...prod('A', 40000, 18000, 1), precioLiquidacion: 30000 }),
+      lado(enLiquidacion, 1, 35000),
+      'EFECTIVO',
+      '10:00',
+      { cambioId: 'c1', vuelve: 'v1', lleva: 'v2' },
+    )
+    expect(l).toMatchObject({ cambio: 'lleva', liquidacion: true, precioLista: 45000 })
+    expect(v.liquidacion).toBeUndefined()
+  })
+})

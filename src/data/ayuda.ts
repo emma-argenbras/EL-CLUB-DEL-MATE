@@ -367,6 +367,25 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'liquidacion-poner',
+    categoria: 'Productos',
+    pregunta: '¿Cómo pongo un producto en liquidación?',
+    respuesta:
+      'En Productos, abrí el producto y tocá «Editar». Abajo del precio está la tarjeta «Liquidación»: escribí el precio de liquidación y, si querés, hasta qué día vale. Guardá.\n\nMientras vale:\n• La Caja cobra ese precio y lo muestra con el cartel «LIQUIDACIÓN» y el precio de lista tachado, en el buscador, en lo más vendido y en la consulta de precios.\n• Cada venta queda marcada como liquidación, con el precio de lista de ese día. En Reportes, abajo de las ventas totales, dice cuánto se vendió en liquidación y cuánto más hubiera sido al precio de lista, para que el margen se entienda.\n• El producto no aparece como «precio atrasado».\n• En Productos, el botón «🏷️ En liquidación» muestra solo esos.\n\nEl precio de liquidación tiene que ser menor que el de lista. Al pasar la fecha de fin vuelve solo al precio de lista: no hace falta acordarse de sacarlo. Para terminarla antes, «Sacar la liquidación» y guardar.\n\nLa pone, la cambia y la saca solo quien está al mando, igual que el precio de venta: lo controla también el servidor. Las empleadas ven el cartel y venden a ese precio, pero no pueden tocarla.',
+    palabrasClave: ['liquidacion', 'oferta', 'rebaja', 'descuento', 'precio especial', 'saldo', 'promocion', 'tachado'],
+    soloOwner: true,
+    requiereSeccion: 'productos',
+  },
+  {
+    id: 'liquidacion-caja',
+    categoria: 'Caja',
+    pregunta: '¿Qué quiere decir «LIQUIDACIÓN» al lado de un precio?',
+    respuesta:
+      'Que ese producto está en liquidación: se vende a un precio más bajo que el de lista por un tiempo. El primer precio es el que se cobra; el tachado es el de lista.\n\nAl elegirlo en la Caja, el precio ya viene puesto con el de liquidación, y la venta queda marcada con el cartel «LIQUIDACIÓN» en «Ventas del turno». No hay que hacer nada más.\n\nLa liquidación la pone y la saca quien está al mando. Cuando termina, el producto vuelve solo a su precio de lista.',
+    palabrasClave: ['liquidacion', 'oferta', 'tachado', 'precio rebajado', 'descuento'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'recargos-tarjeta-config',
     categoria: 'Caja',
     pregunta: '¿De dónde salen los recargos de las tarjetas y cómo se cambian?',

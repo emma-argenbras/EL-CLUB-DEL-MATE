@@ -10,7 +10,7 @@ import {
   type RenglonTicket,
 } from '../db/ticket'
 import { sinStock } from '../lib/calculos'
-import { horaAhora, leerNumero, plata, plataDelCampo } from '../lib/formato'
+import { horaAhora, hoyISO, leerNumero, plata, plataDelCampo } from '../lib/formato'
 import { useSinGuardar } from '../lib/sinGuardar'
 import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, recargoDe } from '../lib/tarjetas'
 import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
@@ -22,6 +22,7 @@ import {
 import BuscadorProducto from './BuscadorProducto'
 import MasVendidos from './MasVendidos'
 import CampoPlata from './CampoPlata'
+import { precioParaElCampo } from '../lib/liquidacion'
 
 /**
  * Cargar un ticket en Caja: un cliente que se lleva varios productos y
@@ -168,7 +169,8 @@ export default function FormularioTicket({
         producto: p,
         queSalio: '',
         cantidad: '1',
-        precio: p.precioVenta ? String(p.precioVenta) : '',
+        // En liquidacion (COD-012), el precio de liquidacion.
+        precio: precioParaElCampo(p, hoyISO()),
       },
     ])
   }

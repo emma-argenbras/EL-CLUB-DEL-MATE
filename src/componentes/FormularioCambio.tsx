@@ -6,10 +6,11 @@ import {
   registrarCambio,
   type LadoCambio,
 } from '../db/cambioProducto'
-import { horaAhora, leerNumero, plata } from '../lib/formato'
+import { horaAhora, hoyISO, leerNumero, plata } from '../lib/formato'
 import { useSinGuardar } from '../lib/sinGuardar'
 import BuscadorProducto from './BuscadorProducto'
 import CampoPlata from './CampoPlata'
+import { precioParaElCampo } from '../lib/liquidacion'
 
 /**
  * Cargar un cambio de producto en Caja: lo que trae el cliente, lo que
@@ -48,7 +49,8 @@ export default function FormularioCambio({
     setPrecio: (s: string) => void,
   ) {
     setProducto(p)
-    setPrecio(p.precioVenta != null ? String(p.precioVenta) : '')
+    // En liquidacion (COD-012), el precio de liquidacion.
+    setPrecio(precioParaElCampo(p, hoyISO()))
     setError('')
   }
 

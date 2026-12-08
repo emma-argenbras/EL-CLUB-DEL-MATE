@@ -3,6 +3,7 @@ import { borrarVenta } from './borrarVenta'
 import { detalleDelCobro } from '../lib/detalleDelTicket'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from './configuracion'
+import { marcaDeLiquidacion } from '../lib/liquidacion'
 
 /**
  * Un cambio de producto: el cliente devuelve uno, se lleva otro, y paga
@@ -202,6 +203,8 @@ export function armarCambio(
     // vendido--, y es la misma que usa el stock al reponerlo.
     costoUnitario: lado.producto.precioCompra ?? null,
     ...conBolsa(lado.producto.codigo, bolsa),
+    // Lo que se lleva, si estaba en liquidacion, queda marcado (COD-012).
+    ...(cual === 'lleva' ? marcaDeLiquidacion(lado.producto, jornada.fecha) : {}),
     medioPago: medio,
     total: redondear(signo * lado.cantidad * lado.precioUnitario),
     vendedor: jornada.vendedor ?? null,

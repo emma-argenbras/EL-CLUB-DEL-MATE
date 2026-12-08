@@ -9,6 +9,8 @@ import {
   esRecargo,
 } from '../db/db'
 import { costoDeLaVenta, restaEnElResultado } from './bolsa'
+import { hoyISO } from './formato'
+import { precioDeLiquidacion } from './liquidacion'
 
 /**
  * Denominaciones de billetes en circulacion.
@@ -320,11 +322,15 @@ export function precioAtrasado(
   /** El costo de la bolsa de regalo: el sugerido la suma sin margen (ver lib/bolsa.ts). */
   bolsa = 0,
   tolerancia = 0.05,
+  hoy = hoyISO(),
 ): { actual: number; sugerido: number; falta: number } | null {
   if (producto.archivado) return null
   // Un descontinuado se esta liquidando: que quede por debajo de su
   // markup puede ser a proposito.
   if (producto.descontinuado) return null
+  // Lo mismo con uno en liquidacion (COD-012): mientras vale, el precio de
+  // lista no es lo que se cobra.
+  if (precioDeLiquidacion(producto, hoy) !== null) return null
   const { precioCompra: compra, rentabilidad: rent, precioVenta: venta } = producto
   if (!compra || !rent || !venta) return null
   const sugerido = redondearPrecio(compra * (1 + rent) + bolsa)

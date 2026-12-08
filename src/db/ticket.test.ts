@@ -240,3 +240,20 @@ describe('lo que se sube al servidor', () => {
     expect(filas.map((f) => f.pagos?.length ?? 0)).toEqual([0, 2, 1])
   })
 })
+
+describe('ticket con un producto en liquidación (COD-012)', () => {
+  it('el renglón del producto en liquidación queda marcado con su precio de lista; el otro, como siempre', () => {
+    const mate = { ...prod('TM015', 40000, 18000, 3), precioLiquidacion: 30000, liquidacionHasta: '2026-11-30' }
+    const bombilla = prod('B1', 10000, 4000, 5)
+    const filas = armarTicket(JORNADA, [renglon(mate, 1, 30000), renglon(bombilla)], [{ medio: 'EFECTIVO', monto: 40000 }], '10:30', ids(2))
+    expect(filas[0]).toMatchObject({ codigo: 'TM015', precioUnitario: 30000, liquidacion: true, precioLista: 40000 })
+    expect(filas[1].liquidacion).toBeUndefined()
+    expect('precioLista' in filas[1]).toBe(false)
+  })
+
+  it('con la liquidación ya terminada el día del turno, no se marca', () => {
+    const mate = { ...prod('TM015', 40000, 18000, 3), precioLiquidacion: 30000, liquidacionHasta: '2026-11-05' }
+    const [fila] = armarTicket(JORNADA, [renglon(mate)], [{ medio: 'EFECTIVO', monto: 40000 }], '10:30', ids(1))
+    expect(fila.liquidacion).toBeUndefined()
+  })
+})

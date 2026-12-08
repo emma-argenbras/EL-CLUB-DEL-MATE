@@ -95,6 +95,15 @@ export interface Producto {
    * lo piden aunque no tengan la marca (ver pideDescripcionAlVender).
    */
   generico?: boolean
+  /**
+   * Precio de liquidacion (7/12, COD-012): mientras esta vigente, la Caja
+   * cobra esto y muestra el de lista tachado. Lo pone quien esta al mando
+   * (ver firestore.rules y lib/liquidacion.ts). null o sin el campo: no
+   * esta en liquidacion.
+   */
+  precioLiquidacion?: number | null
+  /** Hasta que dia vale (yyyy-mm-dd, inclusive). null: hasta que se saque. */
+  liquidacionHasta?: string | null
   /** Un empleado pidio archivarlo; espera que un dueño lo autorice. */
   solicitudBorrado?: SolicitudBorrado | null
   creadoPor?: string | null
@@ -546,6 +555,13 @@ export interface Venta {
    */
   cambioId?: string | null
   cambio?: 'vuelve' | 'lleva' | null
+  /**
+   * Se vendio en liquidacion (7/12, COD-012): el producto tenia un precio
+   * de liquidacion vigente. `precioLista` es el precio de venta de ese dia,
+   * para que el margen del reporte se entienda.
+   */
+  liquidacion?: boolean | null
+  precioLista?: number | null
   /**
    * Si este renglon es parte de un ticket con varios productos (06/11, ver
    * ticket.ts): todos los renglones del ticket comparten el id.
@@ -1215,6 +1231,9 @@ class BaseECDM extends Dexie {
         'archivado',
         'descontinuado',
         'solicitudBorrado',
+        // El precio de liquidacion y hasta cuando (7/12, COD-012).
+        'precioLiquidacion',
+        'liquidacionHasta',
       ],
       // turno entra porque un turno abierto en el horario equivocado se
       // puede corregir (cambiarTurno.ts), y eso cambia en que caja del

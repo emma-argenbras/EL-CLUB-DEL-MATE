@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, productoVisible, type Producto } from '../db/db'
-import { hoyISO, plata } from '../lib/formato'
+import { hoyISO } from '../lib/formato'
 import { masVendidos } from '../lib/masVendidos'
 import { sumarDias } from '../lib/tablero'
 import { pideDescripcionAlVender } from '../lib/ventaSinCodigo'
+import PrecioConLiquidacion from './PrecioConLiquidacion'
 
 /**
  * Lo que mas salio en los ultimos siete dias, a un toque, en la caja de la
@@ -40,7 +41,9 @@ export default function MasVendidos({ onElegir }: { onElegir: (p: Producto) => v
                   ? ` · quedan ${p.stock}`
                   : ''}
             </span>
-            <strong>{p.precioVenta ? plata(p.precioVenta) : 'Precio a mano'}</strong>
+            <strong>
+              <PrecioConLiquidacion producto={p} sinPrecio="Precio a mano" />
+            </strong>
           </button>
         ))}
       </div>

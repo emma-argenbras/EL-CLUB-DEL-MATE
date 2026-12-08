@@ -9,6 +9,8 @@ import { fechaLinda, hoyISO, mesLindo, plata, porcentaje } from '../lib/formato'
 import { cambiosDelProducto, comoSeLee, etiquetaCampo } from '../lib/historialLegible'
 import { CompartirProducto } from './BotonWhatsApp'
 import Icono from './Icono'
+import { precioDeLiquidacion } from '../lib/liquidacion'
+import PrecioConLiquidacion from './PrecioConLiquidacion'
 
 export const MOTIVO_REMARCAR_FICHA = 'Remarcado desde la ficha del producto'
 
@@ -121,6 +123,13 @@ export default function FichaProducto({
             Precio de venta
           </p>
           <div className="ficha-precio-valor">{p.precioVenta ? plata(p.precioVenta) : 'Sin precio'}</div>
+          {/* En liquidación (COD-012): lo que se cobra hoy y hasta cuándo. */}
+          {precioDeLiquidacion(p, hoyISO()) !== null && (
+            <div className="item-sub" aria-label="En liquidación" style={{ marginTop: 4 }}>
+              <PrecioConLiquidacion producto={p} />
+              {p.liquidacionHasta ? ` hasta el ${fechaLinda(p.liquidacionHasta)}` : ''}
+            </div>
+          )}
           <div className="botonera" style={{ justifyContent: 'flex-end', marginTop: 10 }}>
             <CompartirProducto producto={p} />
             <button className="boton-chico boton-verde" onClick={() => onEditar(p)}>

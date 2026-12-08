@@ -6,6 +6,7 @@ import { planesDe, planPorId, recargoDe } from '../lib/tarjetas'
 import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from './configuracion'
 import { cargarPlanesDeTarjeta } from './tarjetas'
+import { marcaDeLiquidacion } from '../lib/liquidacion'
 
 /**
  * Un ticket: varios productos y uno o varios pagos (puntos 7 y 8 del
@@ -146,6 +147,8 @@ export function armarTicket(
       precioUnitario: r.precioUnitario,
       costoUnitario: r.producto.precioCompra ?? null,
       ...conBolsa(r.producto.codigo, bolsa),
+      // Si estaba en liquidacion, el renglon queda marcado (COD-012).
+      ...marcaDeLiquidacion(r.producto, jornada.fecha),
       medioPago: medioPrincipal(suyas, pagos.at(0)?.medio ?? 'EFECTIVO'),
       total: totales.at(i) ?? 0,
       vendedor: jornada.vendedor,

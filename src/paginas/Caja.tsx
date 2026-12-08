@@ -72,6 +72,8 @@ import { conBolsa } from '../lib/bolsa'
 import { leerCostoDeBolsa } from '../db/configuracion'
 import { detalleDelTicket } from '../lib/detalleDelTicket'
 import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
+import { marcaDeLiquidacion, precioDeLiquidacion, precioParaElCampo } from '../lib/liquidacion'
+import PrecioConLiquidacion from '../componentes/PrecioConLiquidacion'
 
 export default function Caja() {
   const [fecha, setFecha] = useState(hoyISO())
@@ -562,7 +564,8 @@ function PanelVentas({
   function seleccionar(producto: Producto) {
     setQueSalio('')
     setElegido(producto)
-    setPrecio(producto.precioVenta ? String(producto.precioVenta) : '')
+    // En liquidacion (COD-012), el precio de liquidacion.
+    setPrecio(precioParaElCampo(producto, jornada.fecha))
     setCantidad('1')
   }
 
@@ -629,6 +632,8 @@ function PanelVentas({
         costoUnitario: elegido.precioCompra ?? null,
         // Y lo que cuesta su bolsa de regalo hoy (ver lib/bolsa.ts).
         ...conBolsa(elegido.codigo, bolsa),
+        // Si estaba en liquidacion, la venta queda marcada (COD-012).
+        ...marcaDeLiquidacion(elegido, jornada.fecha),
         medioPago,
         total,
         vendedor: jornada.vendedor,
@@ -800,6 +805,11 @@ function PanelVentas({
                 <div>
                   <div className="item-titulo">{elegido.descripcion}</div>
                   <div className="item-sub">{elegido.codigo}</div>
+                  {precioDeLiquidacion(elegido, jornada.fecha) !== null && (
+                    <div className="item-sub" aria-label="En liquidación">
+                      <PrecioConLiquidacion producto={elegido} />
+                    </div>
+                  )}
                 </div>
                 <button className="boton-chico" onClick={() => setElegido(null)}>
                   Cambiar
@@ -999,6 +1009,11 @@ function PanelVentas({
                       <div className="item-sub">
                         {r.venta.hora} · {r.venta.codigo || 'sin código'} · {Math.abs(r.venta.cantidad)} ×{' '}
                         {plata(r.venta.precioUnitario)}{' '}
+                        {r.venta.liquidacion && (
+                          <span className="chip chip-alerta" style={{ marginRight: 4 }} title={`Precio de lista: ${plata(r.venta.precioLista)}`}>
+                            LIQUIDACIÓN
+                          </span>
+                        )}
                         <span className={r.venta.medioPago === 'EFECTIVO' ? 'chip' : 'chip chip-banco'}>
                           {r.venta.medioPago}
                         </span>
@@ -1042,6 +1057,11 @@ function DetalleDelTicket({ filas }: { filas: import('../db/db').Venta[] }) {
         <li key={p.id}>
           <span>
             {p.descripcion} <span className="silencio">· {p.codigo || 'sin código'}</span>
+            {p.liquidacion && (
+              <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={`Precio de lista: ${plata(p.precioLista)}`}>
+                LIQUIDACIÓN
+              </span>
+            )}
           </span>
           <span className="numero">
             {p.cantidad} × {plata(p.precioUnitario)} = <strong>{plata(p.subtotal)}</strong>
@@ -1232,6 +1252,11 @@ function TablaDelTurno({
                         {' '}
                         · {v.codigo || 'sin código'} · {Math.abs(v.cantidad)} × {plata(v.precioUnitario)}
                       </span>
+                      {v.liquidacion && (
+                        <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={`Precio de lista: ${plata(v.precioLista)}`}>
+                          LIQUIDACIÓN
+                        </span>
+                      )}
                     </td>
                     <td>{chipMedio(v.medioPago)}</td>
                     <td className="numero">{plata(v.total)}</td>

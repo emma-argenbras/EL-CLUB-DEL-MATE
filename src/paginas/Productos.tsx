@@ -60,6 +60,8 @@ import { rentabilidadDelPrecio } from '../lib/rentabilidadDelPrecio'
 import { costoConBolsa } from '../lib/bolsa'
 import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
 import CampoPlata from '../componentes/CampoPlata'
+import { liquidacionTerminada, precioDeLiquidacion, problemaDeLaLiquidacion } from '../lib/liquidacion'
+import PrecioConLiquidacion from '../componentes/PrecioConLiquidacion'
 
 /** Las alertas que se pueden usar para filtrar el catalogo. */
 type Filtro =
@@ -73,6 +75,7 @@ type Filtro =
   | 'sinPrecio'
   | 'stockNegativo'
   | 'sinNombre'
+  | 'liquidacion'
   | null
 
 const DESCRIPCION_FILTRO: Record<Exclude<Filtro, null>, string> = {
@@ -86,6 +89,7 @@ const DESCRIPCION_FILTRO: Record<Exclude<Filtro, null>, string> = {
   sinPrecio: 'mostrando solo los que no tienen precio de venta',
   stockNegativo: 'mostrando solo los que tienen el stock en negativo',
   sinNombre: 'mostrando solo los que figuran sin nombre',
+  liquidacion: 'mostrando solo los que están en liquidación',
 }
 
 /** Los mismos criterios que usa el motor de auditoria. */
@@ -108,6 +112,7 @@ function filtroDeLaURL(parametros: URLSearchParams): Filtro {
   if (parametros.get('precioViejo') === '1') return 'precioViejo'
   if (parametros.get('sinStock') === '1') return 'sinStock'
   if (parametros.get('alertas') === '1') return 'costoViejo'
+  if (parametros.get('liquidacion') === '1') return 'liquidacion'
   return null
 }
 
@@ -171,6 +176,12 @@ export default function Productos() {
 
   const filtrando = filtro !== null || proveedorFiltro !== ''
 
+  // Cuántos están en liquidación hoy (COD-012), para el filtro: lo ve cualquiera.
+  const enLiquidacion = useLiveQuery(
+    () => db.productos.filter((p) => productoVisible(p) && precioDeLiquidacion(p, hoyISO()) !== null).count(),
+    [],
+  )
+
   const resultados = useLiveQuery(async () => {
     if (verArchivados) {
       return db.productos.filter((p) => p.archivado === true).limit(200).toArray()
@@ -223,6 +234,7 @@ export default function Productos() {
     if (filtro === 'sinNombre') return encontrados.filter(sinNombrePropio).slice(0, 100)
     if (filtro === 'sinStock') return encontrados.filter(sinStock).slice(0, 100)
     if (filtro === 'costoViejo') return encontrados.filter((p) => costoDesactualizado(p)).slice(0, 100)
+    if (filtro === 'liquidacion') return encontrados.filter((p) => precioDeLiquidacion(p, hoyISO()) !== null).slice(0, 300)
     return encontrados
   }, [consulta, filtro, verArchivados, filtrando, proveedorFiltro, fichasPorId, bolsa])
 
@@ -404,6 +416,15 @@ export default function Productos() {
           <button className="boton-principal" onClick={() => setCreando(true)}>
             + Producto nuevo
           </button>
+          {(!!enLiquidacion || filtro === 'liquidacion') && !verArchivados && (
+            <button
+              className={filtro === 'liquidacion' ? 'boton-chico pestana activa' : 'boton-chico'}
+              onClick={() => setFiltro(filtro === 'liquidacion' ? null : 'liquidacion')}
+              aria-pressed={filtro === 'liquidacion'}
+            >
+              🏷️ En liquidación ({enLiquidacion ?? 0})
+            </button>
+          )}
         </div>
         <p className="silencio" style={{ marginTop: 8, marginBottom: 0 }}>
           {verArchivados
@@ -731,7 +752,9 @@ export default function Productos() {
                     </button>
                   ) : (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div className="item-monto">{plata(p.precioVenta)}</div>
+                      <div className="item-monto">
+                        <PrecioConLiquidacion producto={p} />
+                      </div>
                       <CompartirProducto producto={p} chico />
                     </div>
                   )}
@@ -794,10 +817,15 @@ function FormularioProducto({
   )
   const [descontinuado, setDescontinuado] = useState(producto?.descontinuado ?? false)
   const [generico, setGenerico] = useState(producto?.generico ?? false)
+  // El precio de liquidación (COD-012): lo pone quien está al mando.
+  const [precioLiquidacion, setPrecioLiquidacion] = useState(
+    producto?.precioLiquidacion != null ? String(producto.precioLiquidacion) : '',
+  )
+  const [liquidacionHasta, setLiquidacionHasta] = useState(producto?.liquidacionHasta ?? '')
   const [error, setError] = useState('')
   useCambiosSinGuardar(nuevo ? 'un producto nuevo' : `los cambios de ${producto?.codigo}`, [
     codigo, descripcion, proveedorId, nuevoProveedor, precioCompra, rentabilidad,
-    precioVenta, fechaCompra, stock, descontinuado, generico,
+    precioVenta, fechaCompra, stock, descontinuado, generico, precioLiquidacion, liquidacionHasta,
   ])
   const [mensaje, setMensaje] = useState('')
 
@@ -868,6 +896,29 @@ function FormularioProducto({
     // de los datos) se conserva el que ya tenia el producto.
     const ventaFinal = esOwner ? ventaNum : (producto?.precioVenta ?? ventaNum)
 
+    // La liquidacion (COD-012): la cambia solo quien esta al mando; a los
+    // demas se les conserva la que tenia, asi una edicion de stock no la
+    // borra. Vacio es «sin liquidacion».
+    let liquidacion: Pick<Producto, 'precioLiquidacion' | 'liquidacionHasta'> = {
+      precioLiquidacion: producto?.precioLiquidacion ?? null,
+      liquidacionHasta: producto?.liquidacionHasta ?? null,
+    }
+    if (esOwner) {
+      const precioLiq = precioLiquidacion.trim() === '' ? null : leerNumero(precioLiquidacion)
+      if (precioLiq !== null || liquidacionHasta) {
+        const problema = problemaDeLaLiquidacion(
+          precioLiq,
+          liquidacionHasta || null,
+          ventaFinal,
+          // Una fecha que no cambio no se vuelve a controlar: una vencida que
+          // quedo cargada no tiene que impedir guardar el stock.
+          liquidacionHasta === (producto?.liquidacionHasta ?? '') ? '0000-00-00' : hoyISO(),
+        )
+        if (problema) return setError(problema)
+      }
+      liquidacion = { precioLiquidacion: precioLiq, liquidacionHasta: precioLiq !== null ? liquidacionHasta || null : null }
+    }
+
     const cambioElCosto = compraNum !== (producto?.precioCompra ?? null)
     const tocoLaFecha = (fechaCompra || null) !== (producto?.fechaCompra ?? null)
     const fechaCompraFinal =
@@ -905,6 +956,9 @@ function FormularioProducto({
       // Se manda solo si se marco, o si ya estaba: un producto que nunca la
       // tuvo no viaja con un campo nuevo en falso.
       ...(generico || producto?.generico !== undefined ? { generico } : {}),
+      // Lo mismo con la liquidacion: un producto que nunca la tuvo no viaja
+      // con los campos en null.
+      ...(liquidacion.precioLiquidacion != null || producto?.precioLiquidacion !== undefined ? liquidacion : {}),
     }
     await db.productos.put(registro)
     // Si el codigo fue de un producto que se borro (le cambiaron el
@@ -1154,6 +1208,52 @@ function FormularioProducto({
           </p>
         )}
       </div>
+
+      {esOwner ? (
+        <div className="tarjeta" aria-label="Liquidación">
+          <p className="tarjeta-titulo">Liquidación</p>
+          <p className="silencio" style={{ marginTop: 0 }}>
+            Mientras vale, la Caja cobra este precio y muestra el de lista tachado, y el producto no cuenta como
+            precio atrasado. Al pasar la fecha de fin vuelve solo al precio de lista. Dejalo vacío para que no
+            esté en liquidación.
+          </p>
+          <div className="grilla grilla-2">
+            <div className="campo">
+              <label htmlFor="p-liquidacion">Precio de liquidación</label>
+              <CampoPlata id="p-liquidacion" value={precioLiquidacion} onChange={setPrecioLiquidacion} placeholder="Sin liquidación" />
+            </div>
+            <div className="campo">
+              <label htmlFor="p-liquidacion-hasta">Hasta (opcional)</label>
+              <input id="p-liquidacion-hasta" type="date" value={liquidacionHasta} onChange={(e) => setLiquidacionHasta(e.target.value)} />
+            </div>
+          </div>
+          {producto && liquidacionTerminada(producto, hoyISO()) && (
+            <p className="silencio" style={{ marginBottom: 0 }}>
+              La liquidación terminó el {fechaLinda(producto.liquidacionHasta)}: ya se cobra el precio de lista.
+            </p>
+          )}
+          {(precioLiquidacion || liquidacionHasta) && (
+            <button
+              className="boton-chico"
+              onClick={() => {
+                setPrecioLiquidacion('')
+                setLiquidacionHasta('')
+              }}
+            >
+              Sacar la liquidación
+            </button>
+          )}
+        </div>
+      ) : (
+        producto &&
+        precioDeLiquidacion(producto, hoyISO()) !== null && (
+          <div className="aviso aviso-ojo">
+            En liquidación a {plata(producto.precioLiquidacion)}
+            {producto.liquidacionHasta ? ` hasta el ${fechaLinda(producto.liquidacionHasta)}` : ''}. La pone o la saca
+            quien está al mando.
+          </div>
+        )
+      )}
 
       <div className="tarjeta">
         <div className="campo">
