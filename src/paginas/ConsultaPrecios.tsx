@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, productoVisible, type Producto } from '../db/db'
-import { normalizar, plata } from '../lib/formato'
+import { normalizar } from '../lib/formato'
+import PrecioConLiquidacion from '../componentes/PrecioConLiquidacion'
 
 /** Cuantos resultados se muestran. Mas que esto no se lee de parado. */
 const TOPE = 12
@@ -136,7 +137,7 @@ export default function ConsultaPrecios() {
         <div className="consulta-item" key={p.codigo}>
           <div className="consulta-nombre">{p.descripcion}</div>
           <div className="consulta-precio">
-            {p.precioVenta != null ? plata(p.precioVenta) : 'Sin precio cargado'}
+            <PrecioConLiquidacion producto={p} sinPrecio="Sin precio cargado" />
           </div>
           <div className="consulta-codigo">
             {p.codigo}
