@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCambiosSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -26,6 +26,7 @@ import { egresoIgual, preguntaPagoRepetido } from '../lib/egresoRepetido'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando } from '../sync/permisos'
 import CampoPlata from '../componentes/CampoPlata'
+import { saldoDeMovimientos } from '../lib/cuentasCorrientes'
 
 export default function Proveedores() {
   const [params] = useSearchParams()
@@ -33,6 +34,9 @@ export default function Proveedores() {
   // ?ver=<id> abre la ficha directo (lo usa el ingreso de mercaderia).
   const [seleccionado, setSeleccionado] = useState<string | null>(params.get('ver'))
   const [creando, setCreando] = useState(false)
+  // ?cuenta=1 baja directo a la cuenta corriente (lo usa Cuentas corrientes).
+  const irALaCuenta = params.get('cuenta') === '1'
+  const alMando = estaAlMando(useSesion().perfil)
 
   const proveedores = useLiveQuery(() => db.proveedores.orderBy('nombre').toArray(), [])
   const productos = useLiveQuery(
@@ -65,6 +69,7 @@ export default function Proveedores() {
         proveedor={proveedor}
         productos={(productos ?? []).filter((p) => p.proveedorId === proveedor.id)}
         onVolver={() => setSeleccionado(null)}
+        irALaCuenta={irALaCuenta && proveedor.id === params.get('ver')}
       />
     )
   }
@@ -87,6 +92,11 @@ export default function Proveedores() {
           <Link className="boton-chico" to="/ingreso" style={{ fontWeight: 700 }}>
             📦 Ingreso de mercadería
           </Link>
+          {alMando && (
+            <Link className="boton-chico" to="/cuentas-corrientes" style={{ fontWeight: 700 }}>
+              💰 Cuentas corrientes
+            </Link>
+          )}
           <button className="boton-principal" onClick={() => setCreando(true)}>
             + Proveedor nuevo
           </button>
@@ -346,10 +356,12 @@ function DetalleProveedor({
   proveedor,
   productos,
   onVolver,
+  irALaCuenta = false,
 }: {
   proveedor: Proveedor
   productos: Producto[]
   onVolver: () => void
+  irALaCuenta?: boolean
 }) {
   const [editando, setEditando] = useState(false)
   const alMando = estaAlMando(useSesion().perfil)
@@ -626,7 +638,7 @@ function DetalleProveedor({
 
       {mensaje && <div className="aviso aviso-ok">{mensaje}</div>}
 
-      <CuentaCorriente proveedor={proveedor} productos={productos} />
+      <CuentaCorriente proveedor={proveedor} productos={productos} irALaCuenta={irALaCuenta} />
 
       {conCosto.length > 0 && (
         <div className="tarjeta">
@@ -758,11 +770,14 @@ function DetalleProveedor({
 function CuentaCorriente({
   proveedor,
   productos,
+  irALaCuenta = false,
 }: {
   proveedor: Proveedor
   productos: Producto[]
+  irALaCuenta?: boolean
 }) {
   const [accion, setAccion] = useState<'pago' | null>(null)
+  const tarjeta = useRef<HTMLDivElement>(null)
 
   const movimientos = useLiveQuery(
     () =>
@@ -774,10 +789,15 @@ function CuentaCorriente({
     [proveedor.id],
   )
 
-  const saldo = useMemo(
-    () => (movimientos ?? []).reduce((s, m) => s + (m.tipo === 'compra' ? m.monto : -m.monto), 0),
-    [movimientos],
-  )
+  const saldo = useMemo(() => saldoDeMovimientos(movimientos ?? []), [movimientos])
+
+  // Desde Cuentas corrientes (COD-023): la ficha se abre en la cuenta, una vez.
+  const yaBajo = useRef(false)
+  useEffect(() => {
+    if (!irALaCuenta || yaBajo.current || !movimientos) return
+    yaBajo.current = true
+    tarjeta.current?.scrollIntoView({ block: 'start' })
+  }, [irALaCuenta, movimientos])
 
   /**
    * Deshace un movimiento cargado por error. Un pago se lleva tambien el
@@ -813,7 +833,7 @@ function CuentaCorriente({
   }
 
   return (
-    <div className="tarjeta">
+    <div className="tarjeta" ref={tarjeta} aria-label="Cuenta corriente">
       <p className="tarjeta-titulo">Cuenta corriente</p>
 
       <div className="fila destacada">

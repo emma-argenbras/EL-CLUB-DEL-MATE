@@ -3067,6 +3067,31 @@ Probado: 3 pruebas (rotas a propósito de 4 maneras, las 4 en rojo) y en el nave
 emuladores: una venta nueva queda con «21:20», donde antes ese mismo navegador escribía
 «09:20 p. m.».
 
+## Cuentas corrientes de proveedores, en una pantalla (7/12)
+
+Pedido de Emmanuel (Bandeja Code, COD-023; Sandra: «dónde veo los ingresos de mercadería»). La
+cuenta corriente de cada proveedor estaba solo adentro de su ficha, y para corregir un ingreso
+había que saber de qué proveedor era. Ahora, para quien está al mando, Proveedores → **«💰 Cuentas
+corrientes»** (`/cuentas-corrientes`, `src/lib/cuentasCorrientes.ts`):
+
+- Arriba, cuánto se les debe a los proveedores (la suma de los saldos a favor de ellos) y, aparte,
+  lo que está a favor nuestro.
+- Los proveedores con saldo distinto de cero, primero a quién le debemos, de mayor a menor, y al
+  final los saldos a favor nuestro, con la fecha del último movimiento. Tocar uno abre su ficha
+  directo en la cuenta corriente de siempre (`?ver=<id>&cuenta=1`), con «Registrar pago» y
+  «Borrar».
+- Los ingresos de mercadería recientes de todos los proveedores (los últimos 20, con «Ver más»):
+  fecha, proveedor, comprobante y monto, cada uno con «Ver la cuenta».
+
+Solo junta lo que ya existe: el saldo se calcula igual que en la ficha (la ficha usa ahora la
+misma función, `saldoDeMovimientos`), y la pantalla no escribe nada ni cambia reglas. El aviso del
+Panel «Se le debe plata a N proveedores» lleva a esta pantalla. Una empleada con Proveedores no ve
+el botón, y si entra por la dirección vuelve a «Mi día». Probado: 8 pruebas (rotas a propósito de
+17 maneras, las 17 en rojo; una necesitó un caso con dos saldos a favor) y en el navegador, en la
+compu y en el celular, contra los emuladores (`pruebas/e2e/cuentas-corrientes.cjs`): el total, el
+orden, los ingresos, abrir la cuenta de un proveedor y borrar una compra desde «Ver la cuenta», y
+la empleada sin acceso.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
