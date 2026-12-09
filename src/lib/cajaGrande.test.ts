@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ArqueoCuenta, Movimiento } from '../db/db'
-import { cajaVirtual, efectoEnCuenta, saldoDeCuenta } from './cajaGrande'
+import { efectoEnCuenta, saldoDeCuenta } from './cajaGrande'
+import { cajaVirtualPorCuenta } from './cuentaDelCobro'
 
 const mov = (id: string, tipo: Movimiento['tipo'], monto: number, extra: Partial<Movimiento> = {}): Movimiento => ({
   id, fecha: '2026-11-06', tipo, concepto: id, monto, categoria: null, jornadaId: null, esVariable: false,
@@ -64,24 +65,26 @@ describe('el saldo de la caja grande', () => {
   })
 })
 
+const AJUSTES = { DEBITO: 'banco', CREDITO: 'banco', TRANSFERENCIA: 'mercadoPago', QR: 'mercadoPago' } as const
+
 describe('la caja virtual', () => {
-  it('suma lo cobrado sin efectivo, por medio de pago', () => {
+  it('suma lo cobrado sin efectivo, por medio de pago y cuenta', () => {
     expect(
-      cajaVirtual([
+      cajaVirtualPorCuenta([
         { medioPago: 'EFECTIVO', total: 1000 },
         { medioPago: 'DEBITO', total: 3000 },
         { medioPago: 'TRANSFERENCIA', total: 5000 },
         { medioPago: 'DEBITO', total: 2000 },
-      ]),
+      ], AJUSTES),
     ).toEqual([
-      { medio: 'DEBITO', total: 5000 },
-      { medio: 'TRANSFERENCIA', total: 5000 },
+      { medio: 'DEBITO', cuenta: 'banco', total: 5000 },
+      { medio: 'TRANSFERENCIA', cuenta: 'mercadoPago', total: 5000 },
     ])
   })
 
   it('un renglón pagado una parte en efectivo y otra con tarjeta suma solo la parte de la tarjeta (06/11)', () => {
     expect(
-      cajaVirtual([
+      cajaVirtualPorCuenta([
         {
           medioPago: 'EFECTIVO',
           total: 20000,
@@ -90,7 +93,7 @@ describe('la caja virtual', () => {
             { medio: 'CREDITO', monto: 8000, tarjeta: 'Consumax', plan: '3 pagos', cuotas: 3, recargoPct: 15 },
           ],
         },
-      ]),
-    ).toEqual([{ medio: 'CREDITO', total: 8000 }])
+      ], AJUSTES),
+    ).toEqual([{ medio: 'CREDITO', cuenta: 'banco', total: 8000 }])
   })
 })

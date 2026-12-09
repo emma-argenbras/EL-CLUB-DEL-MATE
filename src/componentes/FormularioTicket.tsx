@@ -23,6 +23,9 @@ import BuscadorProducto from './BuscadorProducto'
 import MasVendidos from './MasVendidos'
 import CampoPlata from './CampoPlata'
 import { precioParaElCampo } from '../lib/liquidacion'
+import { cuentaParaGuardar } from '../lib/cuentaDelCobro'
+import { useCuentas } from '../lib/useCuentas'
+import { ElegirCuenta } from './CuentaDelCobro'
 
 /**
  * Cargar un ticket en Caja: un cliente que se lleva varios productos y
@@ -43,6 +46,8 @@ interface LineaPago {
   clave: number
   medio: MedioPago
   planId: string | null
+  /** Con QR o transferencia, la cuenta elegida; null: la de Ajustes (COD-025). */
+  cuenta: string | null
   monto: string
   /**
    * Una sola linea a la vez se completa sola con lo que falta: la ultima
@@ -62,6 +67,7 @@ export interface InicioTicket {
   precio: string
   medio: MedioPago
   planId: string | null
+  cuenta: string | null
 }
 
 /**
@@ -97,6 +103,7 @@ export default function FormularioTicket({
 }) {
   // La lista de planes de Ajustes, al día (COD-007).
   usePlanesDeTarjeta()
+  const cuentas = useCuentas()
   const [lineas, setLineas] = useState<Linea[]>(() =>
     inicial
       ? [
@@ -115,6 +122,7 @@ export default function FormularioTicket({
       clave: clave(),
       medio: inicial?.medio ?? 'EFECTIVO',
       planId: inicial?.planId ?? null,
+      cuenta: inicial?.cuenta ?? null,
       monto: '',
       auto: true,
     },
@@ -140,7 +148,12 @@ export default function FormularioTicket({
   const fijos = pagos.filter((p) => !p.auto).reduce((s, p) => s + (leerNumero(p.monto) ?? 0), 0)
   const montoAuto = Math.max(0, Math.round((subtotal - fijos) * 100) / 100)
   const montoDe = (p: LineaPago) => (p.auto ? montoAuto : (leerNumero(p.monto) ?? 0))
-  const pagosTicket: PagoTicket[] = pagos.map((p) => ({ medio: p.medio, monto: montoDe(p), planId: p.planId }))
+  const pagosTicket: PagoTicket[] = pagos.map((p) => ({
+    medio: p.medio,
+    monto: montoDe(p),
+    planId: p.planId,
+    cuenta: cuentaParaGuardar(p.medio, p.cuenta, cuentas.acreditaEn),
+  }))
   const totales = totalesDelTicket(renglones, pagosTicket)
 
   const sinDescribir = descripciones.find((d) => 'problema' in d)
@@ -189,7 +202,7 @@ export default function FormularioTicket({
     // pasa a completarse sola con lo que falte.
     setPagos((ps) => [
       ...ps.map((p) => (p.auto ? { ...p, auto: false, monto: String(montoAuto) } : p)),
-      { clave: clave(), medio: 'EFECTIVO', planId: null, monto: '', auto: true },
+      { clave: clave(), medio: 'EFECTIVO', planId: null, cuenta: null, monto: '', auto: true },
     ])
   }
 
@@ -266,7 +279,7 @@ export default function FormularioTicket({
                       value={p.medio}
                       onChange={(e) => {
                         const medio = e.target.value as MedioPago
-                        cambiarPago(p.clave, { medio, planId: planAlElegirMedio(medio) })
+                        cambiarPago(p.clave, { medio, planId: planAlElegirMedio(medio), cuenta: null })
                       }}
                     >
                       {MEDIOS_PAGO.map((m) => (
@@ -288,6 +301,13 @@ export default function FormularioTicket({
                     />
                   </div>
                 </div>
+                <ElegirCuenta
+                  id={`pago-cuenta-${p.clave}`}
+                  medio={p.medio}
+                  elegida={p.cuenta}
+                  cuentas={cuentas}
+                  onElegir={(cuenta) => cambiarPago(p.clave, { cuenta })}
+                />
                 {planes.length > 1 && (
                   <div className="campo">
                     <label htmlFor={`pago-plan-${p.clave}`}>Tarjeta y plan</label>

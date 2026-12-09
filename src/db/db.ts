@@ -1251,8 +1251,10 @@ class BaseECDM extends Dexie {
       ],
       // jornadaId entra porque una venta se puede pasar de un turno al
       // otro cuando se cargo en el equivocado, y eso mueve plata de una
-      // caja a la otra: tiene que quedar escrito.
-      ventas: ['codigo', 'descripcion', 'cantidad', 'precioUnitario', 'medioPago', 'jornadaId'],
+      // caja a la otra: tiene que quedar escrito. pagos entra porque quien
+      // esta al mando puede corregir a que cuenta entro un QR o una
+      // transferencia (9/12, COD-025).
+      ventas: ['codigo', 'descripcion', 'cantidad', 'precioUnitario', 'medioPago', 'jornadaId', 'pagos'],
       movimientos: [
         'tipo',
         'concepto',

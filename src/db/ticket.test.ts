@@ -185,11 +185,37 @@ describe('la caja de la compu cobra desde el ticket', () => {
     const ventas = await db.ventas.toArray()
     expect(ventas).toHaveLength(1)
     expect(ventas[0].id).toBe(r.ventaId)
-    // Igual que una venta de las de siempre: ni ticketId ni pagos.
     expect('ticketId' in ventas[0]).toBe(false)
-    expect('pagos' in ventas[0]).toBe(false)
     expect(ventas[0]).toMatchObject({ codigo: 'TM015', cantidad: 2, total: 80000, medioPago: 'DEBITO', costoUnitario: 18000 })
+    // Desde el 9/12 conserva su cobro: la tarjeta y el plan son lo que usa
+    // «Tarjetas a cobrar» (antes se borraba y el débito se perdía de ahí).
+    expect(ventas[0].pagos).toEqual([expect.objectContaining({ medio: 'DEBITO', monto: 80000, tarjeta: 'Débito' })])
     expect((await db.productos.get('TM015'))?.stock).toBe(1)
+  })
+
+  it('en efectivo queda como las de siempre, sin cobros por separado (COD-025)', async () => {
+    const mate = prod('TM015', 40000, 18000, null)
+    await registrarCobro(JORNADA, [renglon(mate)], [{ medio: 'EFECTIVO', monto: 40000 }], '11:00')
+    const [v] = await db.ventas.toArray()
+    expect('ticketId' in v).toBe(false)
+    expect('pagos' in v).toBe(false)
+  })
+
+  it('con QR o transferencia guarda la cuenta elegida, también en un ticket con dos medios (COD-025)', async () => {
+    const mate = prod('TM015', 40000, 18000, null)
+    await registrarCobro(JORNADA, [renglon(mate)], [{ medio: 'QR', monto: 40000, cuenta: 'macro' }], '11:00')
+    const [sola] = await db.ventas.toArray()
+    expect('ticketId' in sola).toBe(false)
+    expect(sola.pagos).toEqual([expect.objectContaining({ medio: 'QR', monto: 40000, cuenta: 'macro' })])
+    await db.ventas.clear()
+    await registrarCobro(
+      JORNADA,
+      [renglon(mate)],
+      [{ medio: 'EFECTIVO', monto: 10000 }, { medio: 'TRANSFERENCIA', monto: 30000, cuenta: 'banco' }],
+      '11:00',
+    )
+    const [mixta] = await db.ventas.toArray()
+    expect(mixta.pagos?.map((p) => [p.medio, p.cuenta ?? null])).toEqual([['EFECTIVO', null], ['TRANSFERENCIA', 'banco']])
   })
 
   it('con recargo, con dos medios o con dos productos sigue siendo ticket', async () => {

@@ -50,6 +50,8 @@ export interface PagoResumido {
   monto: number
   /** «Consumax 3 pagos», o null si no fue con un plan de tarjeta. */
   detalle: string | null
+  /** La cuenta que guardó el cobro (COD-025), o null: la de Ajustes. */
+  cuenta: string | null
 }
 
 /** Un renglon de la lista del turno: una venta, un cambio entero o un ticket entero. */
@@ -97,9 +99,10 @@ export function agruparCambios(ventas: Venta[]): RenglonDelTurno[] {
       ticket.total = redondear(ticket.total + v.total)
       for (const c of cobrosDe(v)) {
         const detalle = detalleDelCobro(c)
-        const igual = ticket.pagos.find((x) => x.medio === c.medio && x.detalle === detalle)
+        const cuenta = c.cuenta ?? null
+        const igual = ticket.pagos.find((x) => x.medio === c.medio && x.detalle === detalle && x.cuenta === cuenta)
         if (igual) igual.monto = redondear(igual.monto + c.monto)
-        else ticket.pagos.push({ medio: c.medio, monto: c.monto, detalle })
+        else ticket.pagos.push({ medio: c.medio, monto: c.monto, detalle, cuenta })
       }
       continue
     }

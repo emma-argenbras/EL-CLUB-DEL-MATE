@@ -3318,6 +3318,42 @@ la ficha y el historial la muestran, el filtro, la empleada vende en el celular 
 venta llega marcada al servidor, la empleada carga stock sin que se le borre ni se le rechace,
 Reportes, y al sacarla la Caja vuelve al precio de lista.
 
+## La cuenta de cada cobro con QR o transferencia (9/12)
+
+Pedido de Sandra (Bandeja Code, COD-025: «los destinos serían: banco santander, mercado pago, macro»). El local cobra QR y transferencias en más de una cuenta
+(Banco Santander, Mercado Pago y ahora un posnet del Banco Macro), pero la app mandaba todo lo de
+un medio a la cuenta de Ajustes → «Dónde acredita cada cobro», y la Caja virtual no podía
+separarlas. Ahora (`src/lib/cuentaDelCobro.ts`):
+
+- **En la Caja**, al cobrar con QR o transferencia aparece **«¿A qué cuenta entra?»** con las
+  cuentas activas que no son efectivo, y la de Ajustes ya elegida. En la venta común, en el ticket
+  y en cada medio de un pago mixto. Después de cada venta vuelve a la de Ajustes.
+- **El cobro guarda la cuenta** (`pagos[].cuenta`), aunque sea la de Ajustes: si mañana se cambia
+  «Dónde acredita», lo cobrado hoy sigue donde entró. Los cobros de antes, sin cuenta, siguen
+  yendo a la de Ajustes (`cuentaDelCobro`).
+- **«Ventas del turno»** muestra cada cobro con su cuenta («QR · Mercado Pago»). Quien está al
+  mando lo toca y la corrige (`corregirCuentaDelCobro`, en `src/db/corregirCuenta.ts`): en un
+  ticket, en todos sus renglones; el efectivo, las tarjetas y los montos no se tocan. Queda en el
+  historial con las dos cuentas (`pagos` entra en lo que anota el historial de las ventas).
+- **Caja grande → «Caja virtual»** separa por medio y por cuenta (`cajaVirtualPorCuenta`).
+  «Tarjetas a cobrar» ya tomaba la cuenta guardada en el cobro (la del plan); ahora usa la misma
+  función.
+
+De paso se arregló algo de antes: un ticket de un solo producto con débito se guardaba como venta
+común y perdía los datos del plan (comisión, días, cuenta), así que no aparecía en «Tarjetas a
+cobrar». Ahora conserva sus `pagos` cuando el cobro tiene tarjeta o cuenta.
+
+No cambia reglas ni datos: la cuenta del Banco Macro la agrega Sandra en Ajustes → «Cuentas del
+negocio» → «+ Banco». Los cambios de producto todavía no preguntan la cuenta (la diferencia con QR
+va a la de Ajustes).
+
+Probado: 13 pruebas nuevas (rotas a propósito de 20 maneras, las 20 en rojo; una necesitó el caso
+de un selector vacío) y en el navegador contra los emuladores (`pruebas/e2e/cuenta-cobro.cjs`): la
+empleada cobra en el celular un QR al Macro y otro con la de siempre (la cuenta vuelve sola a la de
+Ajustes), la dueña cobra en la compu un ticket con QR y transferencia a cuentas distintas, la
+empleada ve las cuentas sin poder tocarlas, la dueña corrige una venta y el ticket entero (llega al
+servidor y queda en el historial con las dos cuentas), y la Caja virtual separa por cuenta.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4423,6 +4459,13 @@ error y la revisión no sube nada de esa tabla (ver «Lo que pasó el 13/11» y
 
 Lo que está pendiente de verdad, al 30/11/2026. Lo de arriba de la lista es lo que
 sigue.
+
+- [ ] **Agregar la cuenta del Banco Macro** (con la versión del 9/12 publicada, COD-025): Sandra,
+      en Ajustes → «Cuentas del negocio» → «+ Banco». Desde ese momento se puede elegir en la Caja
+      al cobrar con QR o transferencia. Si los QR ya cobrados en el Macro quedaron en otra cuenta,
+      se corrigen de a uno en «Ventas del turno».
+- [ ] **El cambio de producto con QR o transferencia** todavía no pregunta la cuenta: la
+      diferencia va a la de Ajustes. Sumarlo si hace falta.
 
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el

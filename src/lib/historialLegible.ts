@@ -40,6 +40,7 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
   periodoSueldo: 'mes al que corresponde',
   precioLiquidacion: 'precio de liquidación',
   liquidacionHasta: 'liquidación hasta',
+  pagos: 'cómo se cobró',
 }
 
 /** Los campos que son plata, para mostrarlos con formato de plata. */

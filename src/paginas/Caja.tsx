@@ -6,6 +6,7 @@ import { useCambiosSinGuardar, useSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import {
+  cobrosDe,
   db,
   nuevoId,
   CODIGO_RECARGO,
@@ -17,6 +18,7 @@ import {
   type MedioPago,
   type Producto,
   type Turno,
+  type Venta,
 } from '../db/db'
 import { arqueoVacio, esCierreTardio, resumirJornada, sinStock, totalArqueo } from '../lib/calculos'
 import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, plata } from '../lib/formato'
@@ -57,6 +59,10 @@ import {
 import CierresPendientes from '../componentes/CierresPendientes'
 import CierresTardios from '../componentes/CierresTardios'
 import { useSesion } from '../sync/useSesion'
+import { useCuentas, type Cuentas } from '../lib/useCuentas'
+import { cuentaDelCobro, cuentaParaGuardar, motivoDeLaCorreccion } from '../lib/cuentaDelCobro'
+import { corregirCuentaDelCobro } from '../db/corregirCuenta'
+import { ChipDelCobro, ElegirCuenta } from '../componentes/CuentaDelCobro'
 import { moverVenta } from '../db/moverVenta'
 import {
   borrarVenta,
@@ -64,7 +70,7 @@ import {
   MOTIVO_DESHACER_VENTA,
   quedaParaDeshacer,
 } from '../db/borrarVenta'
-import { ETIQUETA_ROL } from '../sync/permisos'
+import { ETIQUETA_ROL, estaAlMando } from '../sync/permisos'
 import { horaDe, nombreTurno, preguntaAlAbrirTurno, turnoSegunHora } from '../lib/turnoSegunHora'
 import { cambiarTurno, otroTurno as elOtroTurno } from '../db/cambiarTurno'
 import CampoPlata from '../componentes/CampoPlata'
@@ -482,6 +488,9 @@ function PanelVentas({
   const [medioPago, setMedioPago] = useState<MedioPago>('EFECTIVO')
   // Con tarjeta: cual y en que plan (Consumax en 3 pagos lleva recargo).
   const [planId, setPlanId] = useState<string | null>(null)
+  // Con QR o transferencia: a que cuenta entra; null es la de Ajustes (COD-025).
+  const [cuentaElegida, setCuentaElegida] = useState<string | null>(null)
+  const cuentas = useCuentas()
   // Lo que salio, cuando el producto es generico («SALDOS – DE TODO»).
   const [queSalio, setQueSalio] = useState('')
   // Una venta a medio cargar: el producto elegido y todavia sin registrar.
@@ -549,6 +558,15 @@ function PanelVentas({
     }
   }
 
+  // Quien esta al mando corrige a que cuenta entro un QR o una
+  // transferencia ya cargados (9/12, COD-025).
+  const puedeCorregirCuenta = estaAlMando(sesion.perfil)
+  async function corregirCuenta(filas: Venta[], medio: MedioPago, cuentaVieja: string | null, nueva: string) {
+    const de = cuentas.nombre(cuentaDelCobro({ medio, cuenta: cuentaVieja }, cuentas.acreditaEn))
+    await corregirCuentaDelCobro(filas, medio, cuentaVieja, nueva, motivoDeLaCorreccion(medio, de, cuentas.nombre(nueva)))
+  }
+  const correccion: CorreccionDeCuenta = { cuentas, puedeCorregir: puedeCorregirCuenta, onCorregir: (...a) => void corregirCuenta(...a) }
+
   async function borrarElTicket(ticketId: string, cuantos: number) {
     // Un ticket se borra entero: un pedazo seria una venta que nadie hizo.
     if (
@@ -613,10 +631,12 @@ function PanelVentas({
       setPrecio('')
       setCantidad('1')
       setPlanId(planAlElegirMedio(medioPago))
+      setCuentaElegida(null)
       return
     }
     const id = nuevoId()
     const bolsa = await leerCostoDeBolsa()
+    const cuentaDelCobroNuevo = cuentaParaGuardar(medioPago, cuentaElegida, cuentas.acreditaEn)
     await db.transaction('rw', db.ventas, db.productos, async () => {
       await db.ventas.add({
         id,
@@ -636,6 +656,8 @@ function PanelVentas({
         ...marcaDeLiquidacion(elegido, jornada.fecha),
         medioPago,
         total,
+        // Con QR o transferencia, el cobro guarda a que cuenta entro (COD-025).
+        ...(cuentaDelCobroNuevo ? { pagos: [{ medio: medioPago, monto: total, cuenta: cuentaDelCobroNuevo }] } : {}),
         vendedor: jornada.vendedor,
       })
       // Descontamos stock solo si el producto lo lleva.
@@ -651,8 +673,10 @@ function PanelVentas({
     setPrecio('')
     setCantidad('1')
     // La tarjeta se vuelve a elegir en cada venta: que la de recien no
-    // quede puesta para el proximo cliente.
+    // quede puesta para el proximo cliente. La cuenta del QR, igual: vuelve
+    // a la de Ajustes.
     setPlanId(planAlElegirMedio(medioPago))
+    setCuentaElegida(null)
   }
 
   /** Lo que registro el formulario del ticket, para poder deshacerlo. */
@@ -753,6 +777,7 @@ function PanelVentas({
           onBorrar={(v) => void borrar(v)}
           onMoverTicket={(id, n) => void moverElTicket(id, n)}
           onBorrarTicket={(id, n) => void borrarElTicket(id, n)}
+          correccion={correccion}
         />
       </>
     )
@@ -870,6 +895,7 @@ function PanelVentas({
                     const medio = e.target.value as MedioPago
                     setMedioPago(medio)
                     setPlanId(planAlElegirMedio(medio))
+                    setCuentaElegida(null)
                   }}
                 >
                   {MEDIOS_PAGO.map((m) => (
@@ -879,6 +905,14 @@ function PanelVentas({
                   ))}
                 </select>
               </div>
+
+              <ElegirCuenta
+                id="cuenta-cobro"
+                medio={medioPago}
+                elegida={cuentaElegida}
+                cuentas={cuentas}
+                onElegir={setCuentaElegida}
+              />
 
               {planes.length > 1 && (
                 <div className="campo">
@@ -922,7 +956,15 @@ function PanelVentas({
                 onClick={() => {
                   // El cliente se lleva algo mas: pasa a ticket con lo que ya
                   // estaba elegido como primer producto.
-                  setInicioTicket({ producto: elegido, queSalio, cantidad, precio, medio: medioPago, planId })
+                  setInicioTicket({
+                    producto: elegido,
+                    queSalio,
+                    cantidad,
+                    precio,
+                    medio: medioPago,
+                    planId,
+                    cuenta: cuentaElegida,
+                  })
                   setElegido(null)
                   setQueSalio('')
                   setPrecio('')
@@ -1001,6 +1043,7 @@ function PanelVentas({
                     otroTurno={otroTurno ?? null}
                     onMover={() => void moverElTicket(r.ticketId, r.filas.length)}
                     onBorrar={() => void borrarElTicket(r.ticketId, r.filas.length)}
+                    correccion={correccion}
                   />
                 ) : (
                   <li className="item" key={r.venta.id}>
@@ -1014,9 +1057,7 @@ function PanelVentas({
                             LIQUIDACIÓN
                           </span>
                         )}
-                        <span className={r.venta.medioPago === 'EFECTIVO' ? 'chip' : 'chip chip-banco'}>
-                          {r.venta.medioPago}
-                        </span>
+                        <ChipsDeLaVenta venta={r.venta} correccion={correccion} />
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
@@ -1078,18 +1119,71 @@ function DetalleDelTicket({ filas }: { filas: import('../db/db').Venta[] }) {
   )
 }
 
+/** Lo que hace falta para mostrar y corregir la cuenta de cada cobro (COD-025). */
+interface CorreccionDeCuenta {
+  cuentas: Cuentas
+  puedeCorregir: boolean
+  onCorregir: (filas: Venta[], medio: MedioPago, cuentaVieja: string | null, nueva: string) => void
+}
+
+/** Cómo se pagó una venta sola: su medio y, con QR o transferencia, la cuenta. */
+function ChipsDeLaVenta({ venta, correccion }: { venta: Venta; correccion: CorreccionDeCuenta }) {
+  return (
+    <>
+      {cobrosDe(venta).map((c, i) => (
+        <ChipDelCobro
+          key={i}
+          medio={c.medio}
+          texto={c.medio}
+          cuenta={c.cuenta}
+          cuentas={correccion.cuentas}
+          puedeCorregir={correccion.puedeCorregir}
+          onCorregir={(nueva) => correccion.onCorregir([venta], c.medio, c.cuenta ?? null, nueva)}
+        />
+      ))}
+    </>
+  )
+}
+
+/** Cómo se pagó un ticket: cada medio con su monto y, con QR o transferencia, la cuenta. */
+function ChipsDelTicket({
+  ticket,
+  correccion,
+}: {
+  ticket: Extract<RenglonDelTurno, { tipo: 'ticket' }>
+  correccion: CorreccionDeCuenta
+}) {
+  return (
+    <>
+      {ticket.pagos.map((p, i) => (
+        <ChipDelCobro
+          key={i}
+          medio={p.medio}
+          texto={`${p.detalle ?? p.medio}${ticket.pagos.length > 1 ? ` ${plata(p.monto)}` : ''}`}
+          cuenta={p.cuenta}
+          cuentas={correccion.cuentas}
+          puedeCorregir={correccion.puedeCorregir}
+          onCorregir={(nueva) => correccion.onCorregir(ticket.filas, p.medio, p.cuenta, nueva)}
+        />
+      ))}
+    </>
+  )
+}
+
 function RenglonTicketDelTurno({
   ticket,
   bloqueado,
   otroTurno,
   onMover,
   onBorrar,
+  correccion,
 }: {
   ticket: Extract<RenglonDelTurno, { tipo: 'ticket' }>
   bloqueado: boolean
   otroTurno: Jornada | null
   onMover: () => void
   onBorrar: () => void
+  correccion: CorreccionDeCuenta
 }) {
   const productos = ticket.filas.filter((f) => f.codigo !== CODIGO_RECARGO)
   return (
@@ -1103,17 +1197,7 @@ function RenglonTicketDelTurno({
         </div>
         <DetalleDelTicket filas={ticket.filas} />
         <div className="item-sub">
-          {ticket.hora} ·{' '}
-          {ticket.pagos.map((p, i) => (
-            <span
-              key={i}
-              className={p.medio === 'EFECTIVO' ? 'chip' : 'chip chip-banco'}
-              style={{ marginRight: 4 }}
-            >
-              {p.detalle ?? p.medio}
-              {ticket.pagos.length > 1 && ` ${plata(p.monto)}`}
-            </span>
-          ))}
+          {ticket.hora} · <ChipsDelTicket ticket={ticket} correccion={correccion} />
         </div>
       </div>
       <div style={{ textAlign: 'right' }}>
@@ -1147,6 +1231,7 @@ function TablaDelTurno({
   onBorrar,
   onMoverTicket,
   onBorrarTicket,
+  correccion,
 }: {
   ventas: import('../db/db').Venta[]
   bloqueado: boolean
@@ -1155,6 +1240,7 @@ function TablaDelTurno({
   onBorrar: (v: import('../db/db').Venta) => void
   onMoverTicket: (ticketId: string, cuantos: number) => void
   onBorrarTicket: (ticketId: string, cuantos: number) => void
+  correccion: CorreccionDeCuenta
 }) {
   const renglones = agruparCambios(ventas).reverse()
   const pasarA = otroTurno ? `Pasar a ${otroTurno.turno === 'M' ? 'mañana' : 'tarde'}` : null
@@ -1222,9 +1308,7 @@ function TablaDelTurno({
                         <DetalleDelTicket filas={r.filas} />
                       </td>
                       <td>
-                        {r.pagos.map((p, i) =>
-                          chipMedio(p.medio, `${p.detalle ?? p.medio}${r.pagos.length > 1 ? ` ${plata(p.monto)}` : ''}`, i),
-                        )}
+                        <ChipsDelTicket ticket={r} correccion={correccion} />
                       </td>
                       <td className="numero">{plata(r.total)}</td>
                       {!bloqueado && (
@@ -1258,7 +1342,9 @@ function TablaDelTurno({
                         </span>
                       )}
                     </td>
-                    <td>{chipMedio(v.medioPago)}</td>
+                    <td>
+                      <ChipsDeLaVenta venta={v} correccion={correccion} />
+                    </td>
                     <td className="numero">{plata(v.total)}</td>
                     {!bloqueado && (
                       <td className="acciones">
