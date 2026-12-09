@@ -30,6 +30,6 @@ describe('el detalle de un ticket en Ventas del turno (30/11, COD-017)', () => {
     expect(detalleDelCobro({ medio: 'EFECTIVO' })).toBeNull()
     const pagos = [{ medio: 'DEBITO' as const, monto: 6000, tarjeta: 'Débito', plan: 'débito', cuotas: 1, recargoPct: 0 }]
     const [ticket] = agruparCambios([fila('a', 'B1', 2, 1500, { pagos: [{ ...pagos[0], monto: 3000 }] }), fila('b', 'F6', 1, 3000, { pagos: [{ ...pagos[0], monto: 3000 }] })])
-    expect(ticket.tipo === 'ticket' && ticket.pagos).toEqual([{ medio: 'DEBITO', monto: 6000, detalle: 'Débito' }])
+    expect(ticket.tipo === 'ticket' && ticket.pagos).toEqual([{ medio: 'DEBITO', monto: 6000, detalle: 'Débito', cuenta: null }])
   })
 })

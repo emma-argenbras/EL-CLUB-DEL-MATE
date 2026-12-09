@@ -1,5 +1,6 @@
 import { cobrosDe, type MedioPago, type Venta } from '../db/db'
 import { sumarDias } from './tablero'
+import { cuentaDelCobro } from './cuentaDelCobro'
 
 /**
  * Tarjetas a cobrar (30/11, COD-007): lo cobrado con tarjeta que todavía no
@@ -31,7 +32,7 @@ export function tarjetasACobrar(
       if (c.diasAcreditacion === null || c.diasAcreditacion === undefined) continue
       const fecha = sumarDias(v.fecha, c.diasAcreditacion)
       if (fecha < hoy) continue
-      const cuenta = c.cuenta || acreditaEn[c.medio] || ''
+      const cuenta = cuentaDelCobro(c, acreditaEn)
       const clave = `${fecha}|${cuenta}`
       const g = grupos.get(clave) ?? { fecha, cuenta, bruto: 0, comision: 0, neto: 0, cobros: 0 }
       const comision = Math.round((c.monto * (c.comisionPct ?? 0)) / 100)

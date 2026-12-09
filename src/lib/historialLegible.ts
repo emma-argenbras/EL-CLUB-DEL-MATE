@@ -38,6 +38,7 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
   tipo: 'tipo',
   persona: 'de quién es',
   periodoSueldo: 'mes al que corresponde',
+  pagos: 'cómo se cobró',
 }
 
 /** Los campos que son plata, para mostrarlos con formato de plata. */

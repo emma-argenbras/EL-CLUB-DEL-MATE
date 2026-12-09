@@ -1,4 +1,4 @@
-import { cobrosDe, type ArqueoCuenta, type CuentaDePago, type Movimiento, type Venta } from '../db/db'
+import { type ArqueoCuenta, type CuentaDePago, type Movimiento } from '../db/db'
 
 /**
  * El saldo de la caja grande (punto 13 del pedido del 06/11: «la grande
@@ -68,18 +68,4 @@ export function saldoDeCuenta(
   return { saldo, ultimoConteo, movimientos: desde }
 }
 
-/** La caja virtual: lo cobrado que no es efectivo, por medio de pago. */
-export function cajaVirtual(
-  ventas: Pick<Venta, 'medioPago' | 'total' | 'pagos'>[],
-): { medio: Venta['medioPago']; total: number }[] {
-  const porMedio = new Map<Venta['medioPago'], number>()
-  for (const v of ventas) {
-    for (const c of cobrosDe(v)) {
-      if (c.medio === 'EFECTIVO') continue
-      porMedio.set(c.medio, (porMedio.get(c.medio) ?? 0) + c.monto)
-    }
-  }
-  return [...porMedio.entries()]
-    .map(([medio, total]) => ({ medio, total: Math.round(total * 100) / 100 }))
-    .sort((a, b) => b.total - a.total)
-}
+// La caja virtual esta en cuentaDelCobro.ts: por medio y por la cuenta de cada cobro (COD-025).

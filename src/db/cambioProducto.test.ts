@@ -226,8 +226,8 @@ describe('agruparCambios: un ticket en una linea (06/11)', () => {
     expect(ticket.total).toBe(50000)
     expect(ticket.filas).toHaveLength(2)
     expect(ticket.pagos).toEqual([
-      { medio: 'EFECTIVO', monto: 30000, detalle: null },
-      { medio: 'DEBITO', monto: 20000, detalle: null },
+      { medio: 'EFECTIVO', monto: 30000, detalle: null, cuenta: null },
+      { medio: 'DEBITO', monto: 20000, detalle: null, cuenta: null },
     ])
   })
 
@@ -237,7 +237,7 @@ describe('agruparCambios: un ticket en una linea (06/11)', () => {
       venta('rec', { ticketId: 't2', codigo: 'REC-TARJETA', total: 6000, medioPago: 'CREDITO', pagos: [{ medio: 'CREDITO', monto: 6000, tarjeta: 'Consumax', plan: '3 pagos' }] }),
     ])
     if (ticket.tipo !== 'ticket') throw new Error('se esperaba un ticket')
-    expect(ticket.pagos).toEqual([{ medio: 'CREDITO', monto: 46000, detalle: 'Consumax 3 pagos' }])
+    expect(ticket.pagos).toEqual([{ medio: 'CREDITO', monto: 46000, detalle: 'Consumax 3 pagos', cuenta: null }])
   })
 
   it('se ve igual en todos los aparatos: efectivo primero, productos por nombre y el recargo al final', () => {
