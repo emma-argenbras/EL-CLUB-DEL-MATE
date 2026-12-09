@@ -605,6 +605,17 @@ a.boton-chico {
   color: var(--calabaza);
 }
 
+/* Un chip que se toca: la cuenta de un cobro, para corregirla (9/12, COD-025). */
+.chip-boton {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 0;
+}
+.chip-boton:hover {
+  text-decoration: underline;
+}
+
 /* Cada producto de un ticket en «Ventas del turno» (30/11, COD-017). */
 .detalle-ticket {
   list-style: none;

@@ -484,6 +484,25 @@ export const AYUDA: EntradaAyuda[] = [
     palabrasClave: ['tarjeta', 'transferencia', 'qr', 'debito', 'credito'],
     requiereSeccion: 'caja',
   },
+  {
+    id: 'cuenta-del-qr',
+    categoria: 'Caja',
+    pregunta: 'Cobro con QR o transferencia, ¿qué cuenta elijo?',
+    respuesta:
+      'La cuenta donde entra la plata. Al elegir QR o transferencia aparece «¿A qué cuenta entra?», con la de siempre ya elegida. Si el cliente pagó con otro QR o transfirió a otra cuenta (por ejemplo, el posnet del Banco Macro), elegí esa antes de registrar.\n\nEn un ticket pagado con más de un medio, cada QR o transferencia tiene su propia cuenta.\n\nDespués de cada venta vuelve a quedar elegida la de siempre, para que no quede puesta la del cliente anterior.\n\nEn «Ventas del turno» cada cobro muestra su cuenta, por ejemplo «QR · Mercado Pago». Si quedó una equivocada, avisale a quien está al mando: la corrige desde ahí.',
+    palabrasClave: ['qr', 'transferencia', 'cuenta', 'macro', 'mercado pago', 'santander', 'posnet', 'banco', 'a que cuenta'],
+    requiereSeccion: 'caja',
+  },
+  {
+    id: 'corregir-cuenta-cobro',
+    categoria: 'Caja',
+    pregunta: 'Un QR o una transferencia quedó en la cuenta equivocada, ¿cómo lo corrijo?',
+    respuesta:
+      'En la Caja, en «Ventas del turno», tocá el cobro (por ejemplo «QR · Mercado Pago ✎») y elegí la cuenta correcta. Se guarda en el momento.\n\nEn un ticket se corrige ese cobro en todos sus productos; el efectivo, las tarjetas y los montos no se tocan. Sirve también con el turno cerrado: el arqueo no cambia, porque no es efectivo.\n\nQueda en el historial, con las dos cuentas, y Caja grande → «Caja virtual» lo pasa a la fila de la cuenta nueva.\n\nLo corrige quien está al mando; quien atiende ve la cuenta pero no la puede cambiar.',
+    palabrasClave: ['corregir cuenta', 'cuenta equivocada', 'qr', 'transferencia', 'macro', 'mercado pago', 'cambiar cuenta'],
+    soloOwner: true,
+    requiereSeccion: 'caja',
+  },
 
   {
     id: 'vender-saldo-generico',
@@ -1216,7 +1235,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Gastos',
     pregunta: '¿Dónde veo la caja grande y cuánta plata tiene?',
     respuesta:
-      'En Gastos, arriba de todo, «Ver caja grande». La ven Emmanuel y Sandra.\n\nLa primera vez hay que contarla: «Contar la caja grande», cargás los billetes y guardás. Desde ahí la app lleva la cuenta sola: le suma los pases desde el cajón del turno y los ingresos, y le resta los gastos pagados con ella y los depósitos. Lo que la movió desde el último conteo aparece en una lista.\n\nConviene contarla de vez en cuando, por ejemplo una vez por semana. Como en el cierre del turno, primero se cuenta y después se ve cuánto debería haber. Si no da justo, falta anotar algo: un gasto pagado con esa plata, un pase, un depósito, o un ingreso que quedó en otra cuenta (ver «Saqué plata del cajero para la caja grande, ¿cómo la cargo?»).\n\nPara un depósito al banco o un pase a Mercado Pago: «Depositar o pasar plata». No es un gasto, la plata sigue siendo del negocio. Los pases desde el cajón del turno se siguen cargando en Caja, en Egresos.\n\nAbajo está la caja virtual: lo cobrado hoy y en el mes con débito, crédito, transferencia y QR, que va al banco o a Mercado Pago.',
+      'En Gastos, arriba de todo, «Ver caja grande». La ven Emmanuel y Sandra.\n\nLa primera vez hay que contarla: «Contar la caja grande», cargás los billetes y guardás. Desde ahí la app lleva la cuenta sola: le suma los pases desde el cajón del turno y los ingresos, y le resta los gastos pagados con ella y los depósitos. Lo que la movió desde el último conteo aparece en una lista.\n\nConviene contarla de vez en cuando, por ejemplo una vez por semana. Como en el cierre del turno, primero se cuenta y después se ve cuánto debería haber. Si no da justo, falta anotar algo: un gasto pagado con esa plata, un pase, un depósito, o un ingreso que quedó en otra cuenta (ver «Saqué plata del cajero para la caja grande, ¿cómo la cargo?»).\n\nPara un depósito al banco o un pase a Mercado Pago: «Depositar o pasar plata». No es un gasto, la plata sigue siendo del negocio. Los pases desde el cajón del turno se siguen cargando en Caja, en Egresos.\n\nAbajo está la caja virtual: lo cobrado hoy y en el mes con débito, crédito, transferencia y QR, por medio y por la cuenta donde entró. Con QR o transferencia es la que se eligió al cobrar (desde el 9/12); con tarjeta, la de su plan.',
     palabrasClave: ['caja grande', 'saldo', 'contar', 'deposito', 'banco', 'mercado pago', 'caja virtual', 'tres cajas'],
     // La pantalla es solo para quien esta al mando: a un empleado no le sirve leer como se usa.
     soloOwner: true,
@@ -1254,7 +1273,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Gastos',
     pregunta: '¿Cómo cambio el nombre de una cuenta, agrego un banco o elijo dónde acredita cada cobro?',
     respuesta:
-      'En Ajustes → «Cuentas del negocio». Están el cajón del turno y la caja grande (no se renombran ni se apagan), el Banco Santander, Mercado Pago y las que se agreguen con «+ Banco» o «+ Billetera virtual».\n\nDe cada una se puede cambiar el nombre, poner el titular (de quién es la cuenta: es lo que va a decir con qué CUIT se factura lo que se cobra ahí) y apagarla si ya no se usa. Una cuenta apagada deja de ofrecerse para elegir, pero lo que ya se cargó con ella se sigue viendo.\n\nCambiar un nombre no toca nada de lo cargado: cada gasto y cada pase guardan su cuenta, y se ven con el nombre nuevo. Lo que antes decía «Banco» ahora dice «Banco Santander».\n\nAbajo, «Dónde acredita cada cobro»: en qué cuenta entra lo cobrado con débito, crédito, transferencia y QR. Se ve en Caja grande → «Caja virtual».\n\nNo pongas números de cuenta ni CBU. Lo cambia quien está al mando y queda en el historial.',
+      'En Ajustes → «Cuentas del negocio». Están el cajón del turno y la caja grande (no se renombran ni se apagan), el Banco Santander, Mercado Pago y las que se agreguen con «+ Banco» o «+ Billetera virtual».\n\nDe cada una se puede cambiar el nombre, poner el titular (de quién es la cuenta: es lo que va a decir con qué CUIT se factura lo que se cobra ahí) y apagarla si ya no se usa. Una cuenta apagada deja de ofrecerse para elegir, pero lo que ya se cargó con ella se sigue viendo.\n\nCambiar un nombre no toca nada de lo cargado: cada gasto y cada pase guardan su cuenta, y se ven con el nombre nuevo. Lo que antes decía «Banco» ahora dice «Banco Santander».\n\nAbajo, «Dónde acredita cada cobro»: en qué cuenta entra lo cobrado con débito, crédito, transferencia y QR. Con QR y transferencia es la que viene elegida al cobrar, y en la Caja se puede elegir otra en cada cobro (ver «Cobro con QR o transferencia, ¿qué cuenta elijo?»). Cambiarla no mueve lo ya cobrado: cada cobro guarda su cuenta. Se ve en Caja grande → «Caja virtual».\n\nNo pongas números de cuenta ni CBU. Lo cambia quien está al mando y queda en el historial.',
     palabrasClave: ['cuentas', 'banco', 'santander', 'mercado pago', 'titular', 'acredita', 'agregar banco', 'cuenta nueva', 'qr'],
     soloOwner: true,
     requiereSeccion: 'gastos',

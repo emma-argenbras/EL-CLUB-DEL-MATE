@@ -7,7 +7,8 @@ import { tarjetasACobrar } from '../lib/tarjetasACobrar'
 import { sumarDias } from '../lib/tablero'
 import { arqueoVacio, totalArqueo } from '../lib/calculos'
 import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, mesActualISO, plata } from '../lib/formato'
-import { cajaVirtual, saldoDeCuenta } from '../lib/cajaGrande'
+import { saldoDeCuenta } from '../lib/cajaGrande'
+import { cajaVirtualPorCuenta } from '../lib/cuentaDelCobro'
 import ArqueoCaja from '../componentes/ArqueoCaja'
 import { useSesion } from '../sync/useSesion'
 import CampoPlata from '../componentes/CampoPlata'
@@ -108,8 +109,9 @@ export default function CajaGrande() {
 
   const conteosAnteriores = [...datos.conteos].sort((a, b) => b.cuando - a.cuando).slice(0, 6)
   const aCobrar = tarjetasACobrar(datos.ventasConTarjeta, cuentas.acreditaEn, hoy)
-  const virtualHoy = cajaVirtual(datos.ventasHoy)
-  const virtualMes = cajaVirtual(datos.ventasMes)
+  // Por medio y por la cuenta donde entro cada cobro (COD-025).
+  const virtualHoy = cajaVirtualPorCuenta(datos.ventasHoy, cuentas.acreditaEn)
+  const virtualMes = cajaVirtualPorCuenta(datos.ventasMes, cuentas.acreditaEn)
 
   return (
     <>
@@ -252,8 +254,8 @@ export default function CajaGrande() {
       <div className="tarjeta">
         <p className="tarjeta-titulo">Caja virtual</p>
         <p className="silencio" style={{ marginTop: 0 }}>
-          Lo cobrado sin efectivo: no va a una caja, acredita en la cuenta de cada medio (se elige en Ajustes →
-          «Cuentas del negocio»).
+          Lo cobrado sin efectivo: no va a una caja, acredita en una cuenta. Con QR o transferencia, en la que se eligió
+          al cobrar; con tarjeta, en la de su plan. Lo de antes del 9/12, en la de Ajustes → «Cuentas del negocio».
         </p>
         {[
           { titulo: 'Hoy', filas: virtualHoy },
@@ -265,14 +267,14 @@ export default function CajaGrande() {
               <div className="silencio">Sin cobros sin efectivo.</div>
             ) : (
               filas.map((f) => (
-                <div className="fila" key={f.medio}>
+                <div className="fila" key={`${f.medio}|${f.cuenta}`}>
                   <span className="fila-etiqueta">
                     {f.medio}
-                    {f.medio !== 'EFECTIVO' && (
+                    {f.cuenta && (
                       <span className="silencio">
                         {' '}
-                        → {cuentas.nombre(cuentas.acreditaEn[f.medio])}
-                        {titularDe(cuentas.acreditaEn[f.medio]) ? ` (${titularDe(cuentas.acreditaEn[f.medio])})` : ''}
+                        → {cuentas.nombre(f.cuenta)}
+                        {titularDe(f.cuenta) ? ` (${titularDe(f.cuenta)})` : ''}
                       </span>
                     )}
                   </span>

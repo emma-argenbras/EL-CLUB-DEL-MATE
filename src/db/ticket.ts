@@ -39,6 +39,8 @@ export interface PagoTicket {
   monto: number
   /** Con tarjeta: el plan (ver tarjetas.ts). */
   planId?: string | null
+  /** Con QR o transferencia: a qué cuenta entra (COD-025). Sin esto, la de Ajustes. */
+  cuenta?: string | null
 }
 
 export const MOTIVO_BORRAR_TICKET = 'Ticket borrado desde Caja'
@@ -126,6 +128,8 @@ export function armarTicket(
       ...(plan && plan.comisionPct != null ? { comisionPct: plan.comisionPct } : {}),
       ...(plan && plan.diasAcreditacion != null ? { diasAcreditacion: plan.diasAcreditacion } : {}),
       ...(plan && plan.cuenta ? { cuenta: plan.cuenta } : {}),
+      // Con QR o transferencia, la cuenta que se eligió al cobrar (COD-025).
+      ...(!plan && p.cuenta ? { cuenta: p.cuenta } : {}),
     }
   })
   const totales = renglones.map(totalDelRenglon)
@@ -134,7 +138,7 @@ export function armarTicket(
     const suyas = partes.at(i) ?? []
     // Un renglon pagado entero con un solo medio y sin tarjeta queda como
     // cualquier venta de antes: sin `pagos`.
-    const hacenFalta = suyas.length > 1 || suyas.some((p) => p.tarjeta)
+    const hacenFalta = suyas.length > 1 || suyas.some((p) => p.tarjeta || p.cuenta)
     return {
       id: ids.renglones.at(i) ?? nuevoId(),
       jornadaId: jornada.id,
@@ -214,7 +218,12 @@ export function comoVentaSola(filas: Venta[]): Venta | null {
   if (filas.length !== 1 || (filas[0].pagos?.length ?? 0) > 1) return null
   const venta: Venta = { ...filas[0] }
   delete venta.ticketId
-  delete venta.pagos
+  // El cobro se conserva si dice algo que el medio solo no dice: la tarjeta
+  // y su plan (dias, comision) o la cuenta donde entra (9/12, COD-025).
+  // Hasta el 9/12 se borraba siempre, y un debito de un solo producto
+  // perdia lo que necesita «Tarjetas a cobrar».
+  const cobro = venta.pagos?.at(0)
+  if (!cobro || !(cobro.tarjeta || cobro.cuenta)) delete venta.pagos
   return venta
 }
 
