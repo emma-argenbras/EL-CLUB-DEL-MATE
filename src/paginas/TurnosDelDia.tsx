@@ -6,6 +6,7 @@ import { contarOperaciones } from '../db/cambioProducto'
 import { claveFechaHora, fechaLinda, hoyISO, plata } from '../lib/formato'
 import { useSesion } from '../sync/useSesion'
 import TurnosQueNoLlegaron from './TurnosQueNoLlegaron'
+import { copiasDeMas, esDeLaImportacion, turnosRepetidos } from '../lib/turnosRepetidos'
 
 interface Fila {
   jornada: Jornada
@@ -14,6 +15,12 @@ interface Fila {
   movimientos: number
   /** Hay otro turno cargado para la misma fecha y el mismo turno. */
   duplicado: boolean
+}
+
+/** Los dias con turnos repetidos de un mes: para resolver, y aparte los de la importacion (COD-026). */
+interface RepetidosDelMes {
+  dias: { dia: string; demas: number }[]
+  deLaImportacion: number
 }
 
 /**
@@ -44,25 +51,20 @@ export default function TurnosDelDia() {
    * momento. Sin esto, encontrar los duplicados de agosto era entrar
    * dia por dia a ciegas, 31 veces.
    */
-  const diasConRepetidos = useLiveQuery(async () => {
+  const diasConRepetidos = useLiveQuery(async (): Promise<RepetidosDelMes> => {
     const jornadas = await db.jornadas
       .where('fecha')
       .between(`${mes}-00`, `${mes}-32`)
       .toArray()
-    const cuantos = new Map<string, number>()
-    for (const j of jornadas) {
-      const clave = `${j.fecha}|${j.turno}`
-      cuantos.set(clave, (cuantos.get(clave) ?? 0) + 1)
-    }
+    // Los de la importacion de la planilla vieja no se resuelven de a
+    // uno: los limpia Code (10/12, COD-026). Se cuentan aparte.
+    const { deVerdad, deLaImportacion } = turnosRepetidos(jornadas)
     const porDia = new Map<string, number>()
-    for (const [clave, n] of cuantos) {
-      if (n < 2) continue
-      const dia = clave.split('|')[0]
-      porDia.set(dia, (porDia.get(dia) ?? 0) + n - 1)
+    for (const g of deVerdad) porDia.set(g[0].fecha, (porDia.get(g[0].fecha) ?? 0) + g.length - 1)
+    return {
+      dias: [...porDia.entries()].map(([dia, demas]) => ({ dia, demas })).sort((a, b) => a.dia.localeCompare(b.dia)),
+      deLaImportacion: copiasDeMas(deLaImportacion),
     }
-    return [...porDia.entries()]
-      .map(([dia, demas]) => ({ dia, demas }))
-      .sort((a, b) => a.dia.localeCompare(b.dia))
   }, [mes])
 
   const filas = useLiveQuery(async (): Promise<Fila[]> => {
@@ -138,6 +140,9 @@ export default function TurnosDelDia() {
   }
 
   const hayDuplicados = (filas ?? []).some((f) => f.duplicado)
+  // Los repetidos de ese dia son copias de la importacion (COD-026).
+  const sonDeLaImportacion =
+    hayDuplicados && turnosRepetidos((filas ?? []).map((f) => f.jornada)).deVerdad.length === 0
 
   return (
     <>
@@ -163,20 +168,20 @@ export default function TurnosDelDia() {
         </div>
         {diasConRepetidos === undefined ? (
           <p className="silencio" style={{ marginBottom: 0 }}>Revisando…</p>
-        ) : diasConRepetidos.length === 0 ? (
+        ) : diasConRepetidos.dias.length === 0 ? (
           <p className="silencio" style={{ marginBottom: 0 }}>
             Ningún día de ese mes tiene turnos repetidos.
           </p>
         ) : (
           <>
             <p className="silencio" style={{ marginTop: 0 }}>
-              {diasConRepetidos.length === 1
+              {diasConRepetidos.dias.length === 1
                 ? 'Un día tiene turnos repetidos:'
-                : `${diasConRepetidos.length} días tienen turnos repetidos:`}{' '}
+                : `${diasConRepetidos.dias.length} días tienen turnos repetidos:`}{' '}
               tocá uno para verlo acá abajo.
             </p>
             <div className="botonera" style={{ flexWrap: 'wrap' }}>
-              {diasConRepetidos.map((d) => (
+              {diasConRepetidos.dias.map((d) => (
                 <button
                   key={d.dia}
                   className={d.dia === fecha ? 'boton-chico boton-principal' : 'boton-chico'}
@@ -188,11 +193,24 @@ export default function TurnosDelDia() {
             </div>
           </>
         )}
+        {diasConRepetidos && diasConRepetidos.deLaImportacion > 0 && (
+          <p className="silencio" style={{ marginBottom: 0 }} aria-label="Repetidos de la importación">
+            Aparte, {diasConRepetidos.deLaImportacion}{' '}
+            {diasConRepetidos.deLaImportacion === 1 ? 'turno repetido' : 'turnos repetidos'} de la importación de la
+            planilla vieja: no hace falta tocarlos, los limpia Code.
+          </p>
+        )}
       </div>
 
       {mensaje && <div className="aviso aviso-ok">{mensaje}</div>}
 
-      {hayDuplicados && (
+      {sonDeLaImportacion && (
+        <div className="aviso aviso-ojo">
+          Los turnos repetidos de este día son copias de la importación de la planilla vieja (dicen «Importado desde la
+          planilla de Google Sheets.»). No hace falta borrarlos a mano: los limpia Code de una vez.
+        </div>
+      )}
+      {hayDuplicados && !sonDeLaImportacion && (
         <div className="aviso aviso-error">
           Hay más de un turno cargado para el mismo momento del día. Casi siempre es el mismo día
           cargado desde dos dispositivos. Mirá cuál tiene las ventas que corresponden y borrá el
@@ -209,6 +227,7 @@ export default function TurnosDelDia() {
           <p className="tarjeta-titulo">
             {f.jornada.turno === 'M' ? 'Mañana' : 'Tarde'}
             {f.duplicado && <span className="chip chip-alerta"> duplicado</span>}
+            {esDeLaImportacion(f.jornada) && <span className="chip"> de la importación</span>}
           </p>
           <div className="fila">
             <span className="fila-etiqueta">Estado</span>
