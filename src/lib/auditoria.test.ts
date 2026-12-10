@@ -589,6 +589,66 @@ describe('el mismo turno cargado dos veces', () => {
   })
 })
 
+describe('los turnos repetidos de la importación de la planilla (COD-026)', () => {
+  const IMPORTADO = 'Importado desde la planilla de Google Sheets.'
+  const conImportados = () =>
+    datos({
+      jornadas: [
+        ...datos().jornadas,
+        // Dos copias del mismo turno, las dos de la importación.
+        jornada({ id: 'imp-a', fecha: '2026-07-30', turno: 'T', notas: IMPORTADO }),
+        jornada({ id: 'imp-b', fecha: '2026-07-30', turno: 'T', notas: IMPORTADO }),
+        // Uno cargado a mano y su copia de la importación.
+        jornada({ id: 'mano', fecha: '2026-07-31', turno: 'M', notas: null }),
+        jornada({ id: 'imp-c', fecha: '2026-07-31', turno: 'M', notas: IMPORTADO }),
+      ],
+    })
+
+  it('no van a «Por resolver»: el aviso cuenta solo los cargados desde la app', () => {
+    expect(buscar(auditar(conImportados()), 'caja-turnos-repetidos')).toBeUndefined()
+    const conUnoDeVerdad = conImportados()
+    conUnoDeVerdad.jornadas.push(jornada({ id: 'gabi-3m', fecha: '2026-08-03', turno: 'M' }))
+    const h = buscar(auditar(conUnoDeVerdad), 'caja-turnos-repetidos')
+    expect(h?.cantidad).toBe(1)
+    expect(h?.detalle).toContain('03/08/2026 mañana')
+    expect(h?.detalle).not.toContain('30/07/2026')
+  })
+
+  it('dos cargados a mano y una copia importada siguen siendo un repetido de verdad', () => {
+    const d = datos({
+      jornadas: [
+        ...datos().jornadas,
+        jornada({ id: 'x1', fecha: '2026-07-20', turno: 'M', notas: null }),
+        jornada({ id: 'x2', fecha: '2026-07-20', turno: 'M', notas: null }),
+        jornada({ id: 'x3', fecha: '2026-07-20', turno: 'M', notas: IMPORTADO }),
+      ],
+    })
+    expect(buscar(auditar(d), 'caja-turnos-repetidos')?.detalle).toContain('20/07/2026 mañana')
+  })
+
+  it('quien está al mando los ve en una línea de la revisión completa, con hasta cuándo', () => {
+    const entrada = conImportados()
+    const control = revisionCompleta(auditar(entrada), true, undefined, entrada).find((c) => c.id === 'caja-turnos-repetidos')
+    expect(control?.estado).toBe('bien')
+    expect(control?.resultado).toContain('2 turnos repetidos de la importación')
+    expect(control?.resultado).toContain('hasta el 31/07/2026')
+    expect(control?.resultado).toContain('los limpia Code')
+    // Sin repetidos de la importación, dice lo de siempre.
+    const limpio = datos()
+    expect(revisionCompleta(auditar(limpio), true, undefined, limpio).find((c) => c.id === 'caja-turnos-repetidos')?.resultado).toBe(
+      'Cada fecha y horario tiene un solo turno',
+    )
+    // Un empleado no ve ese control.
+    expect(revisionCompleta(auditar(entrada), false, ['caja'], entrada).some((c) => c.id === 'caja-turnos-repetidos')).toBe(false)
+  })
+
+  it('una copia retenida en este aparato no cuenta en la línea', () => {
+    const entrada = { ...conImportados(), idsRetenidos: new Set(['imp-b']) }
+    const control = revisionCompleta(auditar(entrada), true, undefined, entrada).find((c) => c.id === 'caja-turnos-repetidos')
+    expect(control?.resultado).toContain('1 turno repetido de la importación')
+  })
+})
+
 describe('lo retenido en este aparato no cuenta en el Panel', () => {
   it('una copia retenida no es un turno repetido: esta solo aca, con su propio cartel', () => {
     const conCopia = datos({

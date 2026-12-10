@@ -24,6 +24,7 @@ import { fechaLinda, plata } from './formato'
 import { fantasmasDeLosProductos } from './proveedorDeProducto'
 import { comodinesConVentas, ventasSinCodigo } from './ventaSinCodigo'
 import { agenda, cuandoVence } from './vencimientos'
+import { copiasDeMas, turnosRepetidos } from './turnosRepetidos'
 
 /**
  * Auditoria automatica del negocio.
@@ -295,21 +296,15 @@ function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   // y horario. Caja muestra uno solo y los reportes suman los dos. La
   // subida retenida (sync/retener.ts) evita que pase desde el 31/10;
   // esto encuentra los que ya quedaron, de cualquier mes.
-  const porMomento = new Map<string, Jornada[]>()
-  for (const j of datos.jornadas) {
-    const clave = `${j.fecha}|${j.turno}`
-    const lista = porMomento.get(clave)
-    if (lista) lista.push(j)
-    else porMomento.set(clave, [j])
-  }
-  const repetidos = [...porMomento.values()]
-    .filter((lista) => lista.length > 1)
-    .sort((a, b) => (a[0].fecha + a[0].turno).localeCompare(b[0].fecha + b[0].turno))
+  // Los de la importacion de la planilla vieja no van aca: no se
+  // resuelven de a uno y los limpia Code (10/12, COD-026). Se cuentan
+  // aparte, en la revision completa.
+  const repetidos = turnosRepetidos(datos.jornadas).deVerdad
 
   if (repetidos.length > 0) {
     const nombre = (j: Jornada) => `${fechaLinda(j.fecha)} ${j.turno === 'M' ? 'mañana' : 'tarde'}`
     const ultimos = repetidos.slice(-3).map((lista) => nombre(lista[0]))
-    const deMas = repetidos.reduce((suma, lista) => suma + lista.length - 1, 0)
+    const deMas = copiasDeMas(repetidos)
     hallazgos.push({
       id: 'caja-turnos-repetidos',
       modulo: 'caja',
@@ -1032,6 +1027,11 @@ export const CONTROLES: {
   noSePudoCorrer?: (datos: DatosAuditoria) => boolean
   /** Por que no se pudo correr, para explicarlo en la revision. */
   porque?: string | ((datos: DatosAuditoria) => string)
+  /**
+   * Cuando esta bien pero hay algo para contar aparte (10/12): lo que dice
+   * en lugar de `bien`. null para decir `bien` tal cual.
+   */
+  bienCon?: (datos: DatosAuditoria) => string | null
 }[] = [
   {
     id: 'caja-turnos-abiertos',
@@ -1093,6 +1093,15 @@ export const CONTROLES: {
     bien: 'Cada fecha y horario tiene un solo turno',
     soloOwner: true,
     requiereSeccion: 'caja',
+    // Los de la importacion no son un aviso para resolver (COD-026): se
+    // cuentan aca, en una linea, hasta que Code los limpie.
+    bienCon: (datos) => {
+      const deLaImportacion = turnosRepetidos(sinLoRetenido(datos).jornadas).deLaImportacion
+      if (deLaImportacion.length === 0) return null
+      const n = deLaImportacion.length
+      const hasta = fechaLinda(deLaImportacion[n - 1][0].fecha)
+      return `Los cargados desde la app, sí. Aparte, ${n} ${plural(n, 'turno repetido', 'turnos repetidos')} de la importación de la planilla (hasta el ${hasta}): no hace falta tocarlos, los limpia Code`
+    },
   },
   {
     id: 'productos-bajo-costo',
@@ -1314,7 +1323,7 @@ export function revisionCompleta(
       modulo: c.modulo,
       que: c.que,
       estado: 'bien' as const,
-      resultado: c.bien,
+      resultado: (datos && c.bienCon?.(datos)) || c.bien,
     }
   })
 }

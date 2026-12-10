@@ -3154,6 +3154,34 @@ Ajustes), la dueña cobra en la compu un ticket con QR y transferencia a cuentas
 empleada ve las cuentas sin poder tocarlas, la dueña corrige una venta y el ticket entero (llega al
 servidor y queda en el historial con las dos cuentas), y la Caja virtual separa por cuenta.
 
+## Los turnos repetidos de la importación no piden resolverse (10/12)
+
+Pedido de Sandra (Bandeja Code, COD-026: «¿por qué tengo dentro de las cosas por resolver 217
+turnos cargados más de una vez?»). Eran todos de agosto para atrás: copias de los meses de la
+planilla vieja que cada aparato importaba con sus propios ids hasta el 06/11 (ver «Sacar el
+importador»). No se resuelven de a uno desde Turnos del día y asustaban en «Por resolver».
+
+Ahora (`src/lib/turnosRepetidos.ts`) un grupo de turnos con la misma fecha y horario es **de la
+importación** si a lo sumo uno de ellos no trae la nota que dejaba el script («Importado desde la
+planilla de Google Sheets.»):
+
+- **El aviso** «N turnos están cargados más de una vez» cuenta solo los otros, los de dos aparatos
+  que cargaron el mismo turno. Esos siguen avisando como siempre.
+- **La revisión completa** del Panel (quien está al mando) los cuenta en una línea: «Aparte, N
+  turnos repetidos de la importación de la planilla (hasta el …): no hace falta tocarlos, los
+  limpia Code».
+- **Turnos del día** los saca de los botones de días con repetidos y los cuenta aparte; en un día
+  así, el cartel dice que son copias de la importación, y cada turno importado lleva «de la
+  importación».
+
+No borra ni cambia nada. La limpieza (COD-027) es un cambio masivo con borrados y espera el OK de
+Emmanuel en Code.
+
+Probado: 6 pruebas (rotas a propósito de 11 maneras, las 11 en rojo) y en el navegador contra los
+emuladores (`pruebas/e2e/repetidos-importacion.cjs`): con dos pares importados y uno de verdad, la
+encargada ve en el Panel «1 turno está cargado más de una vez», y Turnos del día cuenta aparte los
+de agosto y marca cada turno importado.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4265,6 +4293,9 @@ sigue.
       se corrigen de a uno en «Ventas del turno».
 - [ ] **El cambio de producto con QR o transferencia** todavía no pregunta la cuenta: la
       diferencia va a la de Ajustes. Sumarlo si hace falta.
+- [ ] **Limpiar los turnos repetidos de la importación** (COD-027, espera el OK de Emmanuel en
+      Code: es un cambio masivo con borrados). Con la lista antes del botón, como la unión de
+      proveedores. Mientras tanto no avisan (COD-026) y los reportes de esos meses suman las copias.
 
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
