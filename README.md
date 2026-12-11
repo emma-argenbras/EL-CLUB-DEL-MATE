@@ -3182,6 +3182,34 @@ emuladores (`pruebas/e2e/repetidos-importacion.cjs`): con dos pares importados y
 encargada ve en el Panel «1 turno está cargado más de una vez», y Turnos del día cuenta aparte los
 de agosto y marca cada turno importado.
 
+## Cambiar cómo se pagó una venta ya cargada (11/12)
+
+Pedido de Sandra (Bandeja Code, COD-028: «si me equivoco en la forma de pago tengo que volver a
+cargar todo»), con el OK de Emmanuel del 11/12 y sus respuestas: solo quien está al mando, también
+con el turno cerrado avisando cuánto cambia el cierre, y lo que tiene recargo se sigue borrando.
+
+- En **«Ventas del turno»** (lista del celular y tabla de la compu), quien está al mando tiene
+  **«✎ Cómo se pagó»** en cada venta y cada ticket. Abre los medios con sus montos como al cobrar:
+  el medio, la cuenta de un QR o una transferencia, el plan de una tarjeta, y «+ Otro medio».
+- **El total no cambia** (`problemaDelCambio` en `src/lib/cambiarPago.ts`): los medios tienen que
+  sumar lo mismo, cada uno con monto, la tarjeta con su plan y sin recargo. Lo que ya tiene
+  renglón de recargo no se cambia así.
+- **Se guarda** (`cambiarComoSePago`, `src/db/cambiarPago.ts`) repartiendo los cobros entre los
+  renglones igual que al cobrar un ticket (`cobrosParaGuardar`, `repartirPagos`, `necesitaPagos` y
+  `medioPrincipal`, ahora exportados de `ticket.ts`). Queda en el historial con cómo estaba y cómo
+  quedó.
+- **Con el turno cerrado**, si el cambio mueve efectivo, antes de guardar avisa cuánto cambia lo
+  que tenía que haber en el cajón y cómo queda la diferencia del cierre (`avisoDelCierre`).
+- La caja no se toca aparte: el efectivo esperado y la Caja virtual salen de cada cobro.
+
+No cambia reglas: `ventas` ya se escribe con la regla general.
+
+Probado: 8 pruebas (rotas a propósito de 20 maneras, las 20 en rojo; una necesitó mirar el medio
+de cada renglón) y en el navegador contra los emuladores (`pruebas/e2e/cambiar-pago.cjs`): la
+encargada pasa una venta de efectivo a transferencia y un ticket de QR a QR y efectivo (llega así al
+servidor y queda en el historial), un plan con recargo no la deja, con el turno cerrado avisa que el
+cierre pasa de justo a sobrante, y la empleada no tiene el lápiz.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
