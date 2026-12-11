@@ -17,8 +17,8 @@ import {
 import { costoDesactualizado } from '../lib/calculos'
 import { costoAumentado, motivoDelAumento, productosElegidos, textoDeConfirmacionAumento, textoDelAumentoHecho } from '../lib/aumentoCostos'
 import { FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
-import { cuentasParaElegir } from '../lib/cuentas'
 import { useCuentas } from '../lib/useCuentas'
+import { cuentasParaElPago, problemaDelPago, queDescuenta } from '../lib/pagoProveedor'
 import { idDeProveedor } from '../lib/idProveedor'
 import { enlaceWhatsApp, soloDigitos } from '../lib/whatsapp'
 import { fechaLinda, hoyISO, leerNumero, normalizar, plata } from '../lib/formato'
@@ -915,7 +915,9 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
   const [medioPago, setMedioPago] = useState<MedioPago>('EFECTIVO')
   const [notas, setNotas] = useState('')
   const [error, setError] = useState('')
-  const [cuenta, setCuenta] = useState<CuentaDePago>('cajaGrande')
+  // Sin ninguna elegida (11/12, COD-029): venía la caja grande y, con
+  // plata del cajón, el turno cerraba con faltante.
+  const [cuenta, setCuenta] = useState<CuentaDePago>('')
   useCambiosSinGuardar('el pago', [fecha, monto, medioPago, notas, cuenta])
 
   /**
@@ -931,16 +933,13 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
 
   async function guardar() {
     const numero = leerNumero(monto)
-    if (!numero || numero <= 0) {
-      setError('Cargá un monto válido.')
+    const problema = problemaDelPago(numero, cuenta, Boolean(turnoAbierto))
+    if (problema || !numero) {
+      setError(problema ?? 'Cargá un monto válido.')
       return
     }
 
     const delCajon = cuenta === 'cajon' && turnoAbierto
-    if (cuenta === 'cajon' && !turnoAbierto) {
-      setError('No hay ningún turno abierto, así que la plata no puede salir del cajón.')
-      return
-    }
     // Al reves que en Caja: el egreso ya se cargo a mano y ahora se
     // registra el pago con plata del cajon (ver lib/egresoRepetido.ts).
     if (delCajon) {
@@ -1013,21 +1012,23 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
           <select
             id="p-origen"
             value={cuenta}
-            onChange={(e) => setCuenta(e.target.value as CuentaDePago)}
+            onChange={(e) => {
+              setError('')
+              setCuenta(e.target.value as CuentaDePago)
+            }}
           >
-            {cuentasParaElegir(cuentas.todas, cuenta).map((c) => (
+            <option value="" disabled>
+              Elegí de dónde salió…
+            </option>
+            {cuentasParaElPago(cuentas.todas, Boolean(turnoAbierto), cuenta).map((c) => (
               <option key={c.id} value={c.id} disabled={c.id === 'cajon' && !turnoAbierto}>
                 {c.nombre}
                 {c.id === 'cajon' && !turnoAbierto ? ' (no hay turno abierto)' : ''}
               </option>
             ))}
           </select>
-          <p className="silencio" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
-            {cuenta === 'cajon'
-              ? 'Se descuenta del efectivo esperado del turno abierto, así el cierre da bien.'
-              : cuenta === 'cajaGrande'
-                ? 'No toca la caja del turno. Si pagaste con plata del cajón, elegí esa opción o el turno va a cerrar con faltante.'
-                : `No toca ninguna caja: el gasto queda registrado con la cuenta de ${cuentas.nombre(cuenta)}, para poder conciliarla después.`}
+          <p className="silencio" style={{ margin: '4px 0 0', fontSize: '0.8rem' }} aria-live="polite">
+            {queDescuenta(cuenta, cuentas.nombre)}
           </p>
         </div>
       <div className="campo">
