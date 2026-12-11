@@ -19,6 +19,7 @@ import { costoAumentado, motivoDelAumento, productosElegidos, textoDeConfirmacio
 import { FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
 import { useCuentas } from '../lib/useCuentas'
 import { cuentasParaElPago, problemaDelPago, queDescuenta } from '../lib/pagoProveedor'
+import { deshacerPase } from '../db/pagosComoGasto'
 import { idDeProveedor } from '../lib/idProveedor'
 import { enlaceWhatsApp, soloDigitos } from '../lib/whatsapp'
 import { fechaLinda, hoyISO, leerNumero, normalizar, plata } from '../lib/formato'
@@ -806,6 +807,13 @@ function CuentaCorriente({
    * revierte: no sabemos cual era el anterior, y avisamos de eso.
    */
   async function borrarMovimiento(m: MovimientoProveedor) {
+    // Un pago que se paso desde Gastos (COD-029) se saca solo: el gasto
+    // estaba antes y sigue siendo lo que salio de la caja.
+    if (m.tipo === 'pago' && m.pasadoDesdeGasto) {
+      if (!confirm(`¿Sacar el pago de ${plata(m.monto)} de esta cuenta? Se había pasado desde Gastos: el gasto queda como estaba.`)) return
+      await deshacerPase(m.id)
+      return
+    }
     if (m.tipo === 'pago') {
       if (!confirm(`¿Borrar el pago de ${plata(m.monto)}? También se borra el gasto que generó en Gastos.`)) return
       await db.transaction('rw', db.movimientosProveedor, db.movimientos, async () => {

@@ -649,6 +649,36 @@ describe('los turnos repetidos de la importación de la planilla (COD-026)', () 
   })
 })
 
+describe('pagos a proveedores cargados como gasto (COD-029)', () => {
+  const gastoProv = (id: string, fecha: string, extra: Partial<Movimiento> = {}): Movimiento =>
+    ({ id, tipo: 'GASTO_CAJA_GRANDE', fecha, concepto: 'PAGO TITO', monto: 100, categoria: 'PROVEEDORES', jornadaId: null, esVariable: true, cuenta: 'cajaGrande', ...extra }) as Movimiento
+
+  it('avisa a quien está al mando cuántos hay, del mes y del anterior, y lleva al mes del más reciente', () => {
+    const d = datos({
+      movimientos: [...datos().movimientos, gastoProv('g1', '2026-08-02', { monto: 300 })],
+      movimientosMesAnterior: [gastoProv('g2', '2026-07-20', { tipo: 'EGRESO_CAJA', cuenta: 'cajon' }), gastoProv('g3', '2026-07-21')],
+      cuentaCorriente: [{ id: 'p', proveedorId: 'tito', tipo: 'pago', fecha: '2026-07-21', monto: 100, medioPago: 'EFECTIVO', items: null, notas: null, movimientoGastoId: 'g3' }],
+    })
+    const h = buscar(auditar(d), 'proveedores-pagos-como-gasto')
+    expect(h?.cantidad).toBe(2)
+    expect(h?.monto).toBe(400)
+    expect(h?.titulo).toBe('2 pagos a proveedores cargados como gasto, sin pasar a la cuenta corriente')
+    expect(h?.ruta).toBe('/gastos?mes=2026-08')
+    expect(h?.soloOwner).toBe(true)
+  })
+
+  it('si los de este mes ya están, lleva al mes anterior', () => {
+    const d = datos({ movimientosMesAnterior: [gastoProv('g2', '2026-07-20')] })
+    expect(buscar(auditar(d), 'proveedores-pagos-como-gasto')?.ruta).toBe('/gastos?mes=2026-07')
+  })
+
+  it('sin ninguno sin pasar, no avisa, y la revisión completa lo da por bien', () => {
+    const d = datos({ movimientos: [...datos().movimientos, gastoProv('g1', '2026-08-02', { categoria: 'SERVICIOS' })] })
+    expect(buscar(auditar(d), 'proveedores-pagos-como-gasto')).toBeUndefined()
+    expect(revisionCompleta(auditar(d), true, undefined, d).find((c) => c.id === 'proveedores-pagos-como-gasto')?.estado).toBe('bien')
+  })
+})
+
 describe('lo retenido en este aparato no cuenta en el Panel', () => {
   it('una copia retenida no es un turno repetido: esta solo aca, con su propio cartel', () => {
     const conCopia = datos({
