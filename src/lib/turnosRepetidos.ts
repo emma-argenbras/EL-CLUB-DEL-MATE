@@ -8,7 +8,7 @@ import type { Jornada } from '../db/db'
  * cada aparato que abría la app por primera vez traía esos meses con sus
  * propios ids, y así quedaron cientos de turnos repetidos, todos de la
  * importación. No los cargó nadie a mano ni se resuelven de a uno desde
- * la Caja: los limpia Code de una vez (COD-027). Los que avisan para
+ * la Caja: un dueño los limpia de una vez desde Turnos del día (COD-027). Los que avisan para
  * resolver son los otros, los de dos aparatos que cargaron el mismo turno.
  */
 export const NOTA_DE_LA_IMPORTACION = 'Importado desde la planilla de Google Sheets.'
@@ -20,7 +20,7 @@ export function esDeLaImportacion(j: Pick<Jornada, 'notas'>): boolean {
 export interface TurnosRepetidos<T> {
   /** Dos o más cargados a mano para el mismo momento: hay que resolverlos. */
   deVerdad: T[][]
-  /** Las copias de más son todas de la importación: los limpia Code. */
+  /** Las copias de más son todas de la importación: se limpian de una vez (COD-027). */
   deLaImportacion: T[][]
 }
 
