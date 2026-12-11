@@ -298,7 +298,7 @@ function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   // subida retenida (sync/retener.ts) evita que pase desde el 31/10;
   // esto encuentra los que ya quedaron, de cualquier mes.
   // Los de la importacion de la planilla vieja no van aca: no se
-  // resuelven de a uno y los limpia Code (10/12, COD-026). Se cuentan
+  // resuelven de a uno: los limpia un dueño de una vez (COD-026 y COD-027). Se cuentan
   // aparte, en la revision completa.
   const repetidos = turnosRepetidos(datos.jornadas).deVerdad
 
@@ -1132,7 +1132,7 @@ export const CONTROLES: {
       if (deLaImportacion.length === 0) return null
       const n = deLaImportacion.length
       const hasta = fechaLinda(deLaImportacion[n - 1][0].fecha)
-      return `Los cargados desde la app, sí. Aparte, ${n} ${plural(n, 'turno repetido', 'turnos repetidos')} de la importación de la planilla (hasta el ${hasta}): no hace falta tocarlos, los limpia Code`
+      return `Los cargados desde la app, sí. Aparte, ${n} ${plural(n, 'turno repetido', 'turnos repetidos')} de la importación de la planilla (hasta el ${hasta}): no hace falta tocarlos de a uno, un dueño los limpia de una vez desde Turnos del día`
     },
   },
   {

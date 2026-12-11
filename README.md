@@ -3168,8 +3168,9 @@ planilla de Google Sheets.»):
 - **El aviso** «N turnos están cargados más de una vez» cuenta solo los otros, los de dos aparatos
   que cargaron el mismo turno. Esos siguen avisando como siempre.
 - **La revisión completa** del Panel (quien está al mando) los cuenta en una línea: «Aparte, N
-  turnos repetidos de la importación de la planilla (hasta el …): no hace falta tocarlos, los
-  limpia Code».
+  turnos repetidos de la importación de la planilla (hasta el …): no hace falta tocarlos de a uno,
+  un dueño los limpia de una vez desde Turnos del día» (ver «La limpieza de los turnos repetidos de
+  la importación»).
 - **Turnos del día** los saca de los botones de días con repetidos y los cuenta aparte; en un día
   así, el cartel dice que son copias de la importación, y cada turno importado lleva «de la
   importación».
@@ -3257,6 +3258,39 @@ nombre entero contra palabras sueltas y uno de alias) y en el navegador contra l
 (`pruebas/e2e/pagos-como-gasto.cjs`): el aviso, la lista con los proveedores sugeridos, los dos pagos
 en el servidor enganchados a sus gastos sin gastos nuevos, «Cuentas corrientes» en cero, sacar uno
 desde la cuenta del proveedor dejando el gasto, y una empleada con Gastos que no ve la lista.
+
+## La limpieza de los turnos repetidos de la importación (11/12)
+
+Pedido de Emmanuel (Bandeja Code, COD-027), con su OK en Code del 11/12: es un cambio masivo con
+borrados. Las copias de los meses de la planilla vieja que trajo cada aparato hasta el 06/11 hacen
+que los reportes de enero a agosto sumen ventas de más. En Turnos del día, **solo un dueño** (que no
+esté en modo «solo mira») ve **«Limpiar los turnos repetidos de la importación»**, y solo si hay
+(`src/lib/limpiezaImportacion.ts`, `src/db/limpiezaImportacion.ts`):
+
+- **«Armar la lista»** no toca nada: cuántos turnos copia se borrarían, con cuántas ventas y
+  movimientos, cuánta plata dejan de sumar de más los reportes, las fechas que se limpian y las que
+  no se tocan, con el motivo y «Ver el día». No entran los turnos retenidos en el aparato.
+- **Solo se borran copias iguales**: las mismas ventas (fecha, hora, código, descripción, cantidad,
+  precio, costo, total, medio y cobros), los mismos movimientos de caja y la misma caja inicial y
+  conteos, sin importar el orden. Queda la cargada desde la app si hay una; si no, la de id más
+  chico. Si no son iguales **no se toca**: un aparato puede tener la versión corregida de la
+  importación y otro la vieja, y juntarlas contaría dos veces lo corregido. Esos se miran a mano.
+- **Antes de borrar pregunta con los números** (CLAUDE.md). Cada copia se borra con `borrarJornada`:
+  sus ventas y movimientos, constancia en `borrados` y el motivo «Limpieza de turnos repetidos de la
+  importación» en el historial. Cada grupo se **vuelve a leer y comparar justo antes**: si cambió
+  desde que se armó la lista, se saltea y se dice cuál.
+- **Al terminar confirma con el servidor** (`revisarLimpiezaEnElServidor` en `sync/motor.ts`): que
+  los turnos ya no estén y que cada uno tenga su constancia, como la unión de proveedores. Si algo
+  falta, dice que no se repita y que se mande la foto.
+
+No cambia reglas (la de `jornadas` ya deja borrar) ni el stock (son ventas de hace meses). No la
+corre Code sobre los datos: la corre el asistente con el usuario dueño, mirando la lista.
+
+Probado: 8 pruebas (rotas a propósito de 14 maneras, las 14 en rojo) y en el navegador contra los
+emuladores (`pruebas/e2e/limpieza-importacion.cjs`): con dos grupos iguales (uno de tres copias) y
+uno distinto, la lista y la pregunta con los números, los tres turnos copia con sus ventas y su
+movimiento fuera del servidor, las ocho constancias y el historial con el motivo, lo distinto sin
+tocar, la confirmación del servidor, y la encargada sin la herramienta.
 
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
@@ -4369,9 +4403,10 @@ sigue.
       se corrigen de a uno en «Ventas del turno».
 - [ ] **El cambio de producto con QR o transferencia** todavía no pregunta la cuenta: la
       diferencia va a la de Ajustes. Sumarlo si hace falta.
-- [ ] **Limpiar los turnos repetidos de la importación** (COD-027, espera el OK de Emmanuel en
-      Code: es un cambio masivo con borrados). Con la lista antes del botón, como la unión de
-      proveedores. Mientras tanto no avisan (COD-026) y los reportes de esos meses suman las copias.
+- [ ] **Correr la limpieza de los turnos repetidos de la importación** (COD-027, con el OK de
+      Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
+      «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
+      confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
 
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
