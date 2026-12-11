@@ -920,6 +920,16 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'proveedores',
   },
   {
+    id: 'pagos-como-gasto',
+    categoria: 'Proveedores',
+    pregunta: 'Pagué a un proveedor cargándolo en Gastos y su cuenta corriente sigue mostrando la deuda, ¿cómo lo arreglo?',
+    respuesta:
+      'En Gastos, elegí el mes del pago: arriba aparece «Pagos a proveedores sin pasar a la cuenta corriente», con los gastos de categoría PROVEEDORES (también los egresos del turno) que no están en ninguna cuenta. En cada uno elegí de qué proveedor era (viene sugerido por el concepto, «parece este») y tocá «Es un pago a este proveedor».\n\nQueda como pago en su cuenta corriente, enganchado a ese mismo gasto: no se carga otro gasto ni se toca ninguna caja, porque la plata ya había salido. Queda en el historial.\n\nSi te equivocaste de proveedor, abajo de la lista, en «Pasados a una cuenta corriente», tocá «Deshacer» (o «Borrar» en la cuenta del proveedor): se saca solo el pago y el gasto queda como estaba.\n\nEl Panel avisa cuántos hay sin pasar, del mes y del anterior. Para que no vuelva a pasar, los pagos a proveedores se cargan desde el proveedor con «Registrar pago».',
+    palabrasClave: ['pago proveedor', 'cuenta corriente', 'deuda pagada', 'gasto proveedores', 'sigue debiendo', 'pasar a la cuenta'],
+    soloOwner: true,
+    requiereSeccion: 'gastos',
+  },
+  {
     id: 'cuentas-corrientes',
     categoria: 'Proveedores',
     pregunta: '¿Dónde veo cuánto le debemos a cada proveedor y los ingresos de mercadería?',

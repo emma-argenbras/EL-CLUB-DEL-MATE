@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando, puedeVerSueldos } from '../sync/permisos'
 import {
@@ -10,6 +10,7 @@ import {
   type QueParece,
 } from '../lib/sueldos'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
+import PagosSinCuenta from '../componentes/PagosSinCuenta'
 import { esVariablePorDefecto, permisoParaBorrarGasto } from '../lib/borrarGasto'
 import { useCambiosSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -47,7 +48,13 @@ export default function Gastos() {
   // del equipo, que estan en todos los aparatos. Los montos acordados no.
   const usuarios = useLiveQuery(() => db.usuarios.toArray(), [])
   const nombreDe = useMemo(() => new Map((usuarios ?? []).map((u) => [u.id, u.nombre])), [usuarios])
-  const [mes, setMes] = useState(mesActualISO())
+  // El aviso de pagos sin pasar a la cuenta corriente lleva al mes que
+  // tiene (?mes=AAAA-MM, COD-029).
+  const [parametros] = useSearchParams()
+  const [mes, setMes] = useState(() => {
+    const pedido = parametros.get('mes')
+    return pedido && /^\d{4}-\d{2}$/.test(pedido) ? pedido : mesActualISO()
+  })
   const [mostrarForm, setMostrarForm] = useState(false)
 
   const movimientos = useLiveQuery(
@@ -215,6 +222,8 @@ export default function Gastos() {
           + Cargar gasto
         </button>
       )}
+
+      {alMando && movimientos && <PagosSinCuenta gastos={gastos} />}
 
       {listaIngresos.length > 0 && (
         <div className="tarjeta" style={{ marginTop: 12 }} aria-label="Ingresos a caja grande">
