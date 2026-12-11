@@ -408,7 +408,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Caja',
     pregunta: 'Cargué mal una venta, ¿cómo la saco?',
     respuesta:
-      'Si te diste cuenta enseguida: después de tocar "Agregar" aparece arriba "Cargada: …" con un botón "Deshacer" que cuenta 30 segundos. Tocándolo, la venta se borra y el stock vuelve, sin preguntar nada más. Después la cargás bien.\n\nSi ya pasó ese tiempo: en "Ventas del turno", tocá "Borrar" en el renglón de esa venta. Te pide confirmar.\n\nEn los dos casos queda anotado en el historial con tu nombre, y la venta borrada no vuelve a aparecer aunque otro celular la tuviera guardada.\n\nUn ticket con varios productos, o una venta con recargo de tarjeta, se deshace o se borra entero.',
+      'Si te diste cuenta enseguida: después de tocar "Agregar" aparece arriba "Cargada: …" con un botón "Deshacer" que cuenta 30 segundos. Tocándolo, la venta se borra y el stock vuelve, sin preguntar nada más. Después la cargás bien.\n\nSi ya pasó ese tiempo: en "Ventas del turno", tocá "Borrar" en el renglón de esa venta. Te pide confirmar.\n\nEn los dos casos queda anotado en el historial con tu nombre, y la venta borrada no vuelve a aparecer aunque otro celular la tuviera guardada.\n\nUn ticket con varios productos, o una venta con recargo de tarjeta, se deshace o se borra entero.\n\nSi lo único mal es cómo se pagó (el medio, el monto de cada medio o la cuenta), no hace falta borrarla: quien está al mando lo cambia con «✎ Cómo se pagó».',
     palabrasClave: ['deshacer', 'venta equivocada', 'borrar venta', 'me equivoque', 'sacar venta'],
     requiereSeccion: 'caja',
   },
@@ -519,6 +519,16 @@ export const AYUDA: EntradaAyuda[] = [
     respuesta:
       'En la Caja, en «Ventas del turno», tocá el cobro (por ejemplo «QR · Mercado Pago ✎») y elegí la cuenta correcta. Se guarda en el momento.\n\nEn un ticket se corrige ese cobro en todos sus productos; el efectivo, las tarjetas y los montos no se tocan. Sirve también con el turno cerrado: el arqueo no cambia, porque no es efectivo.\n\nQueda en el historial, con las dos cuentas, y Caja grande → «Caja virtual» lo pasa a la fila de la cuenta nueva.\n\nLo corrige quien está al mando; quien atiende ve la cuenta pero no la puede cambiar.',
     palabrasClave: ['corregir cuenta', 'cuenta equivocada', 'qr', 'transferencia', 'macro', 'mercado pago', 'cambiar cuenta'],
+    soloOwner: true,
+    requiereSeccion: 'caja',
+  },
+  {
+    id: 'cambiar-como-se-pago',
+    categoria: 'Caja',
+    pregunta: 'Una venta quedó con el medio de pago equivocado, ¿cómo lo cambio sin borrarla?',
+    respuesta:
+      'En la Caja, en «Ventas del turno», tocá «✎ Cómo se pagó» en esa venta o ese ticket. Aparecen los medios con sus montos, como al cobrar: cambiá el medio (por ejemplo de EFECTIVO a TRANSFERENCIA), la cuenta de un QR o una transferencia, o el plan de una tarjeta; con «+ Otro medio» lo partís en dos. Los medios tienen que sumar lo mismo que la venta: el total y los productos no cambian. Tocá «Guardar cómo se pagó».\n\nEn un ticket se cambia en todos sus productos juntos. Queda en el historial con cómo estaba y cómo quedó.\n\nLa caja se acomoda sola: el efectivo que tiene que haber en el cajón y la caja virtual salen de lo que dice cada cobro.\n\nCon el turno ya cerrado también se puede. Si el cambio mueve efectivo, antes de guardar avisa cuánto cambia lo que tenía que haber en el cajón y cómo queda la diferencia del cierre.\n\nLo que tiene recargo de tarjeta no se cambia así, porque el recargo es otro renglón y cambia el total: se borra y se carga de nuevo. Lo hace quien está al mando; si atendés vos, avisale.',
+    palabrasClave: ['medio de pago equivocado', 'cambiar medio', 'editar venta', 'lapiz', 'efectivo', 'transferencia', 'corregir venta', 'forma de pago'],
     soloOwner: true,
     requiereSeccion: 'caja',
   },

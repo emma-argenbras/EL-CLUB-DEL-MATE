@@ -102,21 +102,18 @@ export function repartirPagos(totales: number[], pagos: PagoDeVenta[]): PagoDeVe
   })
 }
 
-function medioPrincipal(partes: PagoDeVenta[], porDefecto: MedioPago): MedioPago {
+export function medioPrincipal(partes: PagoDeVenta[], porDefecto: MedioPago): MedioPago {
   return partes.reduce<PagoDeVenta | null>((a, b) => (!a || b.monto > a.monto ? b : a), null)?.medio ?? porDefecto
 }
 
-/** Los renglones de venta del ticket, sin guardarlos. */
-export function armarTicket(
-  jornada: Pick<Jornada, 'id' | 'fecha' | 'vendedor'>,
-  renglones: RenglonTicket[],
-  pagos: PagoTicket[],
-  hora: string,
-  ids: { ticketId: string; renglones: string[]; recargos: string[] },
-  /** El costo de la bolsa de regalo de hoy: cada unidad lleva una (ver lib/bolsa.ts). */
-  bolsa = 0,
-): Venta[] {
-  const pagosDeVenta: PagoDeVenta[] = pagos.map((p) => {
+/**
+ * Lo que guarda cada cobro, con lo del plan de la tarjeta en el momento
+ * (tarjeta, cuotas, recargo, comision, dias y cuenta) o la cuenta elegida
+ * con QR o transferencia. Lo usan el ticket y el cambio de como se pago
+ * (COD-028).
+ */
+export function cobrosParaGuardar(pagos: PagoTicket[]): PagoDeVenta[] {
+  return pagos.map((p) => {
     const plan = planPorId(p.planId)
     return {
       medio: p.medio,
@@ -133,13 +130,35 @@ export function armarTicket(
       ...(!plan && p.cuenta ? { cuenta: p.cuenta } : {}),
     }
   })
+}
+
+/**
+ * Si un renglon necesita sus `pagos`: pagado con mas de un medio, o con
+ * algo que el medio solo no dice (la tarjeta, la cuenta). Si no, queda
+ * como cualquier venta de antes, sin `pagos`.
+ */
+export function necesitaPagos(suyas: PagoDeVenta[]): boolean {
+  return suyas.length > 1 || suyas.some((p) => p.tarjeta || p.cuenta)
+}
+
+/** Los renglones de venta del ticket, sin guardarlos. */
+export function armarTicket(
+  jornada: Pick<Jornada, 'id' | 'fecha' | 'vendedor'>,
+  renglones: RenglonTicket[],
+  pagos: PagoTicket[],
+  hora: string,
+  ids: { ticketId: string; renglones: string[]; recargos: string[] },
+  /** El costo de la bolsa de regalo de hoy: cada unidad lleva una (ver lib/bolsa.ts). */
+  bolsa = 0,
+): Venta[] {
+  const pagosDeVenta = cobrosParaGuardar(pagos)
   const totales = renglones.map(totalDelRenglon)
   const partes = repartirPagos(totales, pagosDeVenta)
   const filas: Venta[] = renglones.map((r, i) => {
     const suyas = partes.at(i) ?? []
     // Un renglon pagado entero con un solo medio y sin tarjeta queda como
     // cualquier venta de antes: sin `pagos`.
-    const hacenFalta = suyas.length > 1 || suyas.some((p) => p.tarjeta || p.cuenta)
+    const hacenFalta = necesitaPagos(suyas)
     return {
       id: ids.renglones.at(i) ?? nuevoId(),
       jornadaId: jornada.id,

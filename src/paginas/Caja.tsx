@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
@@ -63,6 +63,7 @@ import { useCuentas, type Cuentas } from '../lib/useCuentas'
 import { cuentaDelCobro, cuentaParaGuardar, motivoDeLaCorreccion } from '../lib/cuentaDelCobro'
 import { corregirCuentaDelCobro } from '../db/corregirCuenta'
 import { ChipDelCobro, ElegirCuenta } from '../componentes/CuentaDelCobro'
+import CambiarComoSePago from '../componentes/CambiarComoSePago'
 import { moverVenta } from '../db/moverVenta'
 import {
   borrarVenta,
@@ -431,6 +432,9 @@ function TurnoAbierto({
           ventas={ventas ?? []}
           bloqueado={cerrado}
           onIrAlCierre={() => setPestana('cierre')}
+          diferenciaDelCierre={
+            cerrado && jornada.arqueoCierre ? totalArqueo(jornada.arqueoCierre) - resumen.cierreEsperado : null
+          }
         />
       )}
       {pestana === 'egresos' && (
@@ -476,11 +480,14 @@ function PanelVentas({
   ventas,
   bloqueado,
   onIrAlCierre,
+  diferenciaDelCierre,
 }: {
   jornada: Jornada
   ventas: import('../db/db').Venta[]
   bloqueado: boolean
   onIrAlCierre: () => void
+  /** Con el turno cerrado y contado: contado menos esperado (COD-028). */
+  diferenciaDelCierre: number | null
 }) {
   const [elegido, setElegido] = useState<Producto | null>(null)
   const [cantidad, setCantidad] = useState('1')
@@ -565,7 +572,36 @@ function PanelVentas({
     const de = cuentas.nombre(cuentaDelCobro({ medio, cuenta: cuentaVieja }, cuentas.acreditaEn))
     await corregirCuentaDelCobro(filas, medio, cuentaVieja, nueva, motivoDeLaCorreccion(medio, de, cuentas.nombre(nueva)))
   }
-  const correccion: CorreccionDeCuenta = { cuentas, puedeCorregir: puedeCorregirCuenta, onCorregir: (...a) => void corregirCuenta(...a) }
+  // Y cambia como se pago una venta o un ticket ya cargados (11/12, COD-028).
+  const [editandoPago, setEditandoPago] = useState<string | null>(null)
+  const [avisoPago, setAvisoPago] = useState<string | null>(null)
+  const correccion: CorreccionDeCuenta = {
+    cuentas,
+    puedeCorregir: puedeCorregirCuenta,
+    onCorregir: (...a) => void corregirCuenta(...a),
+    editandoPago,
+    abrirPago: (clave) => {
+      setAvisoPago(null)
+      setEditandoPago(clave)
+    },
+    editorDePago: (filas) => (
+      <CambiarComoSePago
+        filas={filas}
+        cuentas={cuentas}
+        diferenciaDelCierre={diferenciaDelCierre}
+        onCancelar={() => setEditandoPago(null)}
+        onListo={(texto) => {
+          setEditandoPago(null)
+          setAvisoPago(texto)
+        }}
+      />
+    ),
+  }
+  const avisoDelPago = avisoPago && (
+    <div className="aviso aviso-ok" role="status">
+      {avisoPago}
+    </div>
+  )
 
   async function borrarElTicket(ticketId: string, cuantos: number) {
     // Un ticket se borra entero: un pedazo seria una venta que nadie hizo.
@@ -769,6 +805,7 @@ function PanelVentas({
               }}
             />
           ))}
+        {avisoDelPago}
         <TablaDelTurno
           ventas={ventas}
           bloqueado={bloqueado}
@@ -993,6 +1030,7 @@ function PanelVentas({
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">Ventas del turno</p>
+        {avisoDelPago}
         {ventas.length === 0 ? (
           <p className="vacio">Todavía no hay ventas cargadas.</p>
         ) : (
@@ -1059,19 +1097,23 @@ function PanelVentas({
                         )}
                         <ChipsDeLaVenta venta={r.venta} correccion={correccion} />
                       </div>
+                      {correccion.editandoPago === r.venta.id && correccion.editorDePago([r.venta])}
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <div className="item-monto">{plata(r.venta.total)}</div>
-                      {!bloqueado && (
+                      {(!bloqueado || correccion.puedeCorregir) && (
                         <div className="botonera" style={{ marginTop: 4, justifyContent: 'flex-end' }}>
-                          {otroTurno && (
+                          <BotonCambiarPago clave={r.venta.id} correccion={correccion} />
+                          {!bloqueado && otroTurno && (
                             <button className="boton-chico" onClick={() => mover(r.venta)}>
                               Pasar a {otroTurno.turno === 'M' ? 'mañana' : 'tarde'}
                             </button>
                           )}
-                          <button className="boton-chico" onClick={() => borrar(r.venta)}>
-                            Borrar
-                          </button>
+                          {!bloqueado && (
+                            <button className="boton-chico" onClick={() => borrar(r.venta)}>
+                              Borrar
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1124,6 +1166,26 @@ interface CorreccionDeCuenta {
   cuentas: Cuentas
   puedeCorregir: boolean
   onCorregir: (filas: Venta[], medio: MedioPago, cuentaVieja: string | null, nueva: string) => void
+  /** COD-028: la venta o el ticket (su id) al que se le esta cambiando como se pago. */
+  editandoPago: string | null
+  abrirPago: (clave: string | null) => void
+  editorDePago: (filas: Venta[]) => ReactNode
+}
+
+/** El lapiz para cambiar como se pago: solo quien esta al mando, tambien con el turno cerrado. */
+function BotonCambiarPago({ clave, correccion }: { clave: string; correccion: CorreccionDeCuenta }) {
+  if (!correccion.puedeCorregir) return null
+  const abierto = correccion.editandoPago === clave
+  return (
+    <button
+      className="boton-chico"
+      aria-expanded={abierto}
+      onClick={() => correccion.abrirPago(abierto ? null : clave)}
+      title="Cambiar el medio de pago, los montos o la cuenta"
+    >
+      ✎ Cómo se pagó
+    </button>
+  )
 }
 
 /** Cómo se pagó una venta sola: su medio y, con QR o transferencia, la cuenta. */
@@ -1199,19 +1261,23 @@ function RenglonTicketDelTurno({
         <div className="item-sub">
           {ticket.hora} · <ChipsDelTicket ticket={ticket} correccion={correccion} />
         </div>
+        {correccion.editandoPago === ticket.ticketId && correccion.editorDePago(ticket.filas)}
       </div>
       <div style={{ textAlign: 'right' }}>
         <div className="item-monto">{plata(ticket.total)}</div>
-        {!bloqueado && (
+        {(!bloqueado || correccion.puedeCorregir) && (
           <div className="botonera" style={{ marginTop: 4, justifyContent: 'flex-end' }}>
-            {otroTurno && (
+            <BotonCambiarPago clave={ticket.ticketId} correccion={correccion} />
+            {!bloqueado && otroTurno && (
               <button className="boton-chico" onClick={onMover}>
                 Pasar a {otroTurno.turno === 'M' ? 'mañana' : 'tarde'}
               </button>
             )}
-            <button className="boton-chico" onClick={onBorrar}>
-              Borrar
-            </button>
+            {!bloqueado && (
+              <button className="boton-chico" onClick={onBorrar}>
+                Borrar
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -1243,6 +1309,15 @@ function TablaDelTurno({
   correccion: CorreccionDeCuenta
 }) {
   const renglones = agruparCambios(ventas).reverse()
+  // Con el turno cerrado, quien esta al mando igual cambia como se pago (COD-028).
+  const conAcciones = !bloqueado || correccion.puedeCorregir
+  const columnas = conAcciones ? 5 : 4
+  const editor = (clave: string, filas: import('../db/db').Venta[]) =>
+    correccion.editandoPago === clave && (
+      <tr className="fila-editor">
+        <td colSpan={columnas}>{correccion.editorDePago(filas)}</td>
+      </tr>
+    )
   const pasarA = otroTurno ? `Pasar a ${otroTurno.turno === 'M' ? 'mañana' : 'tarde'}` : null
   const chipMedio = (medio: string, texto: string = medio, clave?: number) => (
     <span key={clave} className={medio === 'EFECTIVO' ? 'chip' : 'chip chip-banco'} style={{ marginRight: 4 }}>
@@ -1263,7 +1338,7 @@ function TablaDelTurno({
                 <th>Qué</th>
                 <th>Cómo pagó</th>
                 <th className="numero">Total</th>
-                {!bloqueado && <th aria-label="Acciones" />}
+                {conAcciones && <th aria-label="Acciones" />}
               </tr>
             </thead>
             <tbody>
@@ -1285,11 +1360,13 @@ function TablaDelTurno({
                           : chipMedio(r.medioPago, `${r.diferencia > 0 ? 'Pagó' : 'Se le devolvió'} · ${r.medioPago}`)}
                       </td>
                       <td className="numero">{plata(r.diferencia)}</td>
-                      {!bloqueado && (
+                      {conAcciones && (
                         <td className="acciones">
-                          <button className="boton-chico" onClick={() => onBorrar((r.lleva[0] ?? r.vuelve[0])!)}>
-                            Borrar
-                          </button>
+                          {!bloqueado && (
+                            <button className="boton-chico" onClick={() => onBorrar((r.lleva[0] ?? r.vuelve[0])!)}>
+                              Borrar
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -1298,7 +1375,8 @@ function TablaDelTurno({
                 if (r.tipo === 'ticket') {
                   const productos = r.filas.filter((f) => f.codigo !== CODIGO_RECARGO)
                   return (
-                    <tr key={r.ticketId}>
+                    <Fragment key={r.ticketId}>
+                    <tr>
                       <td>{r.hora}</td>
                       <td>
                         <span className="chip chip-ticket" style={{ marginRight: 6 }}>
@@ -1311,24 +1389,30 @@ function TablaDelTurno({
                         <ChipsDelTicket ticket={r} correccion={correccion} />
                       </td>
                       <td className="numero">{plata(r.total)}</td>
-                      {!bloqueado && (
+                      {conAcciones && (
                         <td className="acciones">
-                          {pasarA && (
+                          <BotonCambiarPago clave={r.ticketId} correccion={correccion} />
+                          {!bloqueado && pasarA && (
                             <button className="boton-chico" onClick={() => onMoverTicket(r.ticketId, r.filas.length)}>
                               {pasarA}
                             </button>
                           )}
-                          <button className="boton-chico" onClick={() => onBorrarTicket(r.ticketId, r.filas.length)}>
-                            Borrar
-                          </button>
+                          {!bloqueado && (
+                            <button className="boton-chico" onClick={() => onBorrarTicket(r.ticketId, r.filas.length)}>
+                              Borrar
+                            </button>
+                          )}
                         </td>
                       )}
                     </tr>
+                    {editor(r.ticketId, r.filas)}
+                    </Fragment>
                   )
                 }
                 const v = r.venta
                 return (
-                  <tr key={v.id}>
+                  <Fragment key={v.id}>
+                  <tr>
                     <td>{v.hora}</td>
                     <td>
                       {v.descripcion}
@@ -1346,19 +1430,24 @@ function TablaDelTurno({
                       <ChipsDeLaVenta venta={v} correccion={correccion} />
                     </td>
                     <td className="numero">{plata(v.total)}</td>
-                    {!bloqueado && (
+                    {conAcciones && (
                       <td className="acciones">
-                        {pasarA && (
+                        <BotonCambiarPago clave={v.id} correccion={correccion} />
+                        {!bloqueado && pasarA && (
                           <button className="boton-chico" onClick={() => onMover(v)}>
                             {pasarA}
                           </button>
                         )}
-                        <button className="boton-chico" onClick={() => onBorrar(v)}>
-                          Borrar
-                        </button>
+                        {!bloqueado && (
+                          <button className="boton-chico" onClick={() => onBorrar(v)}>
+                            Borrar
+                          </button>
+                        )}
                       </td>
                     )}
                   </tr>
+                  {editor(v.id, [v])}
+                  </Fragment>
                 )
               })}
             </tbody>

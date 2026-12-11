@@ -616,6 +616,16 @@ a.boton-chico {
   text-decoration: underline;
 }
 
+/* Cambiar cómo se pagó una venta ya cargada (11/12, COD-028). */
+.cambiar-pago {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--papel);
+  text-align: left;
+}
+
 /* Cada producto de un ticket en «Ventas del turno» (30/11, COD-017). */
 .detalle-ticket {
   list-style: none;
