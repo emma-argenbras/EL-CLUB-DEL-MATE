@@ -632,7 +632,7 @@ describe('los turnos repetidos de la importación de la planilla (COD-026)', () 
     expect(control?.estado).toBe('bien')
     expect(control?.resultado).toContain('2 turnos repetidos de la importación')
     expect(control?.resultado).toContain('hasta el 31/07/2026')
-    expect(control?.resultado).toContain('los limpia Code')
+    expect(control?.resultado).toContain('un dueño los limpia de una vez desde Turnos del día')
     // Sin repetidos de la importación, dice lo de siempre.
     const limpio = datos()
     expect(revisionCompleta(auditar(limpio), true, undefined, limpio).find((c) => c.id === 'caja-turnos-repetidos')?.resultado).toBe(

@@ -1061,6 +1061,49 @@ export async function revisarConstanciasDeProveedores(ids?: string[]): Promise<R
   }
 }
 
+/**
+ * Si la limpieza de los turnos repetidos de la importación (COD-027) llegó
+ * al servidor: que esos turnos ya no estén ahí y que cada uno tenga su
+ * constancia en `borrados` (sin ella, un aparato atrasado lo vuelve a
+ * subir). Pregunta AL SERVIDOR, como con los proveedores unidos. null si
+ * no se pudo preguntar.
+ */
+export async function revisarLimpiezaEnElServidor(
+  ids: string[],
+): Promise<{ pedidas: number; siguenEnElServidor: string[]; sinConstancia: string[] } | null> {
+  if (!obtenerAuth().currentUser) return null
+  const firestore = obtenerFirestore()
+  const jornadas = collection(firestore, 'negocios', ID_NEGOCIO, 'jornadas')
+  const borrados = collection(firestore, 'negocios', ID_NEGOCIO, 'borrados')
+  try {
+    let espera: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      waitForPendingWrites(firestore),
+      new Promise((_, rechazar) => {
+        espera = setTimeout(() => rechazar(new Error('El servidor no contestó a tiempo.')), 60_000)
+      }),
+    ]).finally(() => clearTimeout(espera))
+    const siguen = new Set<string>()
+    const conConstancia = new Set<string>()
+    for (const tanda of enTandas(ids, 30)) {
+      const quedan = await getDocsFromServer(query(jornadas, where(documentId(), 'in', tanda.map((id) => aClaveDeNube(id)))))
+      for (const d of quedan.docs) siguen.add(aClaveLocal(d.id))
+      const constancias = await getDocsFromServer(
+        query(borrados, where(documentId(), 'in', tanda.map((id) => aClaveDeNube(`jornadas/${id}`)))),
+      )
+      for (const d of constancias.docs) conConstancia.add(aClaveLocal(d.id).slice('jornadas/'.length))
+    }
+    return {
+      pedidas: ids.length,
+      siguenEnElServidor: ids.filter((id) => siguen.has(id)),
+      sinConstancia: ids.filter((id) => !conConstancia.has(id)),
+    }
+  } catch (e) {
+    console.warn('No se pudo revisar la limpieza en el servidor:', e)
+    return null
+  }
+}
+
 let revisando: Promise<Revision | null> | null = null
 
 /**

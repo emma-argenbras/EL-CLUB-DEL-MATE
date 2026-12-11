@@ -17,8 +17,11 @@ describe('ayudaParaPerfil', () => {
 
   it('sueldos: cada uno ve la ayuda de lo que puede hacer (19/11)', () => {
     const esta = (lista: typeof AYUDA, id: string) => lista.some((e) => e.id === id)
-    // Definir o cambiar lo acordado, agregar un dueño sin cuenta y darle acceso para mirar (20/11) es lo único que queda solo para el dueño.
-    expect(TODAS.filter((e) => e.soloDueno).map((e) => e.id)).toEqual(['definir-sueldo', 'dueno-sin-cuenta', 'acceso-para-mirar'])
+    // Definir o cambiar lo acordado, agregar un dueño sin cuenta, darle acceso para mirar (20/11) y limpiar los
+    // turnos de la importación (11/12, COD-027) es lo único que queda solo para el dueño.
+    expect(TODAS.filter((e) => e.soloDueno).map((e) => e.id).sort()).toEqual(
+      ['acceso-para-mirar', 'definir-sueldo', 'dueno-sin-cuenta', 'limpiar-turnos-importacion'],
+    )
     const delDueno = ayudaParaPerfil(TODAS, true, [], true)
     for (const id of ['sueldos', 'definir-sueldo', 'retiros-de-los-duenos', 'apodos', 'dueno-sin-cuenta']) {
       expect(esta(delDueno, id)).toBe(true)
@@ -32,7 +35,8 @@ describe('ayudaParaPerfil', () => {
     expect(esta(deLaEncargada, 'definir-sueldo')).toBe(false)
     expect(esta(deLaEncargada, 'dueno-sin-cuenta')).toBe(false)
     expect(esta(deLaEncargada, 'acceso-para-mirar')).toBe(false)
-    expect(deLaEncargada.length).toBe(TODAS.length - 3)
+    expect(esta(deLaEncargada, 'limpiar-turnos-importacion')).toBe(false)
+    expect(deLaEncargada.length).toBe(TODAS.length - 4)
     // Una empleada: «Mi sueldo» y cómo anotar su retiro. Nada de lo de los demás.
     const deLaEmpleada = ayudaParaPerfil(TODAS, false, ['caja'], false)
     expect(esta(deLaEmpleada, 'mi-sueldo')).toBe(true)

@@ -7,6 +7,8 @@ import { claveFechaHora, fechaLinda, hoyISO, plata } from '../lib/formato'
 import { useSesion } from '../sync/useSesion'
 import TurnosQueNoLlegaron from './TurnosQueNoLlegaron'
 import { copiasDeMas, esDeLaImportacion, turnosRepetidos } from '../lib/turnosRepetidos'
+import LimpiezaImportacion from '../componentes/LimpiezaImportacion'
+import { esDueno, soloMira } from '../sync/permisos'
 
 interface Fila {
   jornada: Jornada
@@ -45,6 +47,11 @@ export default function TurnosDelDia() {
   const [mes, setMes] = useState(hoyISO().slice(0, 7))
   const [trabajando, setTrabajando] = useState(false)
   const [mensaje, setMensaje] = useState<string | null>(null)
+  const puedeLimpiar = esDueno(sesion.perfil) && !soloMira(sesion.perfil)
+  const hayDeLaImportacion = useLiveQuery(
+    async () => (puedeLimpiar ? turnosRepetidos(await db.jornadas.toArray()).deLaImportacion.length > 0 : false),
+    [puedeLimpiar],
+  )
 
   /**
    * Los dias del mes que tienen mas de un turno cargado para el mismo
@@ -57,7 +64,7 @@ export default function TurnosDelDia() {
       .between(`${mes}-00`, `${mes}-32`)
       .toArray()
     // Los de la importacion de la planilla vieja no se resuelven de a
-    // uno: los limpia Code (10/12, COD-026). Se cuentan aparte.
+    // uno: los limpia un dueño de una vez (COD-026 y COD-027). Se cuentan aparte.
     const { deVerdad, deLaImportacion } = turnosRepetidos(jornadas)
     const porDia = new Map<string, number>()
     for (const g of deVerdad) porDia.set(g[0].fecha, (porDia.get(g[0].fecha) ?? 0) + g.length - 1)
@@ -150,6 +157,18 @@ export default function TurnosDelDia() {
 
       <TurnosQueNoLlegaron />
 
+      {/* La limpieza de las copias de la importacion (COD-027): solo un dueño, y solo si hay. */}
+      {puedeLimpiar && hayDeLaImportacion && (
+        <LimpiezaImportacion
+          quien={sesion.email ?? null}
+          onVerDia={(dia) => {
+            setFecha(dia)
+            setMes(dia.slice(0, 7))
+            window.scrollTo({ top: 0 })
+          }}
+        />
+      )}
+
       <div className="tarjeta">
         <div className="campo">
           <label htmlFor="t-fecha">Día</label>
@@ -197,7 +216,7 @@ export default function TurnosDelDia() {
           <p className="silencio" style={{ marginBottom: 0 }} aria-label="Repetidos de la importación">
             Aparte, {diasConRepetidos.deLaImportacion}{' '}
             {diasConRepetidos.deLaImportacion === 1 ? 'turno repetido' : 'turnos repetidos'} de la importación de la
-            planilla vieja: no hace falta tocarlos, los limpia Code.
+            planilla vieja: no hace falta tocarlos de a uno, un dueño los limpia de una vez desde «Limpiar los turnos repetidos de la importación».
           </p>
         )}
       </div>
@@ -207,7 +226,7 @@ export default function TurnosDelDia() {
       {sonDeLaImportacion && (
         <div className="aviso aviso-ojo">
           Los turnos repetidos de este día son copias de la importación de la planilla vieja (dicen «Importado desde la
-          planilla de Google Sheets.»). No hace falta borrarlos a mano: los limpia Code de una vez.
+          planilla de Google Sheets.»). No hace falta borrarlos a mano: un dueño los limpia de una vez desde «Limpiar los turnos repetidos de la importación».
         </div>
       )}
       {hayDuplicados && !sonDeLaImportacion && (
