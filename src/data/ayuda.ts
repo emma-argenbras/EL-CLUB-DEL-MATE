@@ -934,8 +934,8 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Proveedores',
     pregunta: '¿Cómo registro un pago a un proveedor?',
     respuesta:
-      'Entrá al proveedor y tocá "+ Registrar pago", dentro de "Cuenta corriente". Cargá la fecha, el monto, el medio de pago (efectivo, transferencia, etc.) y una nota si hace falta. Al guardar, ese monto descuenta la deuda con el proveedor, y además queda cargado solo como un gasto en Gastos (categoría PROVEEDORES, variable), para no tener que cargarlo dos veces.',
-    palabrasClave: ['pagar proveedor', 'pago', 'cancelar deuda', 'efectivo', 'transferencia'],
+      'Entrá al proveedor y tocá "+ Registrar pago", dentro de "Cuenta corriente". Cargá la fecha, el monto, el medio de pago (efectivo, transferencia, etc.) y una nota si hace falta. Al guardar, ese monto descuenta la deuda con el proveedor, y además queda cargado solo como un gasto en Gastos (categoría PROVEEDORES, variable), para no tener que cargarlo dos veces.\n\nEn «¿De dónde sale la plata?» elegí la caja o la cuenta de donde salió: no viene ninguna elegida y sin elegir no se guarda. Si pagaste con plata del cajón, elegí «Cajón del turno» (con un turno abierto aparece primero): así se descuenta del efectivo que tiene que haber y el cierre da bien. Si elegís la caja grande con plata del cajón, el turno cierra con faltante. Abajo del selector dice qué caja descuenta.',
+    palabrasClave: ['pagar proveedor', 'pago', 'cancelar deuda', 'efectivo', 'transferencia', 'cajon', 'caja grande', 'no da el cierre', 'de donde sale'],
     requiereSeccion: 'proveedores',
   },
   {

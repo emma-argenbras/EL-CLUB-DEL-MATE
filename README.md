@@ -3410,6 +3410,25 @@ encargada pasa una venta de efectivo a transferencia y un ticket de QR a QR y ef
 servidor y queda en el historial), un plan con recargo no la deja, con el turno cerrado avisa que el
 cierre pasa de justo a sobrante, y la empleada no tiene el lápiz.
 
+## «Registrar pago» pide de dónde salió la plata (11/12)
+
+Pedido de Sandra (Bandeja Code, COD-029, primera parte): registró un pago a un proveedor desde su
+cuenta corriente y «no movió la caja y no daba el cierre». El formulario venía con la caja grande
+elegida y ella pagó con plata del cajón. Ahora (`src/lib/pagoProveedor.ts`):
+
+- **No viene ninguna cuenta elegida**: sin elegir no se guarda («Elegí de dónde salió la plata»).
+- Con un **turno abierto**, «Cajón del turno» aparece **primero**; sin turno, al final y sin poder
+  elegirse.
+- El texto de abajo dice **qué caja descuenta** (`queDescuenta`).
+
+Lo demás del pago no cambia: sigue siendo un solo gasto PROVEEDORES enganchado al pago. Las otras
+dos partes de COD-029 (pasar a la cuenta corriente los pagos ya cargados como gasto, y su aviso)
+van en otra publicación.
+
+Probado: 3 pruebas (rotas a propósito de 7 maneras, las 7 en rojo) y en el navegador contra los emuladores
+(`pruebas/e2e/pago-proveedor.cjs`): sin elegir no guarda, el cajón primero, y el pago con plata del
+cajón llega al servidor como egreso del turno y baja el efectivo esperado.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
