@@ -25,6 +25,7 @@ import { fantasmasDeLosProductos } from './proveedorDeProducto'
 import { comodinesConVentas, ventasSinCodigo } from './ventaSinCodigo'
 import { agenda, cuandoVence } from './vencimientos'
 import { copiasDeMas, turnosRepetidos } from './turnosRepetidos'
+import { esPagoSinCuenta, gastosEnlazados } from './pagosComoGasto'
 
 /**
  * Auditoria automatica del negocio.
@@ -736,6 +737,7 @@ function auditarVentasSinCodigo(datos: DatosAuditoria, hallazgos: Hallazgo[]): v
 }
 
 function auditarProveedores(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
+  auditarPagosComoGasto(datos, hallazgos)
   const saldos = new Map<string, number>()
   for (const movimiento of datos.cuentaCorriente) {
     const actual = saldos.get(movimiento.proveedorId) ?? 0
@@ -992,6 +994,36 @@ export function puntajeSalud(hallazgos: Hallazgo[]): number {
   return Math.max(0, 100 - total)
 }
 
+/**
+ * Pagos a proveedores cargados como gasto, sin pasar a la cuenta corriente
+ * (11/12, COD-029): la cuenta corriente los sigue mostrando como deuda.
+ * Mira el mes y el anterior, que son los que tiene la auditoria.
+ */
+function auditarPagosComoGasto(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
+  const enlazados = gastosEnlazados(datos.cuentaCorriente)
+  // Primero los del mes: si hay, el aviso lleva a este mes.
+  const sinPasar = [...datos.movimientos, ...datos.movimientosMesAnterior].filter((m) => esPagoSinCuenta(m, enlazados))
+  if (sinPasar.length === 0) return
+  const n = sinPasar.length
+  const total = sinPasar.reduce((s, m) => s + m.monto, 0)
+  // Gastos los lista de a un mes.
+  const mes = sinPasar[0].fecha.slice(0, 7)
+  hallazgos.push({
+    id: 'proveedores-pagos-como-gasto',
+    modulo: 'proveedores',
+    nivel: 'aviso',
+    titulo: `${n} ${plural(n, 'pago a proveedores cargado', 'pagos a proveedores cargados')} como gasto, sin pasar a la cuenta corriente`,
+    detalle: `${plata(total)} en total. Se cargaron en Gastos con categoría PROVEEDORES y no desde «Registrar pago», así que «Cuentas corrientes» los sigue mostrando como deuda.`,
+    comoSeResuelve:
+      'En Gastos, en «Pagos a proveedores sin pasar a la cuenta corriente», elegí de qué proveedor era cada uno. Queda como pago en su cuenta, sin cargar otro gasto.',
+    ruta: `/gastos?mes=${mes}`,
+    cantidad: n,
+    monto: total,
+    soloOwner: true,
+    requiereSeccion: 'gastos',
+  })
+}
+
 /* ------------------------------------------------------------------ */
 /* Revision completa: que se controla, no solo que salio mal           */
 /* ------------------------------------------------------------------ */
@@ -1196,6 +1228,14 @@ export const CONTROLES: {
     bien: 'Ninguna venta del mes es de un producto comodín',
     soloOwner: true,
     requiereSeccion: 'productos',
+  },
+  {
+    id: 'proveedores-pagos-como-gasto',
+    modulo: 'proveedores',
+    que: 'Que los pagos a proveedores cargados como gasto estén en su cuenta corriente',
+    bien: 'Este mes y el anterior, cada pago a un proveedor está en su cuenta corriente',
+    soloOwner: true,
+    requiereSeccion: 'gastos',
   },
   {
     id: 'proveedores-saldo',

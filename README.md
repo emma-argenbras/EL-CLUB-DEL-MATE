@@ -3229,6 +3229,35 @@ Probado: 3 pruebas (rotas a propósito de 7 maneras, las 7 en rojo) y en el nave
 (`pruebas/e2e/pago-proveedor.cjs`): sin elegir no guarda, el cajón primero, y el pago con plata del
 cajón llega al servidor como egreso del turno y baja el efectivo esperado.
 
+## Los pagos a proveedores cargados como gasto pasan a su cuenta corriente (11/12)
+
+Pedido de Sandra (Bandeja Code, COD-029, segunda y tercera parte): «Cuentas corrientes» mostraba
+como deuda lo que ya se había pagado, porque esos pagos se cargaron en Gastos (o como egreso del
+turno) con categoría PROVEEDORES y no desde «Registrar pago». Ahora (`src/lib/pagosComoGasto.ts`):
+
+- En **Gastos**, quien está al mando ve **«Pagos a proveedores sin pasar a la cuenta corriente»**
+  del mes: los gastos de PROVEEDORES que ningún pago de una cuenta corriente tiene enganchados
+  (`movimientoGastoId`). En cada uno elige el proveedor, que viene **sugerido** por el concepto
+  (`proveedorSugerido`: el nombre o un alias entero; si no, el que comparte más palabras), y
+  «Es un pago a este proveedor».
+- Eso crea el **pago en la cuenta corriente enganchado al mismo gasto** (`pasarACuentaCorriente`,
+  `src/db/pagosComoGasto.ts`), con su fecha, su monto, efectivo o transferencia según de dónde salió,
+  y la marca `pasadoDesdeGasto`. No crea otro gasto ni toca ninguna caja. Queda en el historial.
+- **Deshacer** (en la misma lista, o «Borrar» en la cuenta del proveedor) saca solo ese pago: el
+  gasto queda como estaba. Un pago registrado desde el proveedor se sigue borrando con su gasto.
+- **Un aviso** de mantenimiento para quien está al mando: «N pagos a proveedores cargados como gasto,
+  sin pasar a la cuenta corriente», del mes y del anterior, que lleva a Gastos en ese mes
+  (`/gastos?mes=AAAA-MM`).
+
+De a uno, sin cambios masivos ni reglas nuevas: `movimientosProveedor` ya se escribe con la regla
+general. Lo de meses anteriores al pasado no avisa, pero aparece eligiendo el mes en Gastos.
+
+Probado: 10 pruebas (rotas a propósito de 15 maneras, las 15 en rojo; dos necesitaron un caso de
+nombre entero contra palabras sueltas y uno de alias) y en el navegador contra los emuladores
+(`pruebas/e2e/pagos-como-gasto.cjs`): el aviso, la lista con los proveedores sugeridos, los dos pagos
+en el servidor enganchados a sus gastos sin gastos nuevos, «Cuentas corrientes» en cero, sacar uno
+desde la cuenta del proveedor dejando el gasto, y una empleada con Gastos que no ve la lista.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

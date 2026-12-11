@@ -270,6 +270,12 @@ export interface MovimientoProveedor {
    * que no quede un gasto huerfano inflando el mes.
    */
   movimientoGastoId?: string | null
+  /**
+   * Solo en pagos (11/12, COD-029): el gasto ya estaba cargado en Gastos y
+   * se paso a la cuenta corriente despues. Borrar el pago saca solo el
+   * pago: el gasto queda como estaba.
+   */
+  pasadoDesdeGasto?: boolean
   creadoPor?: string | null
   creadoEn?: number
   actualizadoEn?: number
