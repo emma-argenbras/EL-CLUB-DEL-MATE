@@ -3492,6 +3492,31 @@ uno distinto, la lista y la pregunta con los números, los tres turnos copia con
 movimiento fuera del servidor, las ocho constancias y el historial con el motivo, lo distinto sin
 tocar, la confirmación del servidor, y la encargada sin la herramienta.
 
+## Corregir la apertura de un turno abierto (12/12)
+
+Pedido de Sandra (Bandeja Code, COD-030: «Gabi abrió mal la caja, o sea el conteo, y no hay
+manera de editar»). Había que borrar el turno y abrirlo de nuevo, y si ya tenía ventas el error
+quedaba como diferencia del cierre. Ahora (`src/lib/corregirApertura.ts`):
+
+- En la Caja, con el turno **abierto**, «**✎ Corregir la apertura**» abre el conteo de la apertura
+  como estaba, pide **el motivo** (obligatorio) y guarda el conteo nuevo y la caja inicial que sale
+  de él (`corregirApertura`, `src/db/corregirApertura.ts`). El efectivo esperado se acomoda solo.
+  Queda en el historial: la caja inicial con su antes y después, y el motivo con los dos montos.
+- **Quién**: quien está al mando, siempre con el turno abierto; quien atiende, mientras el turno no
+  tenga ventas ni egresos (lo mismo que borrarlo y abrirlo de nuevo). Con el turno **cerrado**, nadie
+  desde acá: va por el pedido de cierre.
+- Muestra **con cuánto cerró el turno anterior** con conteo (la mañana para la tarde, o el último de
+  los días de antes) y cuánto de más o de menos tiene la apertura (`turnoAnteriorCerrado`).
+
+No cambia reglas: la de `jornadas` ya deja actualizar la apertura.
+
+Probado: 6 pruebas (rotas a propósito de 14 maneras, las 14 en rojo; una mostró un control repetido,
+que se sacó) y en el navegador contra los emuladores (`pruebas/e2e/corregir-apertura.cjs`): la
+empleada, en el celular y antes de vender, ve con cuánto cerró el turno anterior, no puede guardar
+sin motivo y corrige la apertura (el efectivo esperado y el servidor cambian); con una venta ya no
+ve el botón; la encargada, en la compu, la corrige igual; y el historial tiene las dos correcciones
+con su motivo.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

@@ -64,6 +64,8 @@ import { cuentaDelCobro, cuentaParaGuardar, motivoDeLaCorreccion } from '../lib/
 import { corregirCuentaDelCobro } from '../db/corregirCuenta'
 import { ChipDelCobro, ElegirCuenta } from '../componentes/CuentaDelCobro'
 import CambiarComoSePago from '../componentes/CambiarComoSePago'
+import CorregirApertura from '../componentes/CorregirApertura'
+import { puedeCorregirApertura } from '../lib/corregirApertura'
 import { moverVenta } from '../db/moverVenta'
 import {
   borrarVenta,
@@ -298,6 +300,7 @@ function TurnoAbierto({
   onTurnoCambiado: (t: Turno) => void
 }) {
   const [pestana, setPestana] = useState<'ventas' | 'egresos' | 'cierre'>('ventas')
+  const perfilDeLaCaja = useSesion().perfil
 
   const ventas = useLiveQuery(
     () => db.ventas.where('jornadaId').equals(jornada.id).toArray(),
@@ -314,6 +317,13 @@ function TurnoAbierto({
   )
 
   const cerrado = jornada.estado === 'cerrado'
+
+  // Corregir la apertura (12/12, COD-030): al mando con el turno abierto;
+  // los demas, mientras no tenga ventas ni egresos.
+  const sePuedeCorregirApertura =
+    ventas !== undefined &&
+    movimientos !== undefined &&
+    puedeCorregirApertura(jornada, estaAlMando(perfilDeLaCaja), ventas.length > 0 || movimientos.length > 0)
 
   // Corregir el turno se puede mientras esta abierto y sin ventas (ver
   // db/cambiarTurno.ts). Si ademas la hora dice que es el otro, se avisa.
@@ -403,6 +413,7 @@ function TurnoAbierto({
             Lo abrí en el turno equivocado: pasarlo a la {otro === 'M' ? 'mañana' : 'tarde'}
           </button>
         )}
+        {sePuedeCorregirApertura && <CorregirApertura key={jornada.id} jornada={jornada} />}
       </div>
 
       <div className="pestanas">

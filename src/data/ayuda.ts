@@ -404,6 +404,15 @@ export const AYUDA: EntradaAyuda[] = [
     soloOwner: true,
   },
   {
+    id: 'corregir-apertura',
+    categoria: 'Caja',
+    pregunta: 'Abrí la caja con un monto equivocado, ¿cómo lo corrijo?',
+    respuesta:
+      'Mientras el turno está abierto, en la Caja, abajo de «Caja inicial», tocá «✎ Corregir la apertura». Aparece el conteo con el que se abrió: corregí los billetes, escribí por qué (es obligatorio) y tocá «Guardar la apertura con…». El efectivo que tiene que haber en el cajón se acomoda solo y queda en el historial, con el monto de antes, el de ahora y el motivo.\n\nPara ayudarte a ver el error, arriba dice con cuánto cerró el turno anterior y cuánto de más o de menos tiene la apertura comparada con eso.\n\nQuien atiende la puede corregir mientras el turno no tenga ventas ni egresos; después, la corrige quien está al mando. Con el turno ya cerrado no se corrige desde acá: va por el pedido de cierre.',
+    palabrasClave: ['caja inicial', 'apertura', 'abri mal', 'conteo', 'me equivoque al abrir', 'corregir apertura', 'monto equivocado'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'deshacer-venta',
     categoria: 'Caja',
     pregunta: 'Cargué mal una venta, ¿cómo la saco?',
