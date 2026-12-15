@@ -1,4 +1,5 @@
 import { CODIGO_RECARGO, cobrosDe, conMotivo, db, nuevoId, type Jornada, type MedioPago, type Producto, type Venta } from './db'
+import { hora24 } from '../lib/formato'
 import { borrarVenta } from './borrarVenta'
 import { detalleDelCobro } from '../lib/detalleDelTicket'
 import { conBolsa } from '../lib/bolsa'
@@ -145,7 +146,28 @@ export function agruparCambios(ventas: Venta[]): RenglonDelTurno[] {
         Number(b.medio === 'EFECTIVO') - Number(a.medio === 'EFECTIVO') || b.monto - a.monto,
     )
   }
-  return renglones
+  // En orden de hora, la más vieja primero (15/12, COD-032): la lista
+  // venía en el orden en que el aparato guardó los renglones, que no es
+  // el de las ventas. Un ticket o un cambio va con la hora de su primer
+  // renglón, y las horas viejas en 12 h se leen bien (hora24, #118). Con
+  // la misma hora, la que se cargó antes; si no se sabe, por id, para que
+  // se vea igual en todos los aparatos. Las pantallas la dan vuelta.
+  const filasDe = (r: RenglonDelTurno): Venta[] =>
+    r.tipo === 'venta' ? [r.venta] : r.tipo === 'ticket' ? r.filas : [...r.vuelve, ...r.lleva]
+  const claveDe = new Map<RenglonDelTurno, string>()
+  for (const r of renglones) {
+    const primero = filasDe(r)
+      .map((v) => `${hora24(v.hora) ?? v.hora ?? ''}|${String(v.creadoEn ?? 0).padStart(15, '0')}|${v.id}`)
+      .sort()[0]
+    claveDe.set(r, primero ?? '')
+    if (r.tipo !== 'venta') {
+      const hora = filasDe(r)
+        .map((v) => v.hora)
+        .sort((a, b) => (hora24(a) ?? a ?? '').localeCompare(hora24(b) ?? b ?? ''))[0]
+      if (hora !== undefined) r.hora = hora
+    }
+  }
+  return renglones.sort((a, b) => (claveDe.get(a) ?? '').localeCompare(claveDe.get(b) ?? ''))
 }
 
 /** Cuantas operaciones hubo: un cambio cuenta como una, no como dos. */

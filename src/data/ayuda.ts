@@ -413,6 +413,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'orden-ventas-del-turno',
+    categoria: 'Caja',
+    pregunta: '¿En qué orden aparecen las ventas en «Ventas del turno»?',
+    respuesta:
+      'Por hora, la más nueva arriba, en el celular y en la compu, para todos igual. Un ticket o un cambio va con la hora de su primer producto. Si dos ventas tienen la misma hora, arriba va la que se cargó después.\n\nPara controlar contra el cuaderno, leé la lista de abajo para arriba: así queda de la primera venta del turno a la última.',
+    palabrasClave: ['orden', 'desordenado', 'hora', 'ventas del turno', 'cuaderno', 'mezcladas'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'deshacer-venta',
     categoria: 'Caja',
     pregunta: 'Cargué mal una venta, ¿cómo la saco?',

@@ -176,7 +176,7 @@ describe('agruparCambios: la lista del turno con cada cambio en una linea', () =
       venta('v1'),
       venta('c-vuelve', { cambioId: 'c1', cambio: 'vuelve', cantidad: -1, total: -40000, hora: '10:15', medioPago: 'DEBITO' }),
       venta('c-lleva', { cambioId: 'c1', cambio: 'lleva', total: 45000, hora: '10:15', medioPago: 'DEBITO' }),
-      venta('v2'),
+      venta('v2', { hora: '10:30' }),
     ])
     expect(r.map((x) => x.tipo)).toEqual(['venta', 'cambio', 'venta'])
     const cambio = r[1]
@@ -194,6 +194,34 @@ describe('agruparCambios: la lista del turno con cada cambio en una linea', () =
     ])
     if (cambio.tipo !== 'cambio') throw new Error('se esperaba un cambio')
     expect(cambio.diferencia).toBe(-15000)
+  })
+
+  it('en orden de hora, aunque el aparato las traiga mezcladas, con las horas viejas en 12 h (COD-032)', () => {
+    const r = agruparCambios([
+      venta('a', { hora: '20:11' }),
+      venta('b', { hora: '08:21 p. m.' }),
+      venta('c', { hora: '18:45' }),
+      venta('d', { hora: '20:34' }),
+      venta('e', { hora: '5:24 p. m.' }),
+      venta('f', { hora: '18:00' }),
+    ])
+    expect(r.map((x) => (x.tipo === 'venta' ? x.venta.id : '?'))).toEqual(['e', 'f', 'c', 'a', 'b', 'd'])
+  })
+
+  it('un ticket va con la hora de su primer producto, y con la misma hora, la que se cargó antes', () => {
+    const r = agruparCambios([
+      venta('t2', { ticketId: 'T', hora: '11:40' }),
+      venta('suelta', { hora: '11:30' }),
+      venta('t1', { ticketId: 'T', hora: '11:20' }),
+      venta('mismaHora-despues', { hora: '11:30', creadoEn: 200 }),
+      venta('mismaHora-antes', { hora: '11:30', creadoEn: 100 }),
+    ])
+    expect(r.map((x) => (x.tipo === 'ticket' ? `ticket ${x.hora}` : x.tipo === 'venta' ? x.venta.id : x.tipo))).toEqual([
+      'ticket 11:20',
+      'suelta',
+      'mismaHora-antes',
+      'mismaHora-despues',
+    ])
   })
 
   it('un cambio cuenta como una operacion, no como dos', () => {
