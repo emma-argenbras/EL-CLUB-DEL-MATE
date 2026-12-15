@@ -3365,6 +3365,40 @@ de una empleada, un egreso del cajón de $ 500 y un sueldo de $ 7.000 por Mercad
 queda en caja inicial + efectivo − 500, y el pago se guarda como gasto de Mercado Pago con el turno y
 la persona. Montos inventados.
 
+## Ver y corregir un ingreso de mercadería (15/12)
+
+Pedido de Sandra (Bandeja Code, COD-033): los ingresos se veían en «Cuentas corrientes», pero para
+corregir uno había que borrarlo y cargarlo entero de nuevo.
+
+- **Ver detalle**, en «Ingresos de mercadería recientes» (`componentes/DetalleDelIngreso.tsx`):
+  cada producto con su cantidad y su costo (y el costo con flete), el flete y las notas, sin entrar
+  a la cuenta del proveedor.
+- **«✎ Corregir»**, para quien está al mando, ahí y en la cuenta corriente del proveedor: abre el
+  formulario del ingreso con `?corregir=<id>`, cargado con la compra, sin borrador y con el
+  proveedor fijo. Pide motivo.
+- Al guardar (`db/corregirIngreso.ts`, la cuenta en `lib/corregirIngreso.ts`) se ajusta **solo la
+  diferencia**, en una transacción:
+  - el **stock** de cada producto suma o resta lo que cambió (sacar un producto resta lo que había
+    sumado);
+  - el **costo** de cada producto tocado pasa a ser el corregido, con su parte del flete, **solo si
+    esta es su compra más nueva** (`esLaCompraMasNueva`); si no, no se pisa y se avisa. Si se saca
+    un producto y esta era su compra más nueva, el costo vuelve al de la compra anterior;
+  - el **monto** de la compra (lo que suma a la cuenta corriente) se recalcula.
+- Antes de guardar pregunta cuántos productos ajusta, cuánto cambia la cuenta y, si parte de lo que
+  se resta ya se vendió, qué stock queda negativo; deja guardar igual.
+- Queda en el historial: stock, costo y monto con antes y después, y el motivo con lo que cambió
+  («Corrección del ingreso de … (R-…): motivo. MATE …: 10 → 12 unidades; cuenta corriente …»).
+- Si la compra cambió en otro aparato mientras se corregía, no guarda y pide abrirla de nuevo.
+
+No toca reglas: `movimientosProveedor` va por la regla general, y el stock y el costo de un producto
+los puede cambiar quien está al mando.
+
+Probado: 19 pruebas (rotas a propósito de 21 maneras, las 21 en rojo) y en el navegador con
+`pruebas/e2e/corregir-ingreso.cjs`, en el celular, con el usuario de la encargada: el detalle, la
+corrección (12 mates en vez de 10 con 3 ya vendidos: el stock pasa de 7 a 9; la bombilla más cara:
+su costo cambia; la cuenta pasa al monto nuevo), el motivo obligatorio y sacar un producto ya
+vendido (avisa el stock negativo y guarda). Montos inventados.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

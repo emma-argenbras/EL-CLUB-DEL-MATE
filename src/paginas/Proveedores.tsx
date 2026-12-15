@@ -779,6 +779,8 @@ function CuentaCorriente({
 }) {
   const [accion, setAccion] = useState<'pago' | null>(null)
   const tarjeta = useRef<HTMLDivElement>(null)
+  // Corregir un ingreso (15/12, COD-033): solo quien está al mando.
+  const corrigeIngresos = estaAlMando(useSesion().perfil)
 
   const movimientos = useLiveQuery(
     () =>
@@ -896,6 +898,15 @@ function CuentaCorriente({
                     {m.tipo === 'compra' ? '+' : '−'}
                     {plata(m.monto)}
                   </div>
+                  {m.tipo === 'compra' && corrigeIngresos && (
+                    <Link
+                      className="boton-chico"
+                      style={{ marginTop: 4, marginRight: 4, display: 'inline-block' }}
+                      to={`/ingreso?corregir=${encodeURIComponent(m.id)}`}
+                    >
+                      ✎ Corregir
+                    </Link>
+                  )}
                   <button
                     className="boton-chico"
                     style={{ marginTop: 4 }}
