@@ -3333,6 +3333,38 @@ Probado: 2 pruebas nuevas en `cambioProducto.test.ts` (rotas a propósito de 5 m
 rojo) y en el navegador con `pruebas/e2e/orden-ventas.cjs`: ventas guardadas mezcladas, horas en
 12 h y un ticket de dos productos salen en orden, la más nueva arriba, en la compu y en el celular.
 
+## Pagos por transferencia desde Caja → Egresos (15/12)
+
+Pedido de Sandra (Bandeja Code, COD-031, con el OK de Emmanuel del 15/12): el sábado no había
+plata en el cajón para pagar una semana de sueldo y se transfirió desde Mercado Pago; en Egresos no
+había cómo anotarlo, porque todo lo de ahí sale del cajón y el cierre lo descuenta.
+
+Ahora el Motivo de Egresos tiene **«Pago por transferencia»** (`src/lib/pagoPorTransferencia.ts`):
+
+- Se elige **de qué cuenta salió** (las activas que no son efectivo: el banco, Mercado Pago, las que
+  se agreguen; ni el cajón ni la caja grande), con concepto, monto, categoría y, en un sueldo o un
+  retiro, de quién es. Sin cuenta no se guarda.
+- Se guarda como **gasto de esa cuenta** (`GASTO_CAJA_GRANDE` con `cuenta`), igual que cargarlo en
+  Gastos, pero **colgado del turno** (`jornadaId`) para que se vea en su lista. `resumirJornada` solo
+  descuenta `EGRESO_CAJA` y `A_CAJA_GRANDE`: **el efectivo esperado del cajón no cambia**. Baja la
+  cuenta de la que salió (`efectoEnCuenta`) y cuenta en Sueldos.
+- En **«Egresos del turno»** va aparte, abajo de lo del cajón: «Pagado por transferencia · no sale
+  del cajón ni lo descuenta el cierre», cada uno con «Por transferencia · Mercado Pago».
+- Si ese día ya hay un gasto igual desde esa cuenta (cargado en Gastos, por ejemplo), pregunta antes
+  de guardar.
+- En el cierre, si falta justo lo de un pago por transferencia, la pista pregunta si en realidad
+  salió del cajón.
+- Borrarlo desde Gastos con el turno cerrado lo puede hacer quien está al mando, sin el aviso de que
+  mueve el arqueo, porque no lo mueve.
+
+No toca reglas: `movimientos` va por la regla general.
+
+Probado: 9 pruebas (rotas a propósito de 16 maneras, las 16 en rojo; una encontró que faltaba
+probar un monto negativo) y en el navegador con `pruebas/e2e/pago-transferencia.cjs`: con el usuario
+de una empleada, un egreso del cajón de $ 500 y un sueldo de $ 7.000 por Mercado Pago; el esperado
+queda en caja inicial + efectivo − 500, y el pago se guarda como gasto de Mercado Pago con el turno y
+la persona. Montos inventados.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4442,6 +4474,10 @@ sigue.
       en Ajustes → «Cuentas del negocio» → «+ Banco». Desde ese momento se puede elegir en la Caja
       al cobrar con QR o transferencia. Si los QR ya cobrados en el Macro quedaron en otra cuenta,
       se corrigen de a uno en «Ventas del turno».
+- [ ] **La semana de sueldo transferida el sábado 13/12** (COD-031): si todavía no está cargada,
+      va en Gastos → «+ Cargar gasto» con la fecha de ese día, SUELDOS, la persona y la cuenta,
+      porque ese turno ya cerró. «Pago por transferencia» en Egresos es para lo que se paga con el
+      turno abierto. Una sola vez: no en los dos lados.
 - [ ] **El cambio de producto con QR o transferencia** todavía no pregunta la cuenta: la
       diferencia va a la de Ajustes. Sumarlo si hace falta.
 - [ ] **Correr la limpieza de los turnos repetidos de la importación** (COD-027, con el OK de
