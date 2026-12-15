@@ -3317,6 +3317,22 @@ sin motivo y corrige la apertura (el efectivo esperado y el servidor cambian); c
 ve el botón; la encargada, en la compu, la corrige igual; y el historial tiene las dos correcciones
 con su motivo.
 
+## «Ventas del turno» en orden de hora (15/12)
+
+Pedido de Sandra (Bandeja Code, COD-032, con fotos de la PC del local): la lista del turno salía
+desordenada, porque venía en el orden en que el aparato guardó los renglones y no en el de las
+ventas. Ahora `agruparCambios` (`src/db/cambioProducto.ts`) los devuelve **en orden de hora**, y la
+lista del celular y la tabla de la compu los muestran **la más nueva arriba**, igual en todos lados:
+
+- Las horas viejas en 12 h («08:21 p. m.», #118) se leen con `hora24`.
+- Un **ticket** o un **cambio** va con la hora de su primer renglón.
+- Con la misma hora, la que se cargó antes (`creadoEn`); si no se sabe, por id, para que se vea
+  igual en todos los aparatos.
+
+Probado: 2 pruebas nuevas en `cambioProducto.test.ts` (rotas a propósito de 5 maneras, las 5 en
+rojo) y en el navegador con `pruebas/e2e/orden-ventas.cjs`: ventas guardadas mezcladas, horas en
+12 h y un ticket de dos productos salen en orden, la más nueva arriba, en la compu y en el celular.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
