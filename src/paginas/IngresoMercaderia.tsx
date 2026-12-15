@@ -29,6 +29,17 @@ import { useSesion } from '../sync/useSesion'
 import BuscadorProducto from '../componentes/BuscadorProducto'
 import CampoPlata from '../componentes/CampoPlata'
 import { leerCostoDeBolsa } from '../db/configuracion'
+import { corregirIngreso } from '../db/corregirIngreso'
+import {
+  diferenciasDelIngreso,
+  hayCambios,
+  itemsDelIngreso,
+  montoDeLaCompra,
+  preguntaDeLaCorreccion,
+  problemaDeLaCorreccion,
+  renglonEnPalabras,
+  stockQueQuedaNegativo,
+} from '../lib/corregirIngreso'
 
 /**
  * Ingreso de mercaderia (puntos 10 y 11 del pedido del 06/11): lo que
@@ -41,9 +52,21 @@ export default function IngresoMercaderia() {
   const sesion = useSesion()
   const alMando = estaAlMando(sesion.perfil)
 
+  // Corregir un ingreso ya cargado (15/12, COD-033): ?corregir=<id>. Abre
+  // este mismo formulario con lo cargado, sin borrador, y al guardar ajusta
+  // solo la diferencia (ver lib/corregirIngreso.ts). Solo quien está al mando.
+  const corregirId = params.get('corregir')
+  const original = useLiveQuery(
+    async () => (corregirId ? ((await db.movimientosProveedor.get(corregirId)) ?? null) : null),
+    [corregirId],
+  )
   // El proveedor vive en la direccion (?proveedor=): recargar o volver
-  // atras no lo pierde, y el borrador se recupera solo.
-  const proveedorId = params.get('proveedor') ?? ''
+  // atras no lo pierde, y el borrador se recupera solo. Corrigiendo, es el
+  // de la compra, y no se cambia.
+  const proveedorId = corregirId ? (original?.proveedorId ?? '') : (params.get('proveedor') ?? '')
+  const [cargadoDe, setCargadoDe] = useState<string | null>(null)
+  const [motivo, setMotivo] = useState('')
+  const [corregido, setCorregido] = useState<{ lineas: string[]; costoSinTocar: string[] } | null>(null)
   const [fecha, setFecha] = useState(hoyISO())
   const [comprobante, setComprobante] = useState('')
   const [notas, setNotas] = useState('')
@@ -81,9 +104,27 @@ export default function IngresoMercaderia() {
     setParams(id ? { proveedor: id } : {}, { replace: true })
   }
 
-  useSinGuardar('un ingreso de mercadería', lineas.length > 0 && !hecho)
+  useSinGuardar('un ingreso de mercadería', lineas.length > 0 && !hecho && !corregido)
+
+  // Al corregir, el formulario arranca con lo que tiene la compra, una
+  // sola vez: lo que se escribe no lo pisa una actualización de la base.
+  useEffect(() => {
+    if (!corregirId || !original || original.tipo !== 'compra' || cargadoDe === original.id) return
+    setCargadoDe(original.id)
+    setFecha(original.fecha)
+    setComprobante(original.comprobante ?? '')
+    setNotas(original.notas ?? '')
+    setLineas((original.items ?? []).map((it) => ({ codigo: it.codigo, cantidad: String(it.cantidad), costoUnitario: String(it.costoUnitario) })))
+    setConFlete(Boolean(original.flete && original.flete.monto > 0))
+    setFlete(original.flete ? String(original.flete.monto) : '')
+    setCriterio(original.flete?.criterio ?? 'costo')
+    setTransportista(original.flete?.transportista ?? '')
+    setListo(true)
+  }, [corregirId, original, cargadoDe])
 
   useEffect(() => {
+    // Corrigiendo, no hay borrador: lo carga el efecto de arriba.
+    if (corregirId) return
     setListo(false)
     setRecuperadoDe(null)
     // Lo cargado para otro proveedor no se arrastra a este: queda en su
@@ -119,10 +160,10 @@ export default function IngresoMercaderia() {
     return () => {
       vigente = false
     }
-  }, [proveedorId])
+  }, [proveedorId, corregirId])
 
   useEffect(() => {
-    if (!listo || !proveedorId || hecho) return
+    if (!listo || !proveedorId || hecho || corregirId) return
     const espera = setTimeout(() => {
       void guardarBorradorCompra(proveedorId, {
         fecha,
@@ -135,7 +176,7 @@ export default function IngresoMercaderia() {
       })
     }, 300)
     return () => clearTimeout(espera)
-  }, [listo, proveedorId, hecho, fecha, lineas, notas, comprobante, conFlete, flete, criterio, transportista])
+  }, [listo, proveedorId, hecho, corregirId, fecha, lineas, notas, comprobante, conFlete, flete, criterio, transportista])
 
   // Lo que ya se puede leer de cada renglon.
   const renglones: (RenglonIngreso | null)[] = lineas.map((l) => {
@@ -242,6 +283,55 @@ export default function IngresoMercaderia() {
     navegar('/proveedores')
   }
 
+  /** Guarda la corrección (COD-033): pregunta antes cuántos productos toca y si algún stock queda negativo. */
+  async function guardarCorreccion() {
+    if (!original || original.tipo !== 'compra' || !proveedor) return
+    if (problema) return setError(problema)
+    if (renglones.some((r) => r === null)) {
+      setError('Hay un producto que ya no está en el catálogo. Sacalo y volvé a buscarlo.')
+      return
+    }
+    const items = itemsDelIngreso(
+      validos.map((r) => ({ codigo: r.producto.codigo, descripcion: r.producto.descripcion, cantidad: r.cantidad, costoUnitario: r.costoUnitario })),
+      porUnidad,
+      montoFlete,
+    )
+    const diferencias = diferenciasDelIngreso(original.items ?? [], items)
+    const fleteNuevo = montoFlete > 0 ? { monto: montoFlete, criterio, transportista: transportista.trim() || null } : null
+    const cambia = hayCambios(
+      original,
+      { fecha, comprobante: comprobante.trim() || null, notas: notas.trim() || null, flete: fleteNuevo },
+      diferencias,
+    )
+    const falta = problemaDeLaCorreccion(motivo, cambia)
+    if (falta) return setError(falta)
+    const stocks = new Map(
+      (await db.productos.bulkGet(diferencias.map((d) => d.codigo)))
+        .filter((p): p is Producto => !!p)
+        .map((p) => [p.codigo, p.stock]),
+    )
+    const negativos = stockQueQuedaNegativo(diferencias, (c) => stocks.get(c))
+    if (!confirm(preguntaDeLaCorreccion(diferencias, original.monto, montoDeLaCompra(items), negativos))) return
+    setGuardando(true)
+    try {
+      const r = await corregirIngreso({
+        id: original.id,
+        proveedor: proveedor.nombre,
+        fecha,
+        comprobante,
+        notas,
+        renglones: validos,
+        flete: fleteNuevo,
+        motivo,
+      })
+      setCorregido({ lineas: r.diferencias.map(renglonEnPalabras), costoSinTocar: r.costoSinTocar })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   async function confirmar() {
     if (problema || !proveedor) {
       setError(problema ?? 'Elegí el proveedor.')
@@ -273,6 +363,56 @@ export default function IngresoMercaderia() {
     }
   }
 
+  if (corregirId) {
+    const volver = (
+      <Link className="boton-chico" to="/cuentas-corrientes" style={{ display: 'inline-block', marginTop: 8 }}>
+        ← Cuentas corrientes
+      </Link>
+    )
+    if (!alMando) {
+      return (
+        <div className="tarjeta">
+          <p className="vacio">Corregir un ingreso de mercadería lo hace quien está al mando.</p>
+          {volver}
+        </div>
+      )
+    }
+    if (original === undefined) return <p className="vacio">Cargando…</p>
+    if (!original || original.tipo !== 'compra') {
+      return (
+        <div className="tarjeta">
+          <p className="vacio">Ese ingreso ya no está: puede que lo hayan borrado.</p>
+          {volver}
+        </div>
+      )
+    }
+    if (corregido) {
+      return (
+        <div className="tarjeta" aria-label="Corrección guardada">
+          <div className="aviso aviso-ok">Listo: el ingreso quedó corregido y en el historial con el motivo.</div>
+          {corregido.lineas.length > 0 ? (
+            <ul className="lista">
+              {corregido.lineas.map((l) => (
+                <li className="item" key={l}>
+                  <span>{l}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="silencio">Los productos no cambiaron: solo los datos del ingreso.</p>
+          )}
+          {corregido.costoSinTocar.length > 0 && (
+            <p className="silencio">
+              No cambié el costo de {corregido.costoSinTocar.join(', ')}: tiene una compra más nueva, y el costo es el
+              de esa.
+            </p>
+          )}
+          {volver}
+        </div>
+      )
+    }
+  }
+
   if (hecho) {
     return (
       <Hecho
@@ -289,10 +429,17 @@ export default function IngresoMercaderia() {
 
   return (
     <>
-      <h2>Ingreso de mercadería</h2>
+      <h2>{corregirId ? 'Corregir un ingreso de mercadería' : 'Ingreso de mercadería'}</h2>
 
       <div className="tarjeta">
         {error && <div className="aviso aviso-error">{error}</div>}
+        {corregirId && original && (
+          <div className="aviso aviso-ojo">
+            Estás corrigiendo el ingreso del {fechaLinda(original.fecha)}
+            {original.comprobante ? ` (${original.comprobante})` : ''} por {plata(original.monto)}. Al guardar se ajusta
+            solo la diferencia: el stock de cada producto, su costo y lo que suma a la cuenta del proveedor.
+          </div>
+        )}
         {recuperadoDe !== null && (
           <div className="aviso aviso-ojo">
             Recuperé el ingreso que quedó a medio cargar ({haceCuanto(recuperadoDe)}). Revisalo y
@@ -307,6 +454,7 @@ export default function IngresoMercaderia() {
           <select
             id="ing-proveedor"
             value={proveedorId}
+            disabled={Boolean(corregirId)}
             onChange={(e) => {
               if (lineas.length > 0 && !confirm('¿Cambiar de proveedor? Lo cargado queda guardado como borrador del anterior.')) return
               elegirProveedor(e.target.value)
@@ -540,6 +688,38 @@ export default function IngresoMercaderia() {
           </div>
 
           {problema && <p className="item-sub negativo">{problema}</p>}
+          {corregirId ? (
+            <>
+              <div className="campo" style={{ marginTop: 10 }}>
+                <label htmlFor="ing-motivo">Motivo de la corrección</label>
+                <input
+                  id="ing-motivo"
+                  value={motivo}
+                  onChange={(e) => {
+                    setMotivo(e.target.value)
+                    setError('')
+                  }}
+                  placeholder="Ej: llegaron 10 y no 12, el remito venía mal"
+                />
+              </div>
+              <p className="silencio">
+                Se ajusta solo la diferencia: el stock suma o resta lo que cambió, el costo de cada producto tocado pasa
+                a ser el corregido (si esta es su compra más nueva) y la cuenta de {proveedor?.nombre ?? 'el proveedor'}{' '}
+                pasa a {plata(mercaderia)}. Si ya se vendió parte de lo que se resta, avisa y deja guardar.
+              </p>
+              <div className="botonera">
+                <button onClick={() => navegar('/cuentas-corrientes')}>Cancelar</button>
+                <button
+                  className="boton-principal"
+                  onClick={() => void guardarCorreccion()}
+                  disabled={guardando || problema !== null}
+                >
+                  {guardando ? 'Guardando…' : 'Guardar la corrección'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
           <p className="silencio">
             Al confirmar, sube el stock de cada producto, su costo pasa a ser el de esta compra (con
             el flete) y la compra suma a la cuenta de {proveedor?.nombre ?? 'el proveedor'}.
@@ -554,6 +734,8 @@ export default function IngresoMercaderia() {
               {guardando ? 'Guardando…' : `Confirmar ingreso`}
             </button>
           </div>
+            </>
+          )}
         </div>
       )}
     </>

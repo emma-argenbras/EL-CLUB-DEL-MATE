@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { db } from '../db/db'
 import { fechaLinda, plata } from '../lib/formato'
 import { ingresosRecientes, INGRESOS_A_MOSTRAR, resumenDeCuentas } from '../lib/cuentasCorrientes'
+import DetalleDelIngreso from '../componentes/DetalleDelIngreso'
 
 /**
  * Las cuentas corrientes de todos los proveedores en una pantalla (7/12,
@@ -11,11 +12,17 @@ import { ingresosRecientes, INGRESOS_A_MOSTRAR, resumenDeCuentas } from '../lib/
  * últimas compras de todos. Ver lib/cuentasCorrientes.ts. Cada proveedor
  * abre su cuenta corriente de siempre, donde se cargan pagos y se borra lo
  * que se cargó mal: acá no se escribe nada.
+ *
+ * Desde el 15/12 (COD-033) cada ingreso abre su detalle acá mismo, y
+ * «✎ Corregir» lo abre en el formulario del ingreso con lo cargado (ver
+ * lib/corregirIngreso.ts). La pantalla es solo para quien está al mando.
  */
 export default function CuentasCorrientes() {
   const movimientos = useLiveQuery(() => db.movimientosProveedor.toArray(), [])
   const proveedores = useLiveQuery(() => db.proveedores.toArray(), [])
   const [cuantos, setCuantos] = useState(INGRESOS_A_MOSTRAR)
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const compraDe = useMemo(() => new Map((movimientos ?? []).map((m) => [m.id, m])), [movimientos])
 
   const resumen = useMemo(() => resumenDeCuentas(movimientos ?? [], proveedores ?? []), [movimientos, proveedores])
   const ingresos = useMemo(() => ingresosRecientes(movimientos ?? [], proveedores ?? [], cuantos), [movimientos, proveedores, cuantos])
@@ -82,33 +89,53 @@ export default function CuentasCorrientes() {
       <div className="tarjeta" aria-label="Ingresos de mercadería recientes">
         <p className="tarjeta-titulo">Ingresos de mercadería recientes</p>
         <p className="silencio" style={{ marginTop: 0 }}>
-          Las últimas compras de todos los proveedores. Para corregir una, abrí la cuenta de su proveedor: ahí está con
-          su botón «Borrar».
+          Las últimas compras de todos los proveedores. «Ver detalle» muestra qué llegó; «✎ Corregir» abre el ingreso con lo
+          cargado y, al guardar, ajusta solo la diferencia de stock, costo y cuenta corriente.
         </p>
         {ingresos.length === 0 ? (
           <p className="vacio">Todavía no se cargó ningún ingreso de mercadería.</p>
         ) : (
           <ul className="lista">
-            {ingresos.map((i) => (
-              <li className="item" key={i.id}>
-                <div style={{ minWidth: 0 }}>
-                  <div className="item-titulo">{i.nombre}</div>
-                  <div className="item-sub">
-                    {fechaLinda(i.fecha)}
-                    {i.comprobante ? ` · ${i.comprobante}` : ' · sin comprobante'}
-                    {` · ${i.productos} ${i.productos === 1 ? 'producto' : 'productos'}`}
+            {ingresos.map((i) => {
+              const compra = compraDe.get(i.id)
+              return (
+              <li className="ingreso-reciente" key={i.id}>
+                <div className="item" style={{ borderBottom: 'none', paddingBottom: 4 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="item-titulo">{i.nombre}</div>
+                    <div className="item-sub">
+                      {fechaLinda(i.fecha)}
+                      {i.comprobante ? ` · ${i.comprobante}` : ' · sin comprobante'}
+                      {` · ${i.productos} ${i.productos === 1 ? 'producto' : 'productos'}`}
+                    </div>
+                  </div>
+                  <div className="item-monto" style={{ flexShrink: 0 }}>
+                    {plata(i.monto)}
                   </div>
                 </div>
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div className="item-monto">{plata(i.monto)}</div>
+                <div className="botonera" style={{ gap: 6, paddingBottom: 8 }}>
+                  <button
+                    className="boton-chico"
+                    aria-expanded={abierto === i.id}
+                    onClick={() => setAbierto(abierto === i.id ? null : i.id)}
+                  >
+                    {abierto === i.id ? 'Cerrar detalle' : 'Ver detalle'}
+                  </button>
                   {i.tieneFicha && (
-                    <Link className="boton-chico" style={{ marginTop: 4, display: 'inline-block' }} to={cuentaDe(i.proveedorId)}>
+                    <Link className="boton-chico" to={`/ingreso?corregir=${encodeURIComponent(i.id)}`}>
+                      ✎ Corregir
+                    </Link>
+                  )}
+                  {i.tieneFicha && (
+                    <Link className="boton-chico" to={cuentaDe(i.proveedorId)}>
                       Ver la cuenta
                     </Link>
                   )}
                 </div>
+                {abierto === i.id && compra && <DetalleDelIngreso compra={compra} />}
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
         {totalCompras > ingresos.length && (

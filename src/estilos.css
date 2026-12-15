@@ -648,6 +648,17 @@ a.boton-chico {
   text-align: right;
 }
 
+/* Cada ingreso en «Cuentas corrientes», con su detalle abajo (15/12, COD-033). */
+.ingreso-reciente {
+  border-bottom: 1px solid var(--borde);
+}
+.ingreso-reciente:last-child {
+  border-bottom: none;
+}
+.detalle-ingreso {
+  padding: 0 0 10px;
+}
+
 /* ---------- Ticket con varios productos (06/11) ---------- */
 
 .ticket-lista {
