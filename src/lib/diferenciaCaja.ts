@@ -81,6 +81,15 @@ export function pistasDeLaDiferencia(
       const v = sueltas.find((x) => `${x.codigo}|${x.total}` === clave)!
       pistas.unshift(`La venta de ${v.descripcion} por ${plata(v.total)} está cargada ${veces} veces: ¿se vendió ${veces} veces, o se cargó de más?`)
     }
+    // Un pago cargado por transferencia que en realidad salió del cajón
+    // (COD-031): el cierre no lo descuenta, y en el cajón falta esa plata.
+    for (const m of movimientos) {
+      if (m.tipo === 'GASTO_CAJA_GRANDE' && igual(m.monto, monto)) {
+        pistas.push(
+          `«${m.concepto}» de ${plata(m.monto)} está cargado como pago por transferencia, y el cierre no lo descuenta: ¿se pagó con plata del cajón?`,
+        )
+      }
+    }
   } else {
     for (const v of sueltas) {
       if (v.medioPago !== 'EFECTIVO' && igual(v.total, monto)) {
