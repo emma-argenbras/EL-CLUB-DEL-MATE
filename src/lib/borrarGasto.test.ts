@@ -44,4 +44,13 @@ describe('borrar un gasto desde la lista de Gastos', () => {
     const r = permisoParaBorrarGasto({ jornadaId: 'j-que-no-esta' }, undefined, true)
     expect(r).toMatchObject({ puede: true, aviso: expect.stringMatching(/de un turno, que ya está cerrado/) })
   })
+
+  it('un pago por transferencia de un turno cerrado (COD-031): al mando, y sin aviso del arqueo', () => {
+    const pago = { jornadaId: 'j1', tipo: 'GASTO_CAJA_GRANDE' as const }
+    expect(permisoParaBorrarGasto(pago, cerrado, false).puede).toBe(false)
+    expect(permisoParaBorrarGasto(pago, cerrado, true)).toEqual({ puede: true, aviso: null })
+    expect(permisoParaBorrarGasto({ jornadaId: 'j1', tipo: 'EGRESO_CAJA' }, cerrado, true)).toMatchObject({
+      aviso: expect.stringMatching(/arqueo/),
+    })
+  })
 })

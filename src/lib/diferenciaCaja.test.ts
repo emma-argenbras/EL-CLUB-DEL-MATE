@@ -7,6 +7,16 @@ const venta = (id: string, total: number, medioPago: 'EFECTIVO' | 'DEBITO' | 'TR
 })
 
 describe('pistas cuando falta plata', () => {
+  it('un pago cargado por transferencia por el mismo monto: ¿salió del cajón? (COD-031)', () => {
+    const pago = { tipo: 'GASTO_CAJA_GRANDE' as const, concepto: 'Semana de Gabriela', monto: 7000 }
+    const p = pistasDeLaDiferencia(-7000, [], [pago])
+    expect(p[0]).toBe(
+      `«Semana de Gabriela» de ${plata(7000)} está cargado como pago por transferencia, y el cierre no lo descuenta: ¿se pagó con plata del cajón?`,
+    )
+    // Si sobra plata, no tiene nada que ver.
+    expect(pistasDeLaDiferencia(7000, [], [pago]).join(' ')).not.toContain('transferencia')
+  })
+
   it('una venta en efectivo por el mismo monto: ¿fue en efectivo?', () => {
     const p = pistasDeLaDiferencia(-45000, [venta('a', 45000), venta('b', 3000)], [])
     expect(p[0]).toContain(`MATE TORPEDO de las 10:32 (${plata(45000)}) está cargada en efectivo`)

@@ -35,6 +35,15 @@ import {
 } from '../db/ticket'
 import { nombreDelPlan, planAlElegirMedio, planesDe, planPorId, recargoDe } from '../lib/tarjetas'
 import { egresoIgual, preguntaEgresoRepetido } from '../lib/egresoRepetido'
+import {
+  comoSalio,
+  cuentasParaTransferir,
+  pagoPorTransferencia,
+  preguntaTransferenciaRepetida,
+  problemaDelPago,
+  separarEgresos,
+  transferenciaIgual,
+} from '../lib/pagoPorTransferencia'
 import FormularioCambio from '../componentes/FormularioCambio'
 import {
   ETIQUETA_MOTIVO,
@@ -1487,7 +1496,15 @@ function PanelEgresos({
 }) {
   const [concepto, setConcepto] = useState('')
   const [monto, setMonto] = useState('')
-  const [tipo, setTipo] = useState<'EGRESO_CAJA' | 'A_CAJA_GRANDE'>('EGRESO_CAJA')
+  // TRANSFERENCIA (15/12, COD-031): lo que se pagó desde una cuenta y no
+  // con plata del cajón. Se guarda como gasto de esa cuenta, colgado del
+  // turno, y el cierre no lo descuenta (ver lib/pagoPorTransferencia.ts).
+  const [tipo, setTipo] = useState<'EGRESO_CAJA' | 'A_CAJA_GRANDE' | 'TRANSFERENCIA'>('EGRESO_CAJA')
+  const esGasto = tipo === 'EGRESO_CAJA' || tipo === 'TRANSFERENCIA'
+  const cuentas = useCuentas()
+  const { delCajon, fueraDelCajon } = separarEgresos(movimientos)
+  const [cuenta, setCuenta] = useState('')
+  const [falta, setFalta] = useState('')
   const [categoria, setCategoria] = useState<CategoriaGasto>('OTROS')
   // De quien es, cuando lo que sale del cajon es un sueldo o el retiro de
   // un dueño (19/11). Una empleada que retira el suyo lo encuentra ya
@@ -1520,6 +1537,33 @@ function PanelEgresos({
 
   async function agregar() {
     const valor = leerNumero(monto)
+    if (tipo === 'TRANSFERENCIA') {
+      const problema = problemaDelPago({ cuenta, monto: valor }, cuentas.todas)
+      if (problema) return setFalta(problema)
+      const delDia = await db.movimientos.where('fecha').equals(jornada.fecha).toArray()
+      const igual = transferenciaIgual(valor!, jornada.fecha, cuenta, delDia)
+      if (igual && !confirm(preguntaTransferenciaRepetida(igual, cuentas.nombre(cuenta)))) return
+      const deQuien = paraElegir.find((p) => p.id === persona)
+      await db.movimientos.add(
+        pagoPorTransferencia({
+          id: nuevoId(),
+          jornada,
+          cuenta,
+          concepto:
+            concepto.trim() ||
+            (!deQuien ? '' : categoria === 'SUELDOS' ? `Sueldo de ${deQuien.nombre}` : `Retiro de ${deQuien.nombre}`),
+          monto: valor!,
+          categoria,
+          persona: deQuien?.id ?? null,
+        }),
+      )
+      setConcepto('')
+      setMonto('')
+      setCategoria('OTROS')
+      setPersona('')
+      setFalta('')
+      return
+    }
     if (!valor || valor <= 0) return
     // El mismo egreso dos veces: pasa cuando un pago a proveedor ya salio
     // del cajon desde Proveedores y despues se carga tambien aca (ver
@@ -1560,19 +1604,50 @@ function PanelEgresos({
       {bloqueado && <TurnoCerradoAviso onIrAlCierre={onIrAlCierre} />}
       {!bloqueado && (
         <div className="tarjeta">
-          <p className="tarjeta-titulo">Sacar plata de la caja</p>
+          <p className="tarjeta-titulo">
+            {tipo === 'TRANSFERENCIA' ? 'Pago por transferencia' : 'Sacar plata de la caja'}
+          </p>
 
           <div className="campo">
             <label htmlFor="tipo-egreso">Motivo</label>
             <select
               id="tipo-egreso"
               value={tipo}
-              onChange={(e) => setTipo(e.target.value as typeof tipo)}
+              onChange={(e) => {
+                setTipo(e.target.value as typeof tipo)
+                setFalta('')
+              }}
             >
               <option value="EGRESO_CAJA">Gasto pagado con la caja</option>
               <option value="A_CAJA_GRANDE">Pase a caja grande</option>
+              <option value="TRANSFERENCIA">Pago por transferencia</option>
             </select>
           </div>
+
+          {tipo === 'TRANSFERENCIA' && (
+            <div className="campo">
+              <label htmlFor="cuenta-egreso">¿De qué cuenta salió?</label>
+              <select
+                id="cuenta-egreso"
+                value={cuenta}
+                onChange={(e) => {
+                  setCuenta(e.target.value)
+                  setFalta('')
+                }}
+              >
+                <option value="">Elegí…</option>
+                {cuentasParaTransferir(cuentas.todas).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+              <p className="silencio" style={{ marginTop: 4 }}>
+                No sale del cajón: el cierre no lo descuenta. Queda como gasto de esa cuenta, igual que
+                cargarlo en Gastos.
+              </p>
+            </div>
+          )}
 
           <div className="campo">
             <label htmlFor="concepto">Concepto</label>
@@ -1580,7 +1655,13 @@ function PanelEgresos({
               id="concepto"
               value={concepto}
               onChange={(e) => setConcepto(e.target.value)}
-              placeholder={tipo === 'A_CAJA_GRANDE' ? 'Pase a caja grande' : 'Ej: flete, café'}
+              placeholder={
+                tipo === 'A_CAJA_GRANDE'
+                  ? 'Pase a caja grande'
+                  : tipo === 'TRANSFERENCIA'
+                    ? 'Ej: semana de Gabriela'
+                    : 'Ej: flete, café'
+              }
             />
           </div>
 
@@ -1589,7 +1670,7 @@ function PanelEgresos({
             <CampoPlata id="monto-egreso" value={monto} onChange={setMonto} placeholder="0" />
           </div>
 
-          {tipo === 'EGRESO_CAJA' && (
+          {esGasto && (
             <SugerenciaDeCarga
               concepto={concepto}
               categoria={categoria}
@@ -1599,7 +1680,7 @@ function PanelEgresos({
             />
           )}
 
-          {tipo === 'EGRESO_CAJA' && (
+          {esGasto && (
             <div className="campo">
               <label htmlFor="cat-egreso">Categoría</label>
               <select
@@ -1621,7 +1702,7 @@ function PanelEgresos({
             </div>
           )}
 
-          {tipo === 'EGRESO_CAJA' && paraElegir.length > 0 && (
+          {esGasto && paraElegir.length > 0 && (
             <div className="campo">
               <label htmlFor="persona-egreso">
                 {categoria === 'SUELDOS' ? '¿De quién es el sueldo?' : '¿De quién es el retiro?'}
@@ -1637,8 +1718,10 @@ function PanelEgresos({
             </div>
           )}
 
+          {falta && <div className="aviso aviso-error">{falta}</div>}
+
           <button className="boton-principal" onClick={agregar}>
-            Registrar egreso
+            {tipo === 'TRANSFERENCIA' ? 'Registrar pago por transferencia' : 'Registrar egreso'}
           </button>
         </div>
       )}
@@ -1648,13 +1731,31 @@ function PanelEgresos({
         {movimientos.length === 0 ? (
           <p className="vacio">Sin egresos en este turno.</p>
         ) : (
+          <>
+          {/* Lo del cajón arriba, como siempre; lo pagado por transferencia
+              aparte, porque el cierre no lo descuenta (COD-031). */}
+          {fueraDelCajon.length > 0 && delCajon.length > 0 && (
+            <p className="silencio" style={{ margin: '0 0 4px' }}>
+              Del cajón · {plata(delCajon.reduce((s, m) => s + m.monto, 0))}
+            </p>
+          )}
+          {[delCajon, fueraDelCajon].map((lista, i) =>
+            lista.length === 0 ? null : (
+          <Fragment key={i}>
+          {i === 1 && (
+            <p className="silencio" style={{ margin: delCajon.length > 0 ? '12px 0 4px' : '0 0 4px' }} data-fuera-del-cajon>
+              Pagado por transferencia · no sale del cajón ni lo descuenta el cierre ·{' '}
+              {plata(lista.reduce((s, m) => s + m.monto, 0))}
+            </p>
+          )}
           <ul className="lista">
-            {movimientos.map((m) => (
+            {lista.map((m) => (
               <li className="item" key={m.id}>
                 <div>
                   <div className="item-titulo">{m.concepto}</div>
                   <div className="item-sub">
-                    {m.tipo === 'A_CAJA_GRANDE' ? 'Pase a caja grande' : 'Gasto de caja'}
+                    {comoSalio(m, cuentas.nombre)}
+                    {i === 1 && m.categoria ? ` · ${m.categoria}` : ''}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
@@ -1676,6 +1777,10 @@ function PanelEgresos({
               </li>
             ))}
           </ul>
+          </Fragment>
+            ),
+          )}
+          </>
         )}
       </div>
     </>

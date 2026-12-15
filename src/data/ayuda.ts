@@ -472,8 +472,17 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Caja',
     pregunta: '¿Cómo anoto un sueldo, un adelanto o un retiro que sale de la caja?',
     respuesta:
-      'En Caja, pestaña "Egresos" → "Gasto pagado con la caja" → escribí el concepto y el monto.\n\nSi el concepto nombra a alguien del equipo —por su nombre o por como le dicen— o dice «sueldo», «adelanto» o «semana», la app pregunta «¿Es el sueldo de …?». Con «Sí, cargarlo así» deja puestas la categoría SUELDOS y la persona. Si no era, tocá «No».\n\nTambién se puede a mano: en Categoría elegí SUELDOS y en «¿De quién es el sueldo?», la persona. Si el retiro es tuyo y entraste con tu usuario, tu nombre ya viene elegido. Si no escribís un concepto, queda como «Sueldo de …».\n\nSi el que retira es un dueño es igual, con la categoría RETIRO SOCIOS: aparece «¿De quién es el retiro?».\n\nSe descuenta del efectivo esperado al cerrar, como cualquier egreso. Decir de quién es lo que permite saber cuánto lleva cobrado cada uno en el mes y cuánto le falta, cobre por semana o por mes.',
+      'En Caja, pestaña "Egresos" → "Gasto pagado con la caja" → escribí el concepto y el monto.\n\nSi el concepto nombra a alguien del equipo —por su nombre o por como le dicen— o dice «sueldo», «adelanto» o «semana», la app pregunta «¿Es el sueldo de …?». Con «Sí, cargarlo así» deja puestas la categoría SUELDOS y la persona. Si no era, tocá «No».\n\nTambién se puede a mano: en Categoría elegí SUELDOS y en «¿De quién es el sueldo?», la persona. Si el retiro es tuyo y entraste con tu usuario, tu nombre ya viene elegido. Si no escribís un concepto, queda como «Sueldo de …».\n\nSi el que retira es un dueño es igual, con la categoría RETIRO SOCIOS: aparece «¿De quién es el retiro?».\n\nSe descuenta del efectivo esperado al cerrar, como cualquier egreso. Decir de quién es lo que permite saber cuánto lleva cobrado cada uno en el mes y cuánto le falta, cobre por semana o por mes.\n\nSi no salió del cajón porque se le transfirió, mirá «Pagué algo por transferencia (Mercado Pago, el banco), ¿dónde lo cargo?».',
     palabrasClave: ['sueldo', 'adelanto', 'retiro', 'retirar', 'cobrar', 'de quien es', 'semanal', 'semana', 'retiro socios', 'dueño'],
+    requiereSeccion: 'caja',
+  },
+  {
+    id: 'pago-por-transferencia',
+    categoria: 'Caja',
+    pregunta: 'Pagué algo por transferencia (Mercado Pago, el banco), ¿dónde lo cargo?',
+    respuesta:
+      'En Caja, pestaña "Egresos" → en Motivo elegí "Pago por transferencia" → en «¿De qué cuenta salió?» elegí la cuenta → concepto, monto y categoría → "Registrar pago por transferencia".\n\nNo sale del cajón, así que el cierre no lo descuenta: el efectivo esperado queda igual. En la lista de egresos del turno aparece aparte, abajo de lo del cajón, como «Por transferencia · Mercado Pago».\n\nSi es un sueldo, elegí la categoría SUELDOS y de quién es, igual que con un retiro del cajón: cuenta en lo que lleva cobrado esa persona. Por ejemplo, la semana de alguien del equipo que se le transfirió porque en el cajón no había plata.\n\nQueda como gasto de esa cuenta, lo mismo que cargarlo en Gastos eligiendo la cuenta: no lo cargues en los dos lados. Si ese día ya hay un pago igual desde esa cuenta, la app pregunta antes de guardar.\n\nSe ofrecen las cuentas activas que no son efectivo. Si falta una, la agrega quien está al mando en Ajustes → «Cuentas del negocio».',
+    palabrasClave: ['transferencia', 'transferí', 'mercado pago', 'santander', 'macro', 'banco', 'no sale del cajon', 'egreso', 'sueldo transferido', 'cuenta'],
     requiereSeccion: 'caja',
   },
   {
@@ -1002,7 +1011,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Gastos',
     pregunta: '¿Cómo anoto de qué cuenta salió un gasto?',
     respuesta:
-      'Al cargarlo hay un campo "¿De qué cuenta salió?" con caja grande, banco y Mercado Pago. Es opcional, pero conviene completarlo: es lo que después permite comparar cada cuenta con su resumen.\n\nLos gastos que salen del cajón del turno se cargan desde Caja, en "Egresos", y ya quedan contra ese turno.\n\nA los gastos que ya están cargados también se les puede poner la cuenta: en la lista de Gastos, cada uno tiene un selector abajo. Sirve para los movimientos viejos, que se cargaron cuando este campo no existía.',
+      'Al cargarlo hay un campo "¿De qué cuenta salió?" con caja grande, banco y Mercado Pago. Es opcional, pero conviene completarlo: es lo que después permite comparar cada cuenta con su resumen.\n\nLos gastos que salen del cajón del turno se cargan desde Caja, en "Egresos", y ya quedan contra ese turno. Lo pagado por transferencia durante el turno también se puede cargar desde ahí, con «Pago por transferencia»: queda como gasto de la cuenta, igual que acá, y el cierre no lo descuenta.\n\nA los gastos que ya están cargados también se les puede poner la cuenta: en la lista de Gastos, cada uno tiene un selector abajo. Sirve para los movimientos viejos, que se cargaron cuando este campo no existía.',
     palabrasClave: ['cuenta', 'banco', 'mercado pago', 'de donde salio', 'conciliar', 'clasificar'],
     requiereSeccion: 'gastos',
   },

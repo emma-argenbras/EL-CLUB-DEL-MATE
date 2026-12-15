@@ -53,7 +53,7 @@ export type PermisoParaBorrar =
  *   cerrado. No se puede afirmar que este abierto.
  */
 export function permisoParaBorrarGasto(
-  movimiento: Pick<Movimiento, 'jornadaId'>,
+  movimiento: Pick<Movimiento, 'jornadaId'> & Partial<Pick<Movimiento, 'tipo'>>,
   turno: Pick<Jornada, 'estado' | 'fecha' | 'turno'> | undefined,
   alMando: boolean,
 ): PermisoParaBorrar {
@@ -62,6 +62,9 @@ export function permisoParaBorrarGasto(
   if (!alMando) {
     return { puede: false, porQue: 'Es de un turno cerrado: lo borra quien está al mando.' }
   }
+  // Un pago por transferencia cargado desde la Caja (COD-031) cuelga del
+  // turno pero no salió del cajón: borrarlo no mueve el arqueo.
+  if (movimiento.tipo === 'GASTO_CAJA_GRANDE') return { puede: true, aviso: null }
   const cual = turno ? `del turno ${nombreTurno(turno.turno)} del ${fechaLinda(turno.fecha)}` : 'de un turno'
   return {
     puede: true,
