@@ -15,7 +15,15 @@ import {
   type Proveedor,
 } from '../db/db'
 import { costoDesactualizado } from '../lib/calculos'
-import { costoAumentado, motivoDelAumento, productosElegidos, textoDeConfirmacionAumento, textoDelAumentoHecho } from '../lib/aumentoCostos'
+import {
+  avisoDeAumentoGrande,
+  costoAumentado,
+  esAumentoGrande,
+  motivoDelAumento,
+  productosElegidos,
+  textoDeConfirmacionAumento,
+  textoDelAumentoHecho,
+} from '../lib/aumentoCostos'
 import { FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
 import { useCuentas } from '../lib/useCuentas'
 import { cuentasParaElPago, problemaDelPago, queDescuenta } from '../lib/pagoProveedor'
@@ -645,8 +653,9 @@ function DetalleProveedor({
         <div className="tarjeta">
           <p className="tarjeta-titulo">Aumentar los costos de este proveedor</p>
           <p className="silencio" style={{ marginBottom: 10 }}>
-            Útil cuando el proveedor te avisa una lista nueva con un aumento. Se aplica a los productos
-            marcados, que tienen costo cargado. Si no aumentó todo, destildá los que quedan igual.
+            Útil cuando el proveedor te avisa una lista nueva con un aumento. Cambia el costo (lo que te
+            cobra el proveedor), no el precio de venta. Se aplica a los productos marcados, que tienen
+            costo cargado. Si no aumentó todo, destildá los que quedan igual.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <span className="silencio" style={{ flex: 1 }} aria-live="polite">
@@ -679,6 +688,11 @@ function DetalleProveedor({
               </li>
             ))}
           </ul>
+          {esAumentoGrande(leerNumero(porcentaje)) && (
+            <div className="aviso aviso-error" role="alert">
+              {avisoDeAumentoGrande(leerNumero(porcentaje)!)}
+            </div>
+          )}
           <div className="grilla grilla-2">
             <div className="campo">
               <label htmlFor="pct">Aumento (%)</label>
