@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  avisoDeAumentoGrande,
   costoAumentado,
+  esAumentoGrande,
   motivoDelAumento,
   productosElegidos,
   textoDeConfirmacionAumento,
@@ -35,6 +37,20 @@ describe('aumentar los costos solo a los productos elegidos (28/11)', () => {
     expect(textoDeConfirmacionAumento('PROVEEDOR X', 10, conCosto, 3)).toMatch(/^Vas a aumentar el costo de los 3 productos de/)
     expect(textoDeConfirmacionAumento('PROVEEDOR X', 10, [p('A', 100)], 1)).toMatch(/^Vas a aumentar el costo de 1 producto de/)
     expect(textoDeConfirmacionAumento('PROVEEDOR X', -5, conCosto, 3)).toMatch(/^Vas a bajar el costo de los 3 productos de "PROVEEDOR X" un 5%/)
+  })
+
+  it('un porcentaje grande se avisa fuerte: cambia el costo, no el precio de venta (COD-035)', () => {
+    expect(esAumentoGrande(50)).toBe(false)
+    expect(esAumentoGrande(51)).toBe(true)
+    expect(esAumentoGrande(-60)).toBe(true)
+    expect(esAumentoGrande(8)).toBe(false)
+    expect(esAumentoGrande(null)).toBe(false)
+    expect(avisoDeAumentoGrande(165)).toBe(
+      'Ojo: un 165% cambia el COSTO que te cobra el proveedor, no el precio de venta. Para subir los precios de venta, usá «Actualizar precios de venta por rentabilidad», en Productos.',
+    )
+    const grande = textoDeConfirmacionAumento('PROVEEDOR X', 165, conCosto, 3)
+    expect(grande.startsWith(`⚠ ${avisoDeAumentoGrande(165)}\n\n¿Seguro que es el costo lo que querés cambiar?\n\nVas a aumentar`)).toBe(true)
+    expect(textoDeConfirmacionAumento('PROVEEDOR X', 10, conCosto, 3)).not.toContain('⚠')
   })
 
   it('en el historial queda como un aumento, y si fue a una parte dice a cuántos', () => {
