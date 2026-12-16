@@ -3599,6 +3599,37 @@ corrección (12 mates en vez de 10 con 3 ya vendidos: el stock pasa de 7 a 9; la
 su costo cambia; la cuenta pasa al monto nuevo), el motivo obligatorio y sacar un producto ya
 vendido (avisa el stock negativo y guarda). Montos inventados.
 
+## Precios de venta por rentabilidad, de una vez (16/12)
+
+Pedido de Emmanuel y Sandra (Bandeja Code, COD-035, con el OK del Cowork del 16/12): los dueños
+fijaron una rentabilidad objetivo para el catálogo, y la rentabilidad y el precio se cambiaban
+producto por producto.
+
+- **Productos → «📈 Actualizar precios de venta por rentabilidad»** (`/precios-por-rentabilidad`,
+  `src/paginas/PreciosPorRentabilidad.tsx`, la cuenta en `src/lib/preciosPorRentabilidad.ts`): se
+  escribe la rentabilidad en % (el número no está en el código: es un margen del negocio) y se eligen
+  los productos, todos o los de un proveedor, con casillas.
+- El precio nuevo es el **sugerido de siempre** (`precioSugerido`): costo × (1 + rentabilidad) + la
+  bolsa **sin margen** (COD-001, opción B), redondeado para arriba a la centena.
+- Antes de tocar nada muestra la lista: precio de hoy → nuevo, cuántos suben, cuántos quedarían más
+  baratos y cuántos quedan afuera. **De entrada solo sube**; bajar es con «También bajar».
+- **Quedan afuera** y se listan aparte: sin costo, costo viejo (`costoDesactualizado`, más de seis
+  meses), descontinuados y archivados (o inactivos).
+- **Aplicarla lo hace un dueño** (no la encargada ni quien solo mira): pregunta con los números y un
+  ejemplo, y queda en el historial con un solo motivo («Rentabilidad N%: tantos productos»).
+  `db/preciosPorRentabilidad.ts` vuelve a calcular cada precio con el producto como está en ese
+  momento. Al terminar recuerda exportar y publicar el catálogo público, que no se actualiza solo.
+- **«Aumentar los costos de este proveedor»** ahora dice que cambia el costo y no el precio, y con
+  más de 50% avisa en rojo y en la pregunta (`esAumentoGrande`). Sandra había puesto +165% ahí
+  creyendo que era el aumento de precios.
+
+Usarla sobre los precios de verdad es un cambio masivo: lo hace un dueño con el OK de Emmanuel en la
+conversación de Code, después de que Sandra mire la lista (ver «Próximos pasos»).
+
+Probado: 10 pruebas (rotas a propósito de 17 maneras, las 17 en rojo; una primera versión de una
+rotura no cambiaba nada y se reemplazó) y en el navegador con `pruebas/e2e/precios-rentabilidad.cjs`.
+Montos y porcentajes inventados.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4709,6 +4740,11 @@ sigue.
       en Ajustes → «Cuentas del negocio» → «+ Banco». Desde ese momento se puede elegir en la Caja
       al cobrar con QR o transferencia. Si los QR ya cobrados en el Macro quedaron en otra cuenta,
       se corrigen de a uno en «Ventas del turno».
+- [ ] **Aplicar la rentabilidad nueva a los precios** (COD-035, con la versión del 16/12
+      publicada): Sandra mira la lista en Productos → «📈 Actualizar precios de venta por
+      rentabilidad» (los que suben, los que quedarían más baratos y los que quedan afuera, sobre todo
+      los de costo viejo). Con el OK de Emmanuel en la conversación de Code, la aplica un dueño.
+      Después, exportar y publicar el catálogo público.
 - [ ] **La semana de sueldo transferida el sábado 13/12** (COD-031): si todavía no está cargada,
       va en Gastos → «+ Cargar gasto» con la fecha de ese día, SUELDOS, la persona y la cuenta,
       porque ese turno ya cerró. «Pago por transferencia» en Egresos es para lo que se paga con el

@@ -350,6 +350,12 @@ export default function Productos() {
             justamente la unica que no podia mandar el catalogo. */}
         <CompartirCatalogo chico />
       </div>
+      {/* Los precios de venta de muchos productos de una (16/12, COD-035). */}
+      {esOwner && (
+        <Link className="boton-chico" to="/precios-por-rentabilidad" style={{ display: 'inline-block', marginBottom: 10 }}>
+          📈 Actualizar precios de venta por rentabilidad
+        </Link>
+      )}
 
       <div className="tarjeta">
         <input

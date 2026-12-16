@@ -10,6 +10,25 @@ import { plata } from './formato'
  * historial dicen cuántos se tocan de cuántos.
  */
 
+/**
+ * Desde qué porcentaje el aumento se avisa fuerte (16/12, COD-035). Sandra
+ * puso +165% acá creyendo que subía los precios de venta, y subió el COSTO
+ * de 13 productos. Un aumento de lista de un proveedor rara vez pasa del 50%.
+ */
+export const AUMENTO_GRANDE = 50
+
+export function esAumentoGrande(porcentaje: number | null | undefined): boolean {
+  return porcentaje != null && Math.abs(porcentaje) > AUMENTO_GRANDE
+}
+
+/** Lo que se avisa con un porcentaje grande: es el costo, no el precio de venta. */
+export function avisoDeAumentoGrande(porcentaje: number): string {
+  return (
+    `Ojo: un ${Math.abs(porcentaje)}% cambia el COSTO que te cobra el proveedor, no el precio de venta. ` +
+    'Para subir los precios de venta, usá «Actualizar precios de venta por rentabilidad», en Productos.'
+  )
+}
+
 /** El costo nuevo, redondeado a centavos. */
 export function costoAumentado(costo: number, porcentaje: number): number {
   return Math.round(costo * (1 + porcentaje / 100) * 100) / 100
@@ -36,6 +55,7 @@ export function textoDeConfirmacionAumento(
         : `el costo de los ${elegidos.length} productos`
       : `el costo de ${elegidos.length} de los ${conCosto} productos (los que dejaste marcados)`
   return [
+    ...(esAumentoGrande(porcentaje) ? [`⚠ ${avisoDeAumentoGrande(porcentaje)}`, '', '¿Seguro que es el costo lo que querés cambiar?', ''] : []),
     `Vas a ${verbo} ${cuantos} de "${proveedor}" un ${Math.abs(porcentaje)}%.`,
     '',
     `Por ejemplo, ${caro.descripcion}: de ${plata(caro.precioCompra!)} a ${plata(costoAumentado(caro.precioCompra!, porcentaje))}.`,

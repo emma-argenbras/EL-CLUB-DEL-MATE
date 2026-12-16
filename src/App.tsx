@@ -42,6 +42,7 @@ import Vencimientos from './paginas/Vencimientos'
 import Pedidos from './paginas/Pedidos'
 import Sueldos from './paginas/Sueldos'
 import MiSueldo from './paginas/MiSueldo'
+import PreciosPorRentabilidad from './paginas/PreciosPorRentabilidad'
 import Notificaciones from './componentes/Notificaciones'
 import ActualizarApp, { BotonActualizarApp } from './componentes/ActualizarApp'
 import PantallaLogin, { PantallaDesactivada, PantallaSinPerfil } from './componentes/PantallaLogin'
@@ -406,6 +407,10 @@ export default function App() {
           <Route
             path="/revision-proveedores"
             element={alMando ? <RevisionProveedores /> : <Navigate to="/caja" replace />}
+          />
+          <Route
+            path="/precios-por-rentabilidad"
+            element={alMando && puedeVer('productos') ? <PreciosPorRentabilidad /> : <Navigate to="/mi-actividad" replace />}
           />
           <Route
             path="/historial"
