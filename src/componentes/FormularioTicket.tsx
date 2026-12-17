@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, MEDIOS_PAGO, type Jornada, type MedioPago, type Producto } from '../db/db'
 import {
@@ -20,7 +20,6 @@ import {
   pideDescripcionAlVender,
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
-import MasVendidos from './MasVendidos'
 import CampoPlata from './CampoPlata'
 import { cuentaParaGuardar } from '../lib/cuentaDelCobro'
 import { useCuentas } from '../lib/useCuentas'
@@ -86,6 +85,7 @@ export default function FormularioTicket({
   onCancelar,
   enColumnas = false,
   onCambio,
+  deAfuera = null,
 }: {
   jornada: Jornada
   inicial?: InicioTicket | null
@@ -93,12 +93,20 @@ export default function FormularioTicket({
   onCancelar: () => void
   /**
    * La caja de la compu (opcion B, 06/11): buscar, el ticket y el cobro en
-   * tres columnas, con lo mas vendido a un toque. En el celular, una
-   * columna, como siempre.
+   * tres columnas. Lo mas vendido esta abajo de las ventas del turno
+   * (COD-044) y llega por `deAfuera`. En el celular, una columna, como
+   * siempre.
    */
   enColumnas?: boolean
   /** En la compu, el boton para pasar a un cambio de producto. */
   onCambio?: () => void
+  /**
+   * Un producto elegido fuera del formulario: en la compu, en «Lo más
+   * vendido de la semana», que está abajo de las ventas del turno (17/12,
+   * COD-044). Cada vez distinta suma uno al ticket. La que ya estaba al
+   * armarse el formulario no se suma: es de un ticket anterior.
+   */
+  deAfuera?: { producto: Producto; vez: number } | null
 }) {
   // La lista de planes de Ajustes, al día (COD-007).
   usePlanesDeTarjeta()
@@ -185,6 +193,15 @@ export default function FormularioTicket({
       },
     ])
   }
+
+  const vezAplicada = useRef(deAfuera?.vez ?? 0)
+  const agregarDeAfuera = useRef(agregar)
+  agregarDeAfuera.current = agregar
+  useEffect(() => {
+    if (!deAfuera || deAfuera.vez === vezAplicada.current) return
+    vezAplicada.current = deAfuera.vez
+    agregarDeAfuera.current(deAfuera.producto)
+  }, [deAfuera])
 
   function cambiarLinea(k: number, cambios: Partial<Linea>) {
     setLineas((ls) => ls.map((l) => (l.clave === k ? { ...l, ...cambios } : l)))
@@ -408,7 +425,6 @@ export default function FormularioTicket({
               )}
             </div>
             <BuscadorProducto onElegir={agregar} autoFoco />
-            <MasVendidos onElegir={agregar} />
           </section>
 
           <section className="tarjeta caja-columna" aria-label="Ticket">

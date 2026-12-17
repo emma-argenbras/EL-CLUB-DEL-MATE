@@ -3641,6 +3641,26 @@ Probado: en el navegador con `pruebas/e2e/pantallas-aparte.cjs`:
 - con el archivo de Pedidos bloqueado, aparece el aviso y el Historial abre después;
 - sin `PantallaQueNoCarga`, la misma prueba deja la app en blanco, también en las otras pantallas.
 
+## «Lo más vendido» va abajo de las ventas del turno (17/12)
+
+Pedido de Sandra (Bandeja Code, COD-044): en la caja de la compu, «Lo más vendido de la semana»
+estaba en la columna «Buscar producto», que quedaba larga y empujaba hacia abajo las ventas del
+turno. Ahora va en su propia tarjeta, abajo de la tabla «Ventas del turno»: arriba queda lo directo
+de la caja (el resumen, buscar, el ticket, el cobro) y lo que se va vendiendo. En el celular no
+estaba y no cambia nada.
+
+Sigue siendo a un toque: `MasVendidos` le pasa el producto a `FormularioTicket` por `deAfuera`
+(`{ producto, vez }`), que lo suma igual que el buscador, y la pantalla sube al ticket. La vez que
+ya estaba cuando el formulario se arma no se suma: si no, después de registrar, el ticket nuevo
+arrancaría con el último producto tocado. Con un cambio de producto en curso, o con el turno
+cerrado, no se muestra. Sin ventas en la semana, tampoco: no queda una tarjeta vacía.
+
+Probado en el navegador, a 1280, con `pruebas/e2e/mas-vendidos-abajo.cjs`. El orden de arriba a
+abajo es buscar, ventas del turno y lo más vendido. Tocar dos veces uno y una vez otro deja 2 y 1
+en el ticket, y así llegan al servidor. El ticket nuevo arranca vacío, y con un cambio en curso no
+se ve. La prueba se rompió a propósito de 2 maneras y las 2 se vieron: el ticket nuevo arrancaba con
+el último producto tocado, y el orden cambiaba si lo más vendido volvía arriba.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
