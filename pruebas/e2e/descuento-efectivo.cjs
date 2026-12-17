@@ -82,7 +82,16 @@ const hoy = A.dia(0)
 
   console.log('\nen el servidor:\n  ' + (await ventasDe()).sort().join('\n  '))
 
-  // 6) Reportes.
+  // 6) Un cambio en la compu: trae M2 y se lleva M1, paga la diferencia en efectivo.
+  await s.goto(A.URL + '#/caja'); await s.waitForTimeout(2000)
+  await s.locator('button', { hasText: '↔ Cambio de producto' }).click(); await s.waitForTimeout(600)
+  const buscadores = s.locator('input[placeholder="Código o nombre del producto…"]')
+  await buscadores.first().fill('M2'); await s.waitForTimeout(400); await buscadores.first().press('Enter'); await s.waitForTimeout(500)
+  await buscadores.first().fill('M1'); await s.waitForTimeout(400); await buscadores.first().press('Enter'); await s.waitForTimeout(500)
+  console.log('cambio:', await A.texto(s.locator('.aviso', { hasText: 'diferencia' }).first()), '·', await A.texto(s.locator('[aria-label="Descuento del cambio"]')).catch(() => '(sin descuento a la vista)'))
+  await s.screenshot({ path: `${CAP}/descuento-cambio.png`, fullPage: true })
+
+  // 7) Reportes.
   await s.goto(A.URL + '#/reportes'); await s.waitForTimeout(2500)
   console.log('reportes:', await s.locator('[aria-label="Descuento por pago en efectivo"]').innerText().then((t) => t.replace(/\n/g, ' ')).catch(() => '(no aparece)'))
   await b.close()
