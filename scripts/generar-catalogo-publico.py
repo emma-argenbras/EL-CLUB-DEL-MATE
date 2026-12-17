@@ -29,6 +29,7 @@ import json
 import re
 import sys
 import unicodedata
+from datetime import date
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -75,8 +76,9 @@ def main():
     # Alfabetico, que es como se busca con el ojo cuando no se usa el buscador.
     publicos.sort(key=lambda x: x["b"])
 
+    # Con la fecha de los precios, que la pagina muestra (16/12, COD-043).
     DESTINO.write_text(
-        json.dumps(publicos, ensure_ascii=False, separators=(",", ":")),
+        json.dumps({"fecha": date.today().isoformat(), "productos": publicos}, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
 

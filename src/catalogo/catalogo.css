@@ -127,6 +127,13 @@ body {
   margin: 6px 2px 14px;
 }
 
+/* De cuándo son los precios (16/12, COD-043), arriba del conteo. */
+.fecha-precios {
+  color: var(--tinta);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
 /* ---------- productos ---------- */
 
 .grilla {
