@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useUnaVez } from '../lib/unaVez'
 import { useCambiosSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -941,6 +942,8 @@ function CuentaCorriente({
 /* ------------------------------------------------------------------ */
 
 function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir: () => void }) {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const cuentas = useCuentas()
   const sesion = useSesion()
   const [fecha, setFecha] = useState(hoyISO())
@@ -1087,8 +1090,8 @@ function FormularioPago({ proveedor, onSalir }: { proveedor: Proveedor; onSalir:
 
       <div className="botonera">
         <button onClick={onSalir}>Cancelar</button>
-        <button className="boton-principal" onClick={guardar}>
-          Guardar pago
+        <button className="boton-principal" onClick={() => void unaVez.correr(guardar)} disabled={unaVez.guardando}>
+          {unaVez.guardando ? 'Guardando…' : 'Guardar pago'}
         </button>
       </div>
     </div>

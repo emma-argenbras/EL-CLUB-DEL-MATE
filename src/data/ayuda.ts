@@ -956,6 +956,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'proveedores',
   },
   {
+    id: 'doble-toque',
+    categoria: 'Caja',
+    pregunta: 'Toqué dos veces «Agregar» (o «Guardar»). ¿Se cargó dos veces?',
+    respuesta:
+      'No. Desde el 17/12, los botones que guardan plata dejan pasar un solo toque: mientras guarda, el botón dice «Guardando…» y no se puede volver a tocar. Vale para la venta de la Caja, los egresos y el pase a caja grande del turno, los gastos, «Guardar pago» de un proveedor, pagar un vencimiento y el conteo y los pases de la caja grande.\n\nSi un gasto no se guarda, la pantalla dice qué falta (el concepto o el monto).\n\nSi aun así ves algo repetido, borrá el que sobra: queda en el historial.',
+    palabrasClave: ['dos veces', 'doble', 'repetida', 'se cargo dos veces', 'guardando', 'toque dos veces', 'doble click'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'ingreso-que-no-toca',
     categoria: 'Proveedores',
     pregunta: 'Al guardar un ingreso dice «Lo que no se tocó». ¿Qué significa?',

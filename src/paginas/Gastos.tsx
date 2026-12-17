@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useUnaVez } from '../lib/unaVez'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando, puedeVerSueldos } from '../sync/permisos'
@@ -410,6 +411,8 @@ function FormularioGasto({
   personas: PersonaConSueldo[]
   onSalir: () => void
 }) {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const cuentas = useCuentas()
   const activas = personasParaSueldo(personas)
   const duenos = duenosParaRetiro(personas)
@@ -455,7 +458,9 @@ function FormularioGasto({
       onSalir()
       return
     }
-    if (!valor || valor <= 0 || !concepto.trim()) return
+    // Antes no decía nada (COD-046): «Guardar» no hacía nada y no se sabía por qué.
+    if (!concepto.trim()) return setFalta('Falta el concepto.')
+    if (!valor || valor <= 0) return setFalta('Falta el monto.')
     const registro: Movimiento = {
       id: nuevoId(),
       fecha,
@@ -647,8 +652,8 @@ function FormularioGasto({
       {falta && <div className="aviso aviso-error">{falta}</div>}
       <div className="botonera">
         <button onClick={onSalir}>Cancelar</button>
-        <button className="boton-principal" onClick={guardar}>
-          Guardar
+        <button className="boton-principal" onClick={() => void unaVez.correr(guardar)} disabled={unaVez.guardando}>
+          {unaVez.guardando ? 'Guardando…' : 'Guardar'}
         </button>
       </div>
     </div>

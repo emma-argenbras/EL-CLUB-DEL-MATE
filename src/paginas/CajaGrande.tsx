@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useUnaVez } from '../lib/unaVez'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, nuevoId, type Arqueo, type CuentaDePago } from '../db/db'
 import { CUENTAS_FIJAS, cuentasParaElegir } from '../lib/cuentas'
@@ -22,6 +23,8 @@ import CampoPlata from '../componentes/CampoPlata'
  * diferencia entre lo contado y lo esperado dice si falta anotar algo.
  */
 export default function CajaGrande() {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const cuentas = useCuentas()
   const titularDe = (id: string) => cuentas.todas.find((c) => c.id === id)?.titular ?? null
   const sesion = useSesion()
@@ -179,8 +182,8 @@ export default function CajaGrande() {
                   <label htmlFor="nota-cg">Nota (opcional)</label>
                   <input id="nota-cg" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Por ejemplo: faltaba anotar el pago del alquiler" />
                 </div>
-                <button className="boton-principal" onClick={() => void guardarConteo()} disabled={contado <= 0}>
-                  Guardar el conteo
+                <button className="boton-principal" onClick={() => void unaVez.correr(guardarConteo)} disabled={unaVez.guardando || contado <= 0}>
+                  {unaVez.guardando ? 'Guardando…' : 'Guardar el conteo'}
                 </button>
               </>
             )}
@@ -217,8 +220,8 @@ export default function CajaGrande() {
               <CampoPlata id="monto-pase" value={monto} onChange={setMonto} placeholder="0" />
             </div>
           </div>
-          <button className="boton-principal" onClick={() => void guardarPase()} disabled={(leerNumero(monto) ?? 0) <= 0}>
-            Anotar
+          <button className="boton-principal" onClick={() => void unaVez.correr(guardarPase)} disabled={unaVez.guardando || (leerNumero(monto) ?? 0) <= 0}>
+            {unaVez.guardando ? 'Guardando…' : 'Anotar'}
           </button>
           <p className="silencio" style={{ marginBottom: 0 }}>
             No es un gasto: la plata sigue siendo del negocio, solo cambia de lugar. Los pases desde el
