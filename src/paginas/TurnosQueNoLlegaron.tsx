@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
-import { leerTurnosParaRearmar, rearmarTurnos } from '../db/rearmarTurnos'
+import { leerTurnosParaRearmar, pasarAlTurnoDelServidor, rearmarTurnos } from '../db/rearmarTurnos'
+import { db } from '../db/db'
+import { useSesion } from '../sync/useSesion'
+import { esDueno, soloMira } from '../sync/permisos'
 import { totalArqueo } from '../lib/calculos'
 import { fechaLinda, hoyISO, plata } from '../lib/formato'
-import { MOTIVO_REARMADO, nombreDelTurno, saleDe, textoDeConfirmacion, type TurnoParaRearmar } from '../lib/rearmarTurnos'
+import { MOTIVO_REARMADO, motivoDelPase, nombreDelTurno, preguntaDelPase, saleDe, textoDeConfirmacion, type TurnoParaRearmar } from '../lib/rearmarTurnos'
 
 /**
  * Los turnos que tienen ventas pero no están en el servidor, con todo lo
@@ -21,6 +24,9 @@ export default function TurnosQueNoLlegaron() {
   const [noSePudoMirar, setNoSePudoMirar] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
+  // Pasar las ventas al turno que ya está en el servidor (COD-049): solo un dueño.
+  const sesion = useSesion()
+  const puedePasar = esDueno(sesion.perfil) && !soloMira(sesion.perfil)
 
   useEffect(() => {
     let vigente = true
@@ -41,6 +47,26 @@ export default function TurnosQueNoLlegaron() {
   }
   if (!turnos || (turnos.length === 0 && !mensaje)) return null
   const listos = turnos.filter((t) => !t.problema)
+
+  async function pasar(t: TurnoParaRearmar) {
+    if (!turnos || !t.turnoDelServidor) return
+    const destino = (await db.jornadas.get(t.turnoDelServidor)) ?? null
+    if (!confirm(preguntaDelPase(t, destino))) return
+    setTrabajando(true)
+    setMensaje(null)
+    try {
+      const r = await pasarAlTurnoDelServidor(t)
+      setTurnos(turnos.filter((x) => x.id !== t.id))
+      setMensaje({
+        ok: true,
+        texto: `Listo: ${r.ventas === 1 ? 'pasó 1 venta' : `pasaron ${r.ventas} ventas`}${r.movimientos > 0 ? ` y ${r.movimientos} ${r.movimientos === 1 ? 'egreso' : 'egresos'}` : ''} al turno que ya estaba en el servidor. Queda en el historial con el motivo «${motivoDelPase(t)}».`,
+      })
+    } catch (e) {
+      setMensaje({ ok: false, texto: `No se pudo: ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setTrabajando(false)
+    }
+  }
 
   async function rearmar() {
     if (!turnos || listos.length === 0) return
@@ -80,7 +106,12 @@ export default function TurnosQueNoLlegaron() {
           </p>
           <ul className="lista">
             {turnos.map((t) => (
-              <Renglon key={t.id} t={t} />
+              <Renglon
+                key={t.id}
+                t={t}
+                onPasar={puedePasar && t.turnoDelServidor ? () => void pasar(t) : undefined}
+                trabajando={trabajando}
+              />
             ))}
           </ul>
           {listos.length > 0 ? (
@@ -89,7 +120,10 @@ export default function TurnosQueNoLlegaron() {
             </button>
           ) : (
             <p className="silencio" style={{ marginBottom: 0 }}>
-              Ninguno se puede rearmar solo: hace falta mirarlo con Claude.
+              Ninguno se puede rearmar solo
+              {turnos.some((t) => t.turnoDelServidor)
+                ? '. Los que ya tienen su turno en el servidor se pasan a ese con su botón; los demás hay que mirarlos con Claude.'
+                : ': hace falta mirarlo con Claude.'}
             </p>
           )}
         </>
@@ -98,7 +132,7 @@ export default function TurnosQueNoLlegaron() {
   )
 }
 
-function Renglon({ t }: { t: TurnoParaRearmar }) {
+function Renglon({ t, onPasar, trabajando }: { t: TurnoParaRearmar; onPasar?: () => void; trabajando?: boolean }) {
   return (
     <li className="item" style={{ display: 'block' }}>
       <div className="item-titulo">
@@ -116,9 +150,16 @@ function Renglon({ t }: { t: TurnoParaRearmar }) {
         <div className="item-sub">En el servidor está a medias: se completa ese mismo.</div>
       )}
       {t.problema ? (
-        <div className="aviso aviso-error" style={{ marginTop: 6 }}>
-          {t.problema} Este no se rearma.
-        </div>
+        <>
+          <div className="aviso aviso-error" style={{ marginTop: 6 }}>
+            {t.problema} Este no se rearma.
+          </div>
+          {onPasar && (
+            <button className="boton-chico" style={{ marginTop: 6 }} disabled={trabajando} onClick={onPasar}>
+              Pasar {t.ventas === 1 ? 'esta venta' : `estas ${t.ventas} ventas`} al turno que ya está en el servidor
+            </button>
+          )}
+        </>
       ) : (
         <>
           <div className="item-sub">

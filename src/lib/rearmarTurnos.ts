@@ -1,6 +1,6 @@
 import type { Arqueo, EntradaHistorial, Jornada, Movimiento, SolicitudCierre, Turno, Venta } from '../db/db'
 import { resumirJornada, totalArqueo } from './calculos'
-import { fechaLinda, hora24 } from './formato'
+import { fechaLinda, hora24, plata } from './formato'
 import { HORA_CAMBIO_DE_TURNO } from './turnoSegunHora'
 
 /**
@@ -106,6 +106,11 @@ export interface TurnoParaRearmar {
   engancha: { con: string; abrio: number; cerro: number; igual: boolean } | null
   /** Por qué no se puede rearmar; null si se puede. */
   problema: string | null
+  /**
+   * Si ya hay en el servidor un turno de esa fecha y horario: su id. Sus
+   * ventas no se rearman en otro turno, se pasan a ese (17/12, COD-049).
+   */
+  turnoDelServidor?: string | null
 }
 
 const COMO_DICE_EL_HISTORIAL = /^Turno del (\d{4}-\d{2}-\d{2}) a la (mañana|tarde)$/
@@ -434,6 +439,7 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     const repetido = ocupados.get(orden(t))
     if (repetido) {
       t.problema = `Ya hay un turno del ${elTurno(t.fecha, t.turno)} en el servidor: sus ventas habría que pasarlas a ese, no armar otro.`
+      t.turnoDelServidor = repetido.id
       continue
     }
     const pos = cadena.findIndex((e) => e.rearmado === t)
@@ -527,3 +533,26 @@ export function textoDeConfirmacion(turnos: TurnoParaRearmar[]): string {
     `Las ventas y los egresos no se tocan. Queda en el historial con el motivo «${MOTIVO_REARMADO}». ¿Seguir?`
   )
 }
+
+/** El motivo con que queda en el historial pasar las ventas al turno que ya está en el servidor (COD-049). */
+export function motivoDelPase(t: Pick<TurnoParaRearmar, 'fecha' | 'turno'>): string {
+  return `Ventas del turno que no llegó (${elTurno(t.fecha, t.turno)}) pasadas al turno que ya está en el servidor`
+}
+
+/** La pregunta antes de pasarlas: cuántas, a qué turno, y qué cambia en su cierre. */
+export function preguntaDelPase(
+  t: Pick<TurnoParaRearmar, 'fecha' | 'turno' | 'ventas' | 'totalVendido' | 'efectivo' | 'egresos'>,
+  destino: { estado: string } | null,
+): string {
+  const cuantas = t.ventas === 1 ? '1 venta' : `${t.ventas} ventas`
+  const egresos = t.egresos > 0 ? ` y sus egresos (${plata(t.egresos)})` : ''
+  const cierre =
+    destino?.estado === 'cerrado'
+      ? `Ese turno ya está cerrado: lo que tendría que haber dado sube ${plata(t.efectivo)} (lo cobrado en efectivo en estas ventas), así que su diferencia de caja se vuelve a calcular. Si esa plata ya estaba en el cajón cuando se contó, la diferencia mejora.`
+      : 'Ese turno sigue abierto: su efectivo esperado suma lo de estas ventas.'
+  return (
+    `Vas a pasar ${cuantas} por ${plata(t.totalVendido)}${egresos} al turno del ${elTurno(t.fecha, t.turno)} que ya está en el servidor.\n\n` +
+    `${cierre}\n\nNo se crea ningún turno nuevo. Queda en el historial con el motivo «${motivoDelPase(t)}». ¿Pasarlas?`
+  )
+}
+

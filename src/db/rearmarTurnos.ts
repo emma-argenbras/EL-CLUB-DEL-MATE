@@ -6,6 +6,7 @@ import {
   turnosParaRearmar,
   type DatosParaRearmar,
   type TurnoParaRearmar,
+  motivoDelPase,
 } from '../lib/rearmarTurnos'
 import { hoyISO } from '../lib/formato'
 import { nubeConfigurada } from '../sync/config'
@@ -74,3 +75,33 @@ export async function rearmarTurnos(turnos: TurnoParaRearmar[], hoy: string): Pr
     }),
   )
 }
+
+/**
+ * Pasa las ventas y los egresos de un turno que no llegó al turno de esa
+ * misma fecha y horario que ya está en el servidor (17/12, COD-049). No se
+ * crea ningún turno: sus ventas quedan en el que ya existe. Escribe en
+ * varias ventas: la pantalla pregunta antes con cuántas, y queda en el
+ * historial con el motivo. Si ese turno está cerrado, su cierre se vuelve a
+ * calcular con estas ventas.
+ */
+export async function pasarAlTurnoDelServidor(
+  t: Pick<TurnoParaRearmar, 'id' | 'fecha' | 'turno' | 'turnoDelServidor'>,
+): Promise<{ ventas: number; movimientos: number }> {
+  const destino = t.turnoDelServidor
+  if (!destino) throw new Error('Este turno no tiene uno igual en el servidor.')
+  return conMotivo(motivoDelPase(t), () =>
+    db.transaction('rw', db.ventas, db.movimientos, db.jornadas, async () => {
+      const elDelServidor = await db.jornadas.get(destino)
+      if (!elDelServidor) throw new Error('Este aparato todavía no tiene el turno del servidor. Esperá a que termine de sincronizar.')
+      if (elDelServidor.fecha !== t.fecha || elDelServidor.turno !== t.turno) {
+        throw new Error('El turno del servidor no es del mismo día y horario: no se pasa nada.')
+      }
+      const ventas = await db.ventas.where('jornadaId').equals(t.id).toArray()
+      const movimientos = await db.movimientos.where('jornadaId').equals(t.id).toArray()
+      for (const v of ventas) await db.ventas.update(v.id, { jornadaId: destino })
+      for (const m of movimientos) await db.movimientos.update(m.id, { jornadaId: destino })
+      return { ventas: ventas.length, movimientos: movimientos.length }
+    }),
+  )
+}
+
