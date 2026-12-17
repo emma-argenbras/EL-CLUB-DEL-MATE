@@ -92,6 +92,14 @@ export const AYUDA: EntradaAyuda[] = [
     palabrasClave: ['version nueva', 'cartel', 'aviso', 'actualizacion'],
   },
   {
+    id: 'pantalla-no-abre',
+    categoria: 'Primeros pasos',
+    pregunta: 'Me apareció «No se pudo abrir esta pantalla». ¿Qué hago?',
+    respuesta:
+      'Tocá «Recargar». Lo que ya estaba guardado no se pierde.\n\nDesde el 16/12 las pantallas que no se usan al vender (Reportes, Ajustes, el Historial, los Sueldos, la Ayuda, las revisiones y otras) se cargan aparte, la primera vez que se abren: así la app abre más rápido. Mientras llega se ve «Abriendo…» un momento. Quedan guardadas en el aparato para andar sin conexión.\n\nEl cartel aparece si esa pantalla no pudo llegar. Pasa sobre todo si se publicó una versión nueva mientras la app estaba abierta. También si algo de la pantalla falló. Las demás pantallas siguen andando, y «Ir al Panel» te saca de ahí. Si después de recargar vuelve a pasar, avisale a Emmanuel.',
+    palabrasClave: ['no se pudo abrir', 'pantalla en blanco', 'abriendo', 'recargar', 'no carga'],
+  },
+  {
     id: 'buscar-actualizacion',
     categoria: 'Primeros pasos',
     pregunta: '¿Cómo busco si hay una versión nueva, sin esperar a que avise sola?',

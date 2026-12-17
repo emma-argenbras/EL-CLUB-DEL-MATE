@@ -3811,6 +3811,36 @@ Probado: `npm test` (en UTC y en hora de Córdoba), `tsc`, `build`, `test:reglas
 historial) y `turno-de-ahora` (Caja, turnos y el cambio de día). Contando las de desarrollo,
 `npm audit` pasó de 57 a 54.
 
+## Las pantallas que no se usan al vender se cargan aparte (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-039, segunda parte). El build avisaba que `app-*.js` pesaba
+1,7 MB en un solo archivo, y cada aparato lo leía entero al abrir.
+
+`src/App.tsx` carga con `lazy()` las pantallas que no se usan al vender: Reportes, «Cómo venimos»,
+Ajustes, el Historial, la Ayuda, Turnos del día, lo que no se subió, las revisiones (costos,
+proveedores, ventas sin código, recuperar productos, unir proveedores), Cuentas corrientes, la
+agenda de vencimientos, los pedidos, los sueldos, «Mi sueldo» y los precios por rentabilidad.
+Panel, Caja, Productos, Proveedores, Gastos, Caja grande, el ingreso de mercadería, «Mi día» y la
+consulta de precios siguen en el archivo principal.
+
+El principal pasó de 1.753 KB a 1.320 KB, y con gzip de 483 KB a 359 KB.
+
+Cada pantalla aparte es un archivo propio, y el service worker los guarda todos al instalarse (el
+`globPatterns` de `vite.config.ts` ya tomaba cualquier `.js`). Sin conexión se abren igual, aunque
+nunca se hayan abierto en ese aparato. Mientras llega una se ve «Abriendo…».
+
+Si el archivo de una no llega, `PantallaQueNoCarga` (`src/componentes/PantallaQueNoCarga.tsx`) avisa
+«No se pudo abrir esta pantalla», con «Recargar» e «Ir al Panel», en vez de dejar la app en blanco.
+Pasa si se publicó una versión nueva y el aparato tiene la vieja sin su service worker, o si falla
+algo de la pantalla. Se reinicia al ir a otra pantalla.
+
+Probado: en el navegador con `pruebas/e2e/pantallas-aparte.cjs`:
+
+- seis pantallas aparte abren y piden su archivo;
+- sin conexión y después de recargar, abre una que nunca se había abierto;
+- con el archivo de Pedidos bloqueado, aparece el aviso y el Historial abre después;
+- sin `PantallaQueNoCarga`, la misma prueba deja la app en blanco, también en las otras pantallas.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la

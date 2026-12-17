@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { aplicarPreciosNuevos, sembrarCatalogo } from './db/sembrar'
@@ -19,34 +19,42 @@ import Caja from './paginas/Caja'
 import Productos from './paginas/Productos'
 import Proveedores from './paginas/Proveedores'
 import Gastos from './paginas/Gastos'
-import Reportes from './paginas/Reportes'
 import MiActividad from './paginas/MiActividad'
-import Uso from './paginas/Uso'
-import Ajustes from './paginas/Ajustes'
-import Historial from './paginas/Historial'
-import Ayuda from './paginas/Ayuda'
 import ConsultaPrecios from './paginas/ConsultaPrecios'
-import RecuperarProductos from './paginas/RecuperarProductos'
-import RevisionCostos from './paginas/RevisionCostos'
-import VentasSinCodigo from './paginas/VentasSinCodigo'
-import UnirProveedores from './paginas/UnirProveedores'
-import CuentasCorrientes from './paginas/CuentasCorrientes'
-import RevisionProveedores from './paginas/RevisionProveedores'
-import TurnosDelDia from './paginas/TurnosDelDia'
 import Asistente from './paginas/Asistente'
 import { ASISTENTE_PRENDIDO } from './lib/asistente'
-import SinSubir from './paginas/SinSubir'
 import CajaGrande from './paginas/CajaGrande'
 import IngresoMercaderia from './paginas/IngresoMercaderia'
-import Vencimientos from './paginas/Vencimientos'
-import Pedidos from './paginas/Pedidos'
-import Sueldos from './paginas/Sueldos'
-import MiSueldo from './paginas/MiSueldo'
-import PreciosPorRentabilidad from './paginas/PreciosPorRentabilidad'
 import Notificaciones from './componentes/Notificaciones'
 import ActualizarApp, { BotonActualizarApp } from './componentes/ActualizarApp'
 import PantallaLogin, { PantallaDesactivada, PantallaSinPerfil } from './componentes/PantallaLogin'
 import Icono, { type NombreIcono } from './componentes/Icono'
+import { AbriendoPantalla, PantallaQueNoCarga } from './componentes/PantallaQueNoCarga'
+
+// Las pantallas que no se usan al vender se cargan aparte (16/12, COD-039):
+// el archivo principal pesaba 1,7 MB y cada aparato lo leía entero al abrir.
+// El service worker las guarda igual para andar sin conexión (ver
+// PantallaQueNoCarga). Panel, Caja, Productos, Proveedores, Gastos, Caja
+// grande, el ingreso de mercadería, «Mi día» y la consulta de precios
+// siguen en el principal: son las del día a día.
+const Reportes = lazy(() => import('./paginas/Reportes'))
+const Uso = lazy(() => import('./paginas/Uso'))
+const Ajustes = lazy(() => import('./paginas/Ajustes'))
+const Historial = lazy(() => import('./paginas/Historial'))
+const Ayuda = lazy(() => import('./paginas/Ayuda'))
+const RecuperarProductos = lazy(() => import('./paginas/RecuperarProductos'))
+const RevisionCostos = lazy(() => import('./paginas/RevisionCostos'))
+const VentasSinCodigo = lazy(() => import('./paginas/VentasSinCodigo'))
+const UnirProveedores = lazy(() => import('./paginas/UnirProveedores'))
+const CuentasCorrientes = lazy(() => import('./paginas/CuentasCorrientes'))
+const RevisionProveedores = lazy(() => import('./paginas/RevisionProveedores'))
+const TurnosDelDia = lazy(() => import('./paginas/TurnosDelDia'))
+const SinSubir = lazy(() => import('./paginas/SinSubir'))
+const Vencimientos = lazy(() => import('./paginas/Vencimientos'))
+const Pedidos = lazy(() => import('./paginas/Pedidos'))
+const Sueldos = lazy(() => import('./paginas/Sueldos'))
+const MiSueldo = lazy(() => import('./paginas/MiSueldo'))
+const PreciosPorRentabilidad = lazy(() => import('./paginas/PreciosPorRentabilidad'))
 
 // Cada seccion configurable (ver SECCIONES_CONFIGURABLES en db.ts) mas su
 // ruta e icono de menu. Un owner las ve todas siempre; a un empleado un
@@ -298,6 +306,8 @@ export default function App() {
       {error && <div className="aviso aviso-error">No se pudo cargar el catálogo: {error}</div>}
 
       <main className={anchoCompleto ? 'contenido contenido-ancho' : 'contenido'}>
+        <PantallaQueNoCarga key={ruta}>
+        <Suspense fallback={<AbriendoPantalla />}>
         {mira ? (
           <Routes>
             <Route path="/panel" element={<Panel />} />
@@ -421,6 +431,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/caja" replace />} />
         </Routes>
         )}
+        </Suspense>
+        </PantallaQueNoCarga>
       </main>
 
       <nav className="menu">
