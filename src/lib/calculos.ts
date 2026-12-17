@@ -146,7 +146,7 @@ export function resumirJornada(
 export function esCierreTardio(
   jornada: Pick<Jornada, 'fecha' | 'turno'>,
   turnosDelDia: Pick<Jornada, 'turno'>[],
-  hoy = new Date().toISOString().slice(0, 10),
+  hoy = hoyISO(),
 ): boolean {
   if (jornada.fecha < hoy) return true
   if (jornada.fecha > hoy) return false
@@ -532,7 +532,7 @@ export function resumirAnio(
   anio: string,
   ventas: Venta[],
   movimientos: Movimiento[],
-  hoy: string = new Date().toISOString().slice(0, 10),
+  hoy: string = hoyISO(),
 ): ResumenAnual {
   const ventasPorMes = new Map<string, Venta[]>()
   const movimientosPorMes = new Map<string, Movimiento[]>()

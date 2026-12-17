@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type AccionHistorial, type EntradaHistorial, type NombreTabla } from '../db/db'
-import { fechaLinda, haceCuanto } from '../lib/formato'
+import { fechaLinda, fechaLocalISO, haceCuanto } from '../lib/formato'
 import { comoSeLee, etiquetaCampo } from '../lib/historialLegible'
 import { ETIQUETA_ROL } from '../sync/permisos'
 
@@ -228,9 +228,9 @@ export default function Historial() {
             <div className="fila">
               <span className="fila-etiqueta">Entre</span>
               <span className="fila-valor">
-                {fechaLinda(new Date(resumen.desde).toISOString().slice(0, 10))}
+                {fechaLinda(fechaLocalISO(resumen.desde))}
                 {' y '}
-                {fechaLinda(new Date(resumen.hasta).toISOString().slice(0, 10))}
+                {fechaLinda(fechaLocalISO(resumen.hasta))}
               </span>
             </div>
             {resumen.porPersona.map(([nombre, cuenta]) => (

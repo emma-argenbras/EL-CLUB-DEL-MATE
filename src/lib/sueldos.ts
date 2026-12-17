@@ -137,7 +137,7 @@ export function esMes(texto: string): boolean {
 
 /** Un día que existe: '2026-02-30' no. */
 export function esDia(texto: string): boolean {
-  return DIA.test(texto) && fechaDe(texto).toISOString().slice(0, 10) === texto
+  return DIA.test(texto) && fechaDe(texto).toISOString().slice(0, 10) === texto // UTC a propósito: fechaDe usa Date.UTC
 }
 
 /**

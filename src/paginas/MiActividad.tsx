@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, esRecargo, productoVisible, type EntradaHistorial } from '../db/db'
 import { productosEditadosEnElMes } from '../lib/historialLegible'
-import { mesActualISO, mesLindo, numero } from '../lib/formato'
+import { fechaLocalISO, mesActualISO, mesLindo, numero } from '../lib/formato'
 import { useAuditoria } from '../lib/useAuditoria'
 import { estadoPermiso, pedirPermiso, recordarUrgentes } from '../lib/recordatorios'
 import ListaHallazgos from '../componentes/ListaHallazgos'
@@ -39,7 +39,7 @@ export default function MiActividad() {
       (p) =>
         p.creadoPor === email &&
         p.creadoEn &&
-        new Date(p.creadoEn).toISOString().slice(0, 7) === mes,
+        fechaLocalISO(p.creadoEn).slice(0, 7) === mes,
     ).length
   }, [productos, email, mes])
 

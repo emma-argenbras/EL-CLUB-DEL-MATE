@@ -5,7 +5,7 @@ import { comprasDeProducto, remarcar } from '../db/ingresoMercaderia'
 import { margenPorcentual, precioAtrasado } from '../lib/calculos'
 import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
 import { alcanzaPara, variacionDelCosto, ventasDelProducto } from '../lib/fichaProducto'
-import { fechaLinda, hoyISO, mesLindo, plata, porcentaje } from '../lib/formato'
+import { fechaLinda, fechaLocalISO, hoyISO, mesLindo, plata, porcentaje } from '../lib/formato'
 import { cambiosDelProducto, comoSeLee, etiquetaCampo } from '../lib/historialLegible'
 import { CompartirProducto } from './BotonWhatsApp'
 import Icono from './Icono'
@@ -210,7 +210,7 @@ export default function FichaProducto({
                 </div>
                 <div className="silencio">
                   {comoSeLee(h.valorAnterior, h.campo)} → {comoSeLee(h.valorNuevo, h.campo)} ·{' '}
-                  {fechaLinda(new Date(h.cuando).toISOString().slice(0, 10))}
+                  {fechaLinda(fechaLocalISO(h.cuando))}
                   {h.motivo ? ` · ${h.motivo}` : ''}
                 </div>
               </div>

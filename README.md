@@ -3430,6 +3430,30 @@ Probado: 10 pruebas (rotas a propósito de 17 maneras, las 17 en rojo; una prime
 rotura no cambiaba nada y se reemplazó) y en el navegador con `pruebas/e2e/precios-rentabilidad.cjs`.
 Montos y porcentajes inventados.
 
+## «Hoy» en la hora del local, no en UTC (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-036): varias partes sacaban la fecha con
+`toISOString().slice(0, 10)`, que es la fecha en **UTC**. En Argentina, desde las 21:00 ya es el
+día siguiente. Lo que pasaba:
+
+- **Cierre de la tarde después de las 21:00**: `esCierreTardio` tomaba «hoy» en UTC, así que el
+  turno de hoy parecía de ayer y a una empleada le pedía motivo y autorización.
+- **«Recordar mañana»** de un aviso, tocado a la noche, posponía hasta pasado mañana.
+- Fechas que se muestran (historial, ficha del producto, pedidos, solicitudes de borrado) y cuentas
+  por mes (Mi actividad) o desde una fecha (cierres pendientes) salían corridas un día.
+- Dos pruebas de `revisarCostos` fallaban de 21 a 24 con el huso de Argentina.
+
+Ahora `fechaLocalISO(instante)` (`src/lib/formato.ts`) da la fecha de un instante en la hora del
+aparato, `hoyISO()` la usa, y todo lo de arriba sale de ahí. Quedan dos `toISOString` que arman y
+leen la fecha en UTC a propósito (sumar días en el tablero, validar un día en sueldos), marcados
+«UTC a propósito».
+
+Probado: `src/lib/fechasLocales.test.ts` pone el reloj a las 21:30 de Argentina (el cierre de la
+tarde no pide permiso) y revisa que no vuelva a aparecer un `toISOString().slice(0, …)` sin esa
+marca; rota a propósito de 4 maneras, las 4 en rojo. Toda la suite pasa con el huso de Argentina a
+las 22:27. En el navegador, `pruebas/e2e/cierre-noche.cjs`: una empleada a las 21:30 ve «Cerrar
+turno»; con el valor viejo veía «Pedir autorización para cerrar».
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

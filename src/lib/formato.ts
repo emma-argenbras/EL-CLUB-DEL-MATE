@@ -42,12 +42,25 @@ export function numero(valor: number | null | undefined): string {
   return new Intl.NumberFormat('es-AR').format(valor)
 }
 
-/** Fecha de hoy en formato yyyy-mm-dd, en hora local (no UTC). */
-export function hoyISO(): string {
-  const d = new Date()
+/**
+ * Un instante (una fecha o los milisegundos de un `creadoEn`) como fecha
+ * yyyy-mm-dd en la hora del aparato, no en UTC (16/12, COD-036).
+ *
+ * `toISOString().slice(0, 10)` da la fecha en UTC: en Argentina, desde las
+ * 21:00 ya es el día siguiente. Por eso un cierre de la tarde a las 21:05
+ * salía como «cierre tardío» y un cambio hecho a las 21:30 figuraba con la
+ * fecha de mañana. Toda fecha de un instante sale de acá.
+ */
+export function fechaLocalISO(instante: Date | number): string {
+  const d = typeof instante === 'number' ? new Date(instante) : instante
   const mes = String(d.getMonth() + 1).padStart(2, '0')
   const dia = String(d.getDate()).padStart(2, '0')
   return `${d.getFullYear()}-${mes}-${dia}`
+}
+
+/** Fecha de hoy en formato yyyy-mm-dd, en hora local (no UTC). */
+export function hoyISO(): string {
+  return fechaLocalISO(new Date())
 }
 
 /** Mes actual en formato yyyy-mm. */
