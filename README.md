@@ -3778,6 +3778,39 @@ pasa a contar solo los que quedan, y la encargada no ve la herramienta.
 **Correrla con los datos reales necesita el OK de Emmanuel en la conversación de Code** (ver
 «Próximos pasos»).
 
+## Dependencias con avisos de seguridad (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-039). `npm audit --omit=dev` daba 9 avisos en lo que se
+publica. `npm audit fix` se cae en esta versión de npm (un error interno al armar el árbol,
+«reading 'edgesOut'»). Hace lo mismo `npm update` de esos paquetes, dentro de los rangos de
+`package.json`, y sin tocar `package.json`. Cambió solo `package-lock.json`:
+
+| Paquete | Antes | Ahora | Viene por |
+| --- | --- | --- | --- |
+| react-router, react-router-dom | 6.30.4 | 6.30.6 | la app |
+| @remix-run/router | 1.23.3 | 1.23.4 | react-router |
+| websocket-driver | 0.7.5 | 0.8.3 | firebase (database) |
+| websocket-extensions | 0.1.4 | 0.3.0 | websocket-driver |
+| re2js | 2.8.6 | 2.11.0 | firebase (firestore) |
+| protobufjs | 7.6.5 | 7.6.6 | firebase y firebase-tools |
+
+Quedan 6 avisos, y los dos de fondo solo salen con `--force`:
+
+- **react-router 6**: los avisos que quedan no tienen arreglo en la 6, se arreglan desde la 7.18.3.
+  Hay dos redirecciones abiertas, una con `<Link>`/`useNavigate` y otra con `redirect()`. Hay una
+  inyección en la hidratación del servidor (SSR) y un ReDoS en `matchPath`. La app no usa SSR ni
+  `redirect()`, y navega solo a rutas propias escritas en el código. El ReDoS pide que alguien
+  escriba una ruta armada en SU navegador. Pasar a la 7 es un cambio de versión mayor (el paquete
+  pasa a ser `react-router`), con su propia publicación y prueba de todas las pantallas.
+- **@grpc/grpc-js** (alto), por `@firebase/firestore`: solo se arregla con firebase 13, otra versión
+  mayor, y es el motor de sincronización. grpc-js es la parte de Firestore para Node: no entra en lo
+  que se publica (en `dist/` aparece solo el nombre de una opción, `grpcFlowControlWindow`).
+
+Probado: `npm test` (en UTC y en hora de Córdoba), `tsc`, `build`, `test:reglas`, y en el navegador
+`cuenta-cobro` (ventas con QR y transferencia que suben al servidor, el ticket, la corrección y el
+historial) y `turno-de-ahora` (Caja, turnos y el cambio de día). Contando las de desarrollo,
+`npm audit` pasó de 57 a 54.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -4956,6 +4989,10 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
+- [ ] **Pasar a react-router 7 y a firebase 13** (COD-039): son los avisos de seguridad que
+      quedan y solo salen con `--force`. Ninguno pega en la app publicada (ver «Dependencias con
+      avisos de seguridad»). Cada uno en su publicación, probando todas las pantallas, y firebase
+      13 con cuidado: es el motor de sincronización.
 - [ ] **Leer el negocio pide perfil activo** (COD-037, armado en la rama): con el OK de Emmanuel
       en la conversación de Code, publicar primero la parte de la app (sola) y después él pega las
       reglas en la consola. Mientras tanto, apagar el registro en Firebase (Authentication →
