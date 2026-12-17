@@ -32,6 +32,9 @@ export interface RenglonTicket {
   descripcion: string
   cantidad: number
   precioUnitario: number
+  /** Con descuento por pago en efectivo (COD-050): el precio sin el descuento y el porcentaje. */
+  precioSinDescuento?: number
+  descuentoPct?: number
 }
 
 export interface PagoTicket {
@@ -168,6 +171,7 @@ export function armarTicket(
       descripcion: r.descripcion,
       cantidad: r.cantidad,
       precioUnitario: r.precioUnitario,
+      ...(r.descuentoPct ? { precioSinDescuento: r.precioSinDescuento ?? null, descuentoPct: r.descuentoPct } : {}),
       costoUnitario: r.producto.precioCompra ?? null,
       ...conBolsa(r.producto.codigo, bolsa),
       // Si estaba en liquidacion, el renglon queda marcado (COD-012).

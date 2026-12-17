@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useUnaVez } from '../lib/unaVez'
+import { descuentoDelCobro, nombreDelDescuento, precioConDescuento } from '../lib/descuentoEfectivo'
+import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
@@ -722,7 +724,14 @@ function PanelVentas({
 
   const cant = leerNumero(cantidad) ?? 0
   const pre = leerNumero(precio) ?? 0
-  const total = Math.round(cant * pre * 100) / 100
+  // El descuento por pago en efectivo (COD-050): el de Ajustes, salvo que se saque en este cobro.
+  const descuento = useDescuentoEfectivo()
+  const [sinDescuento, setSinDescuento] = useState(false)
+  const delCobro = descuentoDelCobro(descuento, [medioPago], sinDescuento)
+  const preCobrado = precioConDescuento(pre, delCobro.pct)
+  const conElDescuento = delCobro.pct > 0 ? { precioSinDescuento: pre, descuentoPct: delCobro.pct } : {}
+  const totalDeLista = Math.round(cant * pre * 100) / 100
+  const total = Math.round(cant * preCobrado * 100) / 100
   // La lista de Ajustes, al día (COD-007): redibuja si alguien la cambia.
   usePlanesDeTarjeta()
   const planes = planesDe(medioPago)
@@ -748,7 +757,7 @@ function PanelVentas({
     if (plan && recargo > 0) {
       const r = await registrarTicket(
         jornada,
-        [{ producto: elegido, descripcion: descripcion.descripcion, cantidad: cant, precioUnitario: pre }],
+        [{ producto: elegido, descripcion: descripcion.descripcion, cantidad: cant, precioUnitario: preCobrado, ...conElDescuento }],
         [{ medio: medioPago, monto: total, planId: plan.id }],
         horaAhora(),
       )
@@ -765,6 +774,7 @@ function PanelVentas({
       setCantidad('1')
       setPlanId(planAlElegirMedio(medioPago))
       setCuentaElegida(null)
+      setSinDescuento(false)
       return
     }
     const id = nuevoId()
@@ -779,7 +789,8 @@ function PanelVentas({
         codigo: elegido.codigo,
         descripcion: descripcion.descripcion,
         cantidad: cant,
-        precioUnitario: pre,
+        precioUnitario: preCobrado,
+        ...conElDescuento,
         // Congelamos el costo del momento: asi el margen historico no
         // se mueve cuando mas adelante se actualice el precio de compra.
         costoUnitario: elegido.precioCompra ?? null,
@@ -799,7 +810,7 @@ function PanelVentas({
       }
     })
     const cuando = Date.now()
-    setUltima({ ventaId: id, texto: `${descripcion.descripcion} · ${cant} × ${plata(pre)}`, cuando })
+    setUltima({ ventaId: id, texto: `${descripcion.descripcion} · ${cant} × ${plata(preCobrado)}`, cuando })
     setAhora(cuando)
     setQueSalio('')
     setElegido(null)
@@ -808,6 +819,7 @@ function PanelVentas({
     // La tarjeta se vuelve a elegir en cada venta: que la de recien no
     // quede puesta para el proximo cliente. La cuenta del QR, igual: vuelve
     // a la de Ajustes.
+    setSinDescuento(false)
     setPlanId(planAlElegirMedio(medioPago))
     setCuentaElegida(null)
   }
@@ -1051,6 +1063,29 @@ function PanelVentas({
                 cuentas={cuentas}
                 onElegir={setCuentaElegida}
               />
+
+              {(delCobro.pct > 0 || delCobro.porque === 'sacado') && total > 0 && (
+                <div className="aviso aviso-ok" aria-label="Descuento del cobro" style={{ margin: "8px 0" }}>
+                  {delCobro.pct > 0 && (
+                    <div className="item-sub">
+                      <span style={{ whiteSpace: 'nowrap' }}>Precio de lista {plata(totalDeLista)}</span> ·{' '}
+                      <span style={{ whiteSpace: 'nowrap' }}>
+                        {nombreDelDescuento(descuento)} {delCobro.pct} % −{plata(Math.round((totalDeLista - total) * 100) / 100)}
+                      </span>{' '}
+                      · <span style={{ whiteSpace: 'nowrap' }}>Total a cobrar <strong>{plata(total)}</strong></span>
+                    </div>
+                  )}
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400, margin: '4px 0 0' }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: 'auto' }}
+                      checked={sinDescuento}
+                      onChange={(e) => setSinDescuento(e.target.checked)}
+                    />
+                    Sin descuento en este cobro
+                  </label>
+                </div>
+              )}
 
               {planes.length > 1 && (
                 <div className="campo">

@@ -7,6 +7,7 @@ import { vendidoEnLiquidacion } from '../lib/liquidacion'
 import { fechaLinda, mesActualISO, mesLindo, plata, porcentaje, numero } from '../lib/formato'
 import DesgloseGastos from '../componentes/DesgloseGastos'
 import ReporteAnual from '../componentes/ReporteAnual'
+import { descontadoEn } from '../lib/descuentoEfectivo'
 import { soloMira } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import { costoDeLaVenta } from '../lib/bolsa'
@@ -34,6 +35,8 @@ export default function Reportes() {
     [ventas, movimientos],
   )
   const desglose = useMemo(() => desglosarGastos(movimientos ?? []), [movimientos])
+  // Lo que se descontó por pago en efectivo (COD-050): ya está restado de lo vendido.
+  const descontado = useMemo(() => descontadoEn(ventas ?? []), [ventas])
   // Lo vendido en liquidación (COD-012): para que el margen se entienda.
   const liquidacion = useMemo(() => vendidoEnLiquidacion(ventas ?? []), [ventas])
 
@@ -175,6 +178,15 @@ export default function Reportes() {
               <span className="fila-etiqueta">Ventas en efectivo</span>
               <span className="fila-valor">{plata(resumen.ventasEfectivo)}</span>
             </div>
+            {descontado.ventas > 0 && (
+              <div className="fila" aria-label="Descuento por pago en efectivo">
+                <span className="fila-etiqueta silencio">
+                  Descuento por pago en efectivo ({descontado.ventas} {descontado.ventas === 1 ? 'renglón' : 'renglones'}),
+                  ya restado de lo vendido
+                </span>
+                <span className="fila-valor silencio">{plata(descontado.monto)}</span>
+              </div>
+            )}
             <div className="fila">
               <span className="fila-etiqueta">Ventas por banco (tarjetas, transferencias)</span>
               <span className="fila-valor">{plata(resumen.ventasBanco)}</span>
