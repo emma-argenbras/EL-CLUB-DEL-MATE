@@ -956,6 +956,16 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'proveedores',
   },
   {
+    id: 'borrar-datos-del-aparato',
+    categoria: 'Sincronización y respaldo',
+    pregunta: '¿Qué hace «Borrar los datos de este aparato» (Ajustes, Zona peligrosa)?',
+    respuesta:
+      'Borra la copia de la app en ese aparato: ventas, turnos, gastos y catálogo. No borra nada del servidor: al recargar, la app baja todo de nuevo.\n\nLo único que se pierde de verdad es lo que ese aparato tenga sin subir. Antes de borrar, la app te dice cuántos cambios sin subir tiene (y si tiene turnos retenidos). Si tiene alguno, conviene esperar a que suban, o mirarlo antes con Emmanuel.\n\nSirve, por ejemplo, cuando un aparato quedó con datos viejos o raros y se quiere empezar de nuevo desde el servidor.',
+    palabrasClave: ['borrar datos', 'zona peligrosa', 'borrar todo', 'empezar de nuevo', 'reiniciar', 'limpiar el aparato'],
+    soloOwner: true,
+    soloDueno: true,
+  },
+  {
     id: 'doble-toque',
     categoria: 'Caja',
     pregunta: 'Toqué dos veces «Agregar» (o «Guardar»). ¿Se cargó dos veces?',

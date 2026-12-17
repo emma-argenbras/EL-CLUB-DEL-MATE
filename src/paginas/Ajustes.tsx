@@ -43,6 +43,8 @@ import {
 import { URL_CATALOGO } from '../lib/whatsapp'
 import { nubeConfigurada } from '../sync/config'
 import { useEstadoNube } from '../sync/useEstadoNube'
+import { obtenerEstadoNube } from '../sync/estado'
+import { pideSegundaConfirmacion, preguntaDeBorrarElAparato } from '../lib/borrarAparato'
 import { estaAlMando } from '../sync/permisos'
 import { fechaLinda, plata } from '../lib/formato'
 import type { Coincidencia, TurnoRetenido } from '../sync/retener'
@@ -178,8 +180,16 @@ export default function Ajustes() {
   }
 
   async function borrarTodo() {
-    if (!confirm('Esto borra TODO: ventas, turnos, gastos y catálogo. ¿Seguro?')) return
-    if (!confirm('Última confirmación. No se puede deshacer.')) return
+    // Lo que de verdad se pierde es lo que este aparato no subió (COD-049).
+    const { sinSubir, retenidos } = obtenerEstadoNube()
+    const sinSubirAca = nubeConfigurada ? sinSubir : 0
+    if (!confirm(preguntaDeBorrarElAparato(sinSubirAca, retenidos.length))) return
+    if (
+      pideSegundaConfirmacion(sinSubirAca, retenidos.length) &&
+      !confirm('Última confirmación: lo que este aparato no subió no se puede recuperar.')
+    ) {
+      return
+    }
     await db.delete()
     location.reload()
   }
@@ -435,8 +445,12 @@ export default function Ajustes() {
       {puedeBorrarTodo(sesion.perfil) && (
         <div className="tarjeta">
           <p className="tarjeta-titulo">Zona peligrosa</p>
+          <p className="silencio" style={{ marginTop: 0 }}>
+            Borra la copia de la app en este aparato. Lo del servidor no se toca: al recargar, baja todo de nuevo. Lo que
+            este aparato no haya subido, sí se pierde: antes de borrar te dice cuánto es.
+          </p>
           <button className="boton-peligro" style={{ width: '100%' }} onClick={borrarTodo}>
-            Borrar todos los datos
+            Borrar los datos de este aparato
           </button>
         </div>
       )}
