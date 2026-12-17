@@ -108,6 +108,53 @@ export function problemaDelIngreso(
   return null
 }
 
+/**
+ * Lo que el ingreso le hace al costo de cada producto (17/12, COD-045).
+ *
+ * Hasta entonces el alta pisaba siempre el costo y su fecha con el del
+ * renglón, y eso fallaba de tres maneras:
+ * - un ingreso con fecha vieja (pasar compras viejas a las cuentas
+ *   corrientes) volvía el costo de hoy al de esa fecha;
+ * - un renglón bonificado (costo 0) dejaba el producto con costo 0;
+ * - con el mismo producto en dos renglones (10 pagados y 2 de regalo)
+ *   ganaba el último.
+ * Ahora el costo es lo pagado por el producto en todo el ingreso, con su
+ * parte del flete, dividido las unidades que llegaron. No se toca si el
+ * ingreso es anterior al costo que ya tenía, ni si el producto vino solo
+ * bonificado. La corrección de un ingreso (COD-033) ya miraba la fecha.
+ */
+export interface CostoDelIngreso {
+  codigo: string
+  descripcion: string
+  /** Las unidades que llegaron, sumando todos sus renglones. */
+  unidades: number
+  /** El costo que queda, o null si no se toca. */
+  costo: number | null
+  /** Por qué no se toca. */
+  noSeToca: 'anterior' | 'bonificado' | null
+}
+
+export function costosDelIngreso(
+  renglones: RenglonIngreso[],
+  porUnidad: number[],
+  fecha: string,
+): CostoDelIngreso[] {
+  const grupos = new Map<string, { producto: Producto; unidades: number; facturado: number; pagado: number }>()
+  renglones.forEach((r, i) => {
+    const g = grupos.get(r.producto.codigo) ?? { producto: r.producto, unidades: 0, facturado: 0, pagado: 0 }
+    g.unidades += r.cantidad
+    g.facturado += r.cantidad * r.costoUnitario
+    g.pagado += r.cantidad * (r.costoUnitario + (porUnidad.at(i) ?? 0))
+    grupos.set(r.producto.codigo, g)
+  })
+  return [...grupos.values()].map(({ producto, unidades, facturado, pagado }) => {
+    const base = { codigo: producto.codigo, descripcion: producto.descripcion, unidades }
+    if (!(facturado > 0)) return { ...base, costo: null, noSeToca: 'bonificado' as const }
+    if (producto.fechaCompra && fecha < producto.fechaCompra) return { ...base, costo: null, noSeToca: 'anterior' as const }
+    return { ...base, costo: redondear(pagado / unidades), noSeToca: null }
+  })
+}
+
 /** Lo que cambia en el costo de cada producto, y el precio que pediria su rentabilidad. */
 export interface CambioDeCosto {
   codigo: string
@@ -133,18 +180,30 @@ export function cambiosDeCosto(
   porUnidad: number[],
   /** El costo de la bolsa de regalo: el sugerido la suma sin margen (COD-001). */
   bolsa = 0,
+  /**
+   * La fecha del ingreso (COD-045): con ella, un producto que no cambia de
+   * costo (ingreso anterior, o vino solo bonificado) no aparece. Sin ella,
+   * como antes, el costo de cada renglón.
+   */
+  fecha: string | null = null,
 ): { subieron: CambioDeCosto[]; todos: CambioDeCosto[] } {
-  const todos = renglones.map((r, i): CambioDeCosto => {
-    const ahora = redondear(r.costoUnitario + (porUnidad.at(i) ?? 0))
-    const antes = r.producto.precioCompra ?? null
-    const conCostoNuevo = { ...r.producto, precioCompra: ahora }
+  const productos = new Map(renglones.map((r) => [r.producto.codigo, r.producto]))
+  const costos =
+    fecha !== null
+      ? costosDelIngreso(renglones, porUnidad, fecha).flatMap((c) =>
+          c.costo !== null ? [{ producto: productos.get(c.codigo)!, ahora: c.costo }] : [],
+        )
+      : renglones.map((r, i) => ({ producto: r.producto, ahora: redondear(r.costoUnitario + (porUnidad.at(i) ?? 0)) }))
+  const todos = costos.map(({ producto, ahora }): CambioDeCosto => {
+    const antes = producto.precioCompra ?? null
+    const conCostoNuevo = { ...producto, precioCompra: ahora }
     return {
-      codigo: r.producto.codigo,
-      descripcion: r.producto.descripcion,
+      codigo: producto.codigo,
+      descripcion: producto.descripcion,
       antes,
       ahora,
       variacion: antes ? redondear(((ahora - antes) / antes) * 100) : null,
-      precioVenta: r.producto.precioVenta ?? null,
+      precioVenta: producto.precioVenta ?? null,
       sugerido: precioSugerido(conCostoNuevo, bolsa),
       atrasado: precioAtrasado(conCostoNuevo, bolsa) !== null,
     }
@@ -174,7 +233,7 @@ export async function registrarIngreso(datos: {
   renglones: RenglonIngreso[]
   flete: { monto: number; criterio: CriterioFlete; transportista: string | null } | null
   quien: string | null
-}): Promise<{ id: string; items: ItemCompra[] }> {
+}): Promise<{ id: string; items: ItemCompra[]; costos: CostoDelIngreso[]; sinStock: string[] }> {
   const montoFlete = datos.flete?.monto ?? 0
   const problema = problemaDelIngreso(datos.proveedor.id, datos.renglones, montoFlete)
   if (problema) throw new Error(problema)
@@ -183,13 +242,18 @@ export async function registrarIngreso(datos: {
   const comprobante = datos.comprobante?.trim() || null
 
   let items: ItemCompra[] = []
+  let costos: CostoDelIngreso[] = []
+  let sinStock: string[] = []
   await conMotivo(motivoIngreso(datos.proveedor.nombre, comprobante), () =>
     db.transaction('rw', db.movimientosProveedor, db.productos, async () => {
       items = []
+      sinStock = []
+      // Se lee de la base: el stock que se suma, y el costo y su fecha, son los de este momento.
+      const frescos: RenglonIngreso[] = []
       for (const [i, r] of datos.renglones.entries()) {
-        // Se lee de la base: el stock que se suma es el de este momento.
         const producto = await db.productos.get(r.producto.codigo)
         if (!producto) throw new Error(`No encuentro el producto ${r.producto.codigo}. Volvé a elegirlo.`)
+        frescos.push({ ...r, producto })
         items.push({
           codigo: producto.codigo,
           descripcion: producto.descripcion,
@@ -220,18 +284,25 @@ export async function registrarIngreso(datos: {
         creadoPor: datos.quien,
       }
       await db.movimientosProveedor.add(registro)
-      for (const it of items) {
-        const producto = await db.productos.get(it.codigo)
-        if (!producto) continue
-        await db.productos.update(it.codigo, {
-          stock: producto.stock != null ? producto.stock + it.cantidad : it.cantidad,
-          precioCompra: it.costoConFlete ?? it.costoUnitario,
-          fechaCompra: datos.fecha,
-        })
+      costos = costosDelIngreso(frescos, porUnidad, datos.fecha)
+      for (const c of costos) {
+        const producto = frescos.find((r) => r.producto.codigo === c.codigo)!.producto
+        const cambios: Partial<Producto> = {}
+        // Un producto que nunca se contó no arranca desde un ingreso
+        // (COD-045): no se sabe cuántos había en el local, y arrancarlo en
+        // lo que entró lo hace llegar a 0 o a negativo con mercadería en el
+        // mostrador. Sigue sin contar hasta que alguien lo cuente.
+        if (producto.stock != null) cambios.stock = producto.stock + c.unidades
+        else sinStock.push(c.descripcion)
+        if (c.costo !== null) {
+          cambios.precioCompra = c.costo
+          cambios.fechaCompra = datos.fecha
+        }
+        if (Object.keys(cambios).length > 0) await db.productos.update(c.codigo, cambios)
       }
     }),
   )
-  return { id, items }
+  return { id, items, costos, sinStock }
 }
 
 /**

@@ -956,6 +956,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'proveedores',
   },
   {
+    id: 'ingreso-que-no-toca',
+    categoria: 'Proveedores',
+    pregunta: 'Al guardar un ingreso dice «Lo que no se tocó». ¿Qué significa?',
+    respuesta:
+      'Desde el 17/12 el ingreso de mercadería cuida tres cosas, y al guardar te dice cuáles tocaron.\n\n• Un ingreso con fecha vieja (por ejemplo, una compra de octubre que pasás ahora a la cuenta corriente) no cambia el costo de un producto que ya tiene uno más nuevo: el costo de hoy no vuelve al de octubre. El stock sí se suma.\n\n• Un producto que vino solo bonificado (costo 0) no queda con costo 0: el costo sigue el que tenía.\n\n• Un producto que nunca se contó (sin stock cargado) no arranca su stock con lo que entró, porque no se sabe cuántos había en el local: si arrancara, al vender llegaría a 0 con mercadería en el mostrador. Para empezar a llevarlo, contalos y cargá el stock en Productos. Un producto nuevo que creás en el mismo ingreso sí arranca con lo que llegó.\n\nEl costo que queda es lo que pagaste por ese producto en el ingreso, con su parte del flete, dividido las unidades que llegaron.',
+    palabrasClave: ['no se toco', 'costo no cambio', 'fecha vieja', 'bonificado', 'stock sin contar', 'ingreso viejo', 'costo 0'],
+    requiereSeccion: 'proveedores',
+  },
+  {
     id: 'cuenta-corriente-proveedor',
     categoria: 'Proveedores',
     pregunta: '¿Qué es la "cuenta corriente" de un proveedor?',
