@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useUnaVez } from '../lib/unaVez'
-import { descuentoDelCobro, nombreDelDescuento, precioConDescuento } from '../lib/descuentoEfectivo'
+import { nombreDelDescuento, porcentajeDelCobro, precioConDescuento } from '../lib/descuentoEfectivo'
+import CampoDescuento from '../componentes/CampoDescuento'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
@@ -726,8 +727,9 @@ function PanelVentas({
   const pre = leerNumero(precio) ?? 0
   // El descuento por pago en efectivo (COD-050): el de Ajustes, salvo que se saque en este cobro.
   const descuento = useDescuentoEfectivo()
-  const [sinDescuento, setSinDescuento] = useState(false)
-  const delCobro = descuentoDelCobro(descuento, [medioPago], sinDescuento)
+  // El % de este cobro (COD-051): null = el de Ajustes, que es también el tope.
+  const [textoPct, setTextoPct] = useState<string | null>(null)
+  const delCobro = porcentajeDelCobro(descuento, [medioPago], textoPct, estaAlMando(sesion.perfil))
   const preCobrado = precioConDescuento(pre, delCobro.pct)
   const conElDescuento = delCobro.pct > 0 ? { precioSinDescuento: pre, descuentoPct: delCobro.pct } : {}
   const totalDeLista = Math.round(cant * pre * 100) / 100
@@ -774,7 +776,7 @@ function PanelVentas({
       setCantidad('1')
       setPlanId(planAlElegirMedio(medioPago))
       setCuentaElegida(null)
-      setSinDescuento(false)
+      setTextoPct(null)
       return
     }
     const id = nuevoId()
@@ -819,7 +821,7 @@ function PanelVentas({
     // La tarjeta se vuelve a elegir en cada venta: que la de recien no
     // quede puesta para el proximo cliente. La cuenta del QR, igual: vuelve
     // a la de Ajustes.
-    setSinDescuento(false)
+    setTextoPct(null)
     setPlanId(planAlElegirMedio(medioPago))
     setCuentaElegida(null)
   }
@@ -1064,8 +1066,8 @@ function PanelVentas({
                 onElegir={setCuentaElegida}
               />
 
-              {(delCobro.pct > 0 || delCobro.porque === 'sacado') && total > 0 && (
-                <div className="aviso aviso-ok" aria-label="Descuento del cobro" style={{ margin: "8px 0" }}>
+              {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && totalDeLista > 0 && (
+                <div className="aviso aviso-ok" aria-label="Descuento de la venta" style={{ margin: "8px 0" }}>
                   {delCobro.pct > 0 && (
                     <div className="item-sub">
                       <span style={{ whiteSpace: 'nowrap' }}>Precio de lista {plata(totalDeLista)}</span> ·{' '}
@@ -1075,15 +1077,17 @@ function PanelVentas({
                       · <span style={{ whiteSpace: 'nowrap' }}>Total a cobrar <strong>{plata(total)}</strong></span>
                     </div>
                   )}
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400, margin: '4px 0 0' }}>
-                    <input
-                      type="checkbox"
-                      style={{ width: 'auto' }}
-                      checked={sinDescuento}
-                      onChange={(e) => setSinDescuento(e.target.checked)}
+                  {descuento.porcentaje && (
+                    <CampoDescuento
+                      id="descuento-venta"
+                      nombre={nombreDelDescuento(descuento)}
+                      tope={descuento.porcentaje}
+                      texto={textoPct}
+                      onCambiar={setTextoPct}
+                      alMando={estaAlMando(sesion.perfil)}
+                      problema={delCobro.problema}
                     />
-                    Sin descuento en este cobro
-                  </label>
+                  )}
                 </div>
               )}
 
@@ -1151,7 +1155,7 @@ function PanelVentas({
               <button
                 className="boton-principal"
                 onClick={() => void unaVez.correr(registrar)}
-                disabled={unaVez.guardando || total <= 0 || !descripcion || 'problema' in descripcion || faltaPlan}
+                disabled={unaVez.guardando || total <= 0 || !descripcion || 'problema' in descripcion || faltaPlan || delCobro.problema !== null}
               >
                 {unaVez.guardando
                   ? 'Guardando…'
