@@ -575,8 +575,9 @@ function TarjetaDescuentoEfectivo() {
       <p className="tarjeta-titulo">Descuento por pago en efectivo</p>
       <p className="silencio" style={{ marginTop: 0 }}>
         El precio de lista cubre las cuotas; quien paga en efectivo tiene este descuento. En la Caja se aplica solo al
-        elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. Quien cobra lo puede sacar en un
-        cobro puntual, pero no poner otro porcentaje. Con pago mixto no hay descuento. Vacío o 0: sin descuento.
+        elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. Este porcentaje es el que viene y
+        también el tope: quien cobra lo puede bajar en un cobro, o ponerlo en 0, y sacárselo a un producto del ticket;
+        pasarlo, solo quien está al mando. Con pago mixto no hay descuento. Vacío o 0: sin descuento.
       </p>
       <div className="campo" style={{ maxWidth: 200 }}>
         <label htmlFor="descuento-pct">Descuento (%)</label>

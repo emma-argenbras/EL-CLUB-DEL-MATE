@@ -3963,7 +3963,7 @@ mano, renglón por renglón.
   aplican solo el descuento al elegir el medio (`descuentoDelCobro`, en
   `src/lib/descuentoEfectivo.ts`). Se ve «Precio de lista · Descuento efectivo N % −$ · Total a
   cobrar». «Sin descuento en este cobro» lo saca en un caso puntual; desde la Caja no se puede poner
-  otro porcentaje.
+  otro porcentaje. (Cambió con COD-051: ver «El % del descuento en efectivo, en cada cobro».)
 - **Pago mixto: sin descuento, y lo dice.** El descuento va solo si todo el cobro se paga con medios
   que lo tienen. Repartirlo sobre la parte en efectivo haría cambiar el total según cuánto se pone en
   cada medio, y es fácil cobrar mal.
@@ -4141,6 +4141,40 @@ escuchas.
   cartel de siempre.
 - Son reglas: van con la excepción. Se arman en la rama, con pruebas de reglas por rol, y se pegan
   junto con las de COD-037 si Emmanuel da el OK en Code.
+
+## El % del descuento en efectivo, en cada cobro (18/12)
+
+Pedido COD-051. Con el descuento de COD-050, la Caja solo dejaba cobrar con el % de Ajustes o sin
+descuento. Sandra pidió poder cambiarlo en un cobro y sacárselo a un producto del ticket.
+
+- **Viene el de Ajustes, que es el tope.** Abajo del total hay un campo con el %
+  (`CampoDescuento`). Se puede bajar, o poner 0 (o vaciarlo) para cobrar sin descuento: eso
+  reemplaza a la casilla «Sin descuento en este cobro». Más que el de Ajustes, solo quien está al
+  mando (`estaAlMando`); a la empleada la pantalla le dice «llega hasta N %» y no deja cobrar. Un
+  número imposible (negativo, 100 o más, letras) tampoco. La cuenta está en
+  `porcentajeDelCobro` (`src/lib/descuentoEfectivo.ts`); con otro medio o pago mixto sigue sin
+  haber descuento, se escriba lo que se escriba.
+- **Un producto sin descuento.** En el ticket de la compu, cada producto tiene «Con descuento
+  (N %)»: destildado, ese va a precio de lista y sin los campos del descuento; los demás, con el %.
+  `conDescuento` recibe por renglón si lo lleva.
+- **En todas partes igual:** ticket de la compu, venta suelta del celular y cambio de producto. El
+  ticket que sigue vuelve al de Ajustes.
+- **Cómo se guarda:** igual que COD-050. Cada renglón lleva `descuentoPct`, que ahora es el % que se
+  usó en ese cobro, y `precioSinDescuento`. Reportes suma lo descontado como antes.
+- Ajustes y la Ayuda explican que el % es el que viene y el tope.
+
+Probado:
+- `src/lib/descuentoEfectivo.test.ts`: viene el de Ajustes; bajarlo, con coma, 0 y vacío; la
+  empleada no lo pasa y quien está al mando sí; lo imposible no se cobra; otro medio o mixto, sin
+  descuento; un producto sin descuento queda a precio de lista y sin los campos. Se rompió la
+  cuenta de 7 formas a propósito (sin tope, tope también al mando, aceptar 100, no venir el de
+  Ajustes, descuento con otro medio, ignorar el producto destildado, sin coma decimal) y las
+  pruebas lo detectaron cada vez.
+- En el navegador, `pruebas/e2e/descuento-por-cobro.cjs`: la empleada baja al 5 %, no puede el
+  15 %, le saca el descuento a un producto y cobra; el ticket siguiente vuelve al de Ajustes; en 0
+  cobra a precio de lista; Sandra cobra al 15 %; en el celular, el 15 % no la deja y el 5 % sí; en
+  un cambio, 0 deja la diferencia de lista y el 20 % no deja registrar. El servidor tiene el % de
+  cada renglón.
 
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
@@ -5326,6 +5360,9 @@ sigue.
 - [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
       Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
       se cargue, la Caja cobra como siempre.
+- [ ] **Decidir si el % de un cobro necesita un motivo** (COD-051): hoy quien cobra lo baja sin
+      decir por qué, y queda el % en cada venta. Si Emmanuel quiere el motivo, o un aviso en el
+      cierre con los cobros con otro %, es un cambio chico.
 - [ ] **Pasar a react-router 7 y a firebase 13** (COD-039): son los avisos de seguridad que
       quedan y solo salen con `--force`. Ninguno pega en la app publicada (ver «Dependencias con
       avisos de seguridad»). Cada uno en su publicación, probando todas las pantallas, y firebase

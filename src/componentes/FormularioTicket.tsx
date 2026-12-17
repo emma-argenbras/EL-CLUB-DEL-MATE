@@ -21,7 +21,10 @@ import {
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
 import CampoPlata from './CampoPlata'
-import { conDescuento, descuentoDelCobro, nombreDelDescuento } from '../lib/descuentoEfectivo'
+import { conDescuento, nombreDelDescuento, porcentajeDelCobro } from '../lib/descuentoEfectivo'
+import CampoDescuento from './CampoDescuento'
+import { useSesion } from '../sync/useSesion'
+import { estaAlMando } from '../sync/permisos'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { precioParaElCampo } from '../lib/liquidacion'
 import { cuentaParaGuardar } from '../lib/cuentaDelCobro'
@@ -140,7 +143,10 @@ export default function FormularioTicket({
   const [pagaCon, setPagaCon] = useState('')
   // El descuento por pago en efectivo (COD-050): el de Ajustes, y la casilla para sacarlo en este cobro.
   const descuento = useDescuentoEfectivo()
-  const [sinDescuento, setSinDescuento] = useState(false)
+  // El % de este cobro (COD-051): null = el de Ajustes. Y los renglones que van sin descuento.
+  const [textoPct, setTextoPct] = useState<string | null>(null)
+  const [sinDescuentoEn, setSinDescuentoEn] = useState<Set<number>>(new Set())
+  const alMando = estaAlMando(useSesion().perfil)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   useSinGuardar('un ticket', lineas.length > 0)
@@ -158,8 +164,12 @@ export default function FormularioTicket({
     }
   })
   // Lo que se cobra: con el descuento si todo se paga con medios que lo tienen (COD-050).
-  const delCobro = descuentoDelCobro(descuento, pagos.map((p) => p.medio), sinDescuento)
-  const renglones: RenglonTicket[] = conDescuento(renglonesDeLista, delCobro.pct)
+  const delCobro = porcentajeDelCobro(descuento, pagos.map((p) => p.medio), textoPct, alMando)
+  const renglones: RenglonTicket[] = conDescuento(
+    renglonesDeLista,
+    delCobro.pct,
+    lineas.map((l) => !sinDescuentoEn.has(l.clave)),
+  )
   const subtotalDeLista = totalesDelTicket(renglonesDeLista, []).subtotal
   const subtotal = totalesDelTicket(renglones, []).subtotal
   const descontado = Math.round((subtotalDeLista - subtotal) * 100) / 100
@@ -179,7 +189,7 @@ export default function FormularioTicket({
   const problema =
     sinDescribir && 'problema' in sinDescribir
       ? sinDescribir.problema
-      : problemaDelTicket(renglones, pagosTicket)
+      : (delCobro.problema ?? problemaDelTicket(renglones, pagosTicket))
 
   const efectivo = pagosTicket.filter((p) => p.medio === 'EFECTIVO').reduce((s, p) => s + p.monto, 0)
   const conCuanto = leerNumero(pagaCon) ?? 0
@@ -283,6 +293,21 @@ export default function FormularioTicket({
           onCambiar={(c) => cambiarLinea(l.clave, c)}
           onSacar={() => setLineas((ls) => ls.filter((x) => x.clave !== l.clave))}
           conPasos={enColumnas}
+          descuento={
+            delCobro.pct > 0
+              ? {
+                  pct: delCobro.pct,
+                  incluido: !sinDescuentoEn.has(l.clave),
+                  onCambiar: (incluido) =>
+                    setSinDescuentoEn((s) => {
+                      const nuevo = new Set(s)
+                      if (incluido) nuevo.delete(l.clave)
+                      else nuevo.add(l.clave)
+                      return nuevo
+                    }),
+                }
+              : undefined
+          }
         />
       ))}
     </ul>
@@ -426,16 +451,16 @@ export default function FormularioTicket({
               <span>{plata(totales.total)}</span>
             </div>
           </div>
-          {(delCobro.pct > 0 || delCobro.porque === 'sacado') && (
-            <label className="casilla-descuento" style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400, margin: '6px 0' }}>
-              <input
-                type="checkbox"
-                style={{ width: 'auto' }}
-                checked={sinDescuento}
-                onChange={(e) => setSinDescuento(e.target.checked)}
-              />
-              Sin descuento en este cobro
-            </label>
+          {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && descuento.porcentaje && (
+            <CampoDescuento
+              id="descuento-ticket"
+              nombre={nombreDelDescuento(descuento)}
+              tope={descuento.porcentaje}
+              texto={textoPct}
+              onCambiar={setTextoPct}
+              alMando={alMando}
+              problema={null}
+            />
           )}
           {delCobro.porque === 'mixto' && (
             <p className="silencio" style={{ margin: '6px 0' }}>
@@ -550,6 +575,7 @@ function RenglonDelTicket({
   onCambiar,
   onSacar,
   conPasos = false,
+  descuento,
 }: {
   linea: Linea
   total: number
@@ -558,6 +584,8 @@ function RenglonDelTicket({
   onSacar: () => void
   /** En la compu: la cantidad con − y +, y todo en menos lugar. */
   conPasos?: boolean
+  /** Con descuento en el cobro (COD-051): si este renglón lo lleva. */
+  descuento?: { pct: number; incluido: boolean; onCambiar: (incluido: boolean) => void }
 }) {
   const { producto } = linea
   const generico = pideDescripcionAlVender(producto)
@@ -584,6 +612,20 @@ function RenglonDelTicket({
           Sacar
         </button>
       </div>
+      {descuento && (
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, margin: '2px 0 4px' }}>
+          <input
+            type="checkbox"
+            style={{ width: 'auto' }}
+            checked={descuento.incluido}
+            onChange={(e) => descuento.onCambiar(e.target.checked)}
+            aria-label={`Con descuento: ${producto.descripcion}`}
+          />
+          <span className="item-sub" style={{ margin: 0 }}>
+            Con descuento ({descuento.pct} %)
+          </span>
+        </label>
+      )}
       {generico && (
         <div className="campo" style={{ marginTop: 6 }}>
           <label htmlFor={`${idLista}-campo`}>¿Qué salió?</label>

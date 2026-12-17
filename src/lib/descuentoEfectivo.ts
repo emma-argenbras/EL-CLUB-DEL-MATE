@@ -56,6 +56,35 @@ export function descuentoDelCobro(
   return { pct: d.porcentaje, porque: null }
 }
 
+/**
+ * El porcentaje de ESTE cobro (18/12, COD-051): Sandra pidió poder ponerlo
+ * a mano, porque a veces se hace menos. El de Ajustes es el que viene
+ * puesto y el tope: quien cobra lo puede bajar, hasta 0 (sin descuento);
+ * pasarlo, solo quien está al mando. `texto` es lo escrito en el campo, o
+ * null si no se tocó (vale el de Ajustes).
+ */
+export function porcentajeDelCobro(
+  d: DescuentoPorMedio,
+  medios: MedioPago[],
+  texto: string | null,
+  alMando: boolean,
+): { pct: number; porque: SinDescuentoPorque | null; problema: string | null } {
+  const base = descuentoDelCobro(d, medios, false)
+  if (base.porque) return { ...base, problema: null }
+  if (texto === null) return { pct: base.pct, porque: null, problema: null }
+  const limpio = texto.trim().replace(',', '.')
+  const pct = Number(limpio)
+  if (!Number.isFinite(pct) || pct < 0 || pct >= 100) {
+    return { pct: 0, porque: null, problema: 'El descuento tiene que ser un porcentaje entre 0 y 99.' }
+  }
+  // Vacío también es 0: Number('') da 0.
+  if (pct === 0) return { pct: 0, porque: 'sacado', problema: null }
+  if (pct > base.pct && !alMando) {
+    return { pct: 0, porque: null, problema: `El descuento llega hasta ${base.pct} %: más, solo quien está al mando.` }
+  }
+  return { pct, porque: null, problema: null }
+}
+
 /** El precio por unidad con el descuento, redondeado al peso. */
 export function precioConDescuento(precio: number, pct: number): number {
   if (!(pct > 0)) return precio
@@ -70,14 +99,20 @@ export function precioConDescuento(precio: number, pct: number): number {
 export function conDescuento<T extends { precioUnitario: number }>(
   renglones: T[],
   pct: number,
+  /** Por renglón, si lleva el descuento (COD-051); sin esto, todos. */
+  cuales?: boolean[],
 ): (T & { precioSinDescuento?: number; descuentoPct?: number })[] {
   if (!(pct > 0)) return renglones
-  return renglones.map((r) => ({
-    ...r,
-    precioUnitario: precioConDescuento(r.precioUnitario, pct),
-    precioSinDescuento: r.precioUnitario,
-    descuentoPct: pct,
-  }))
+  return renglones.map((r, i) =>
+    cuales && cuales[i] === false
+      ? r
+      : {
+          ...r,
+          precioUnitario: precioConDescuento(r.precioUnitario, pct),
+          precioSinDescuento: r.precioUnitario,
+          descuentoPct: pct,
+        },
+  )
 }
 
 /** Cómo se llama el descuento en pantalla. */
