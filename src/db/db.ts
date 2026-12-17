@@ -537,6 +537,12 @@ export interface Venta {
   cantidad: number
   precioUnitario: number
   /**
+   * Con descuento por pago en efectivo (COD-050): el precio por unidad sin
+   * el descuento y el porcentaje. precioUnitario y total ya son lo cobrado.
+   */
+  precioSinDescuento?: number | null
+  descuentoPct?: number | null
+  /**
    * Costo unitario congelado en el momento de la venta.
    * Es la clave para que el margen historico no cambie
    * cuando despues se actualiza el precio de compra.
@@ -747,6 +753,10 @@ export interface Configuracion {
   acreditaEn?: Partial<Record<MedioPago, string>>
   /** Las tarjetas y sus planes (documento `tarjetas`, COD-007, ver lib/tarjetas.ts). */
   planes?: import('../lib/tarjetas').PlanTarjeta[]
+  /** El descuento por pago en efectivo (documento `descuento-efectivo`, COD-050, ver lib/descuentoEfectivo.ts). */
+  porcentaje?: number | null
+  /** A qué medios aplica ese descuento. */
+  medios?: MedioPago[]
   creadoEn?: number
   actualizadoEn?: number
 }
@@ -1305,7 +1315,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes'],
+      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porcentaje', 'medios'],
     }
 
     /**

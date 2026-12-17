@@ -966,6 +966,15 @@ export const AYUDA: EntradaAyuda[] = [
     soloDueno: true,
   },
   {
+    id: 'descuento-efectivo',
+    categoria: 'Caja',
+    pregunta: '¿Cómo cobro con el descuento por pago en efectivo?',
+    respuesta:
+      'No hay que hacer nada a mano: al elegir EFECTIVO como medio de pago, la Caja aplica sola el descuento de Ajustes y muestra el precio de lista, el descuento y el total a cobrar. Vale en el ticket de la compu, en la venta de un producto del celular y en un cambio de producto (ahí va sobre la diferencia).\n\n• «Sin descuento en este cobro»: tildala si a ese cliente no le corresponde. No se puede poner otro porcentaje desde la Caja.\n\n• Con pago mixto (por ejemplo, una parte en efectivo y otra con tarjeta) no hay descuento: va solo si todo se paga en efectivo. La pantalla lo dice.\n\n• En un cambio, si lo que vuelve se había pagado con tarjeta, tildá «Sin descuento en este cambio».\n\nLo cobrado queda con el descuento: es lo que cuentan la caja, el cierre y los reportes. Cada venta guarda además el precio sin descuento, y en Reportes se ve cuánto se descontó en el mes.\n\nEl porcentaje lo carga quien está al mando en Ajustes → «Descuento por pago en efectivo» (vacío o 0: sin descuento), con los medios a los que aplica. Lo ya cobrado no cambia.',
+    palabrasClave: ['descuento', 'efectivo', 'pago en efectivo', 'precio de lista', 'contado', 'sin descuento', 'rebaja'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'doble-toque',
     categoria: 'Caja',
     pregunta: 'Toqué dos veces «Agregar» (o «Guardar»). ¿Se cargó dos veces?',

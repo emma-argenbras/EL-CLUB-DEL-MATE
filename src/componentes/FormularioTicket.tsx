@@ -21,6 +21,8 @@ import {
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
 import CampoPlata from './CampoPlata'
+import { conDescuento, descuentoDelCobro, nombreDelDescuento } from '../lib/descuentoEfectivo'
+import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { cuentaParaGuardar } from '../lib/cuentaDelCobro'
 import { useCuentas } from '../lib/useCuentas'
 import { ElegirCuenta } from './CuentaDelCobro'
@@ -135,13 +137,17 @@ export default function FormularioTicket({
     },
   ])
   const [pagaCon, setPagaCon] = useState('')
+  // El descuento por pago en efectivo (COD-050): el de Ajustes, y la casilla para sacarlo en este cobro.
+  const descuento = useDescuentoEfectivo()
+  const [sinDescuento, setSinDescuento] = useState(false)
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   useSinGuardar('un ticket', lineas.length > 0)
 
   // Lo de cada renglon, ya leido.
   const descripciones = lineas.map((l) => descripcionParaVender(l.producto, l.queSalio))
-  const renglones: RenglonTicket[] = lineas.map((l, i) => {
+  // Con el precio de cada renglón, como está escrito (el de lista).
+  const renglonesDeLista: RenglonTicket[] = lineas.map((l, i) => {
     const d = descripciones[i]
     return {
       producto: l.producto,
@@ -150,7 +156,12 @@ export default function FormularioTicket({
       precioUnitario: leerNumero(l.precio) ?? 0,
     }
   })
+  // Lo que se cobra: con el descuento si todo se paga con medios que lo tienen (COD-050).
+  const delCobro = descuentoDelCobro(descuento, pagos.map((p) => p.medio), sinDescuento)
+  const renglones: RenglonTicket[] = conDescuento(renglonesDeLista, delCobro.pct)
+  const subtotalDeLista = totalesDelTicket(renglonesDeLista, []).subtotal
   const subtotal = totalesDelTicket(renglones, []).subtotal
+  const descontado = Math.round((subtotalDeLista - subtotal) * 100) / 100
 
   const fijos = pagos.filter((p) => !p.auto).reduce((s, p) => s + (leerNumero(p.monto) ?? 0), 0)
   const montoAuto = Math.max(0, Math.round((subtotal - fijos) * 100) / 100)
@@ -262,7 +273,7 @@ export default function FormularioTicket({
         <RenglonDelTicket
           key={l.clave}
           linea={l}
-          total={totalDelRenglon(renglones[i])}
+          total={totalDelRenglon(renglonesDeLista[i])}
           problema={(() => {
             const d = descripciones[i]
             return 'problema' in d && l.queSalio.trim() !== '' ? d.problema : null
@@ -389,11 +400,19 @@ export default function FormularioTicket({
             </div>
           )}
 
-          <div className="ticket-totales">
+          <div className="ticket-totales" aria-label="Totales del cobro">
             <div>
-              <span>Productos</span>
-              <span>{plata(totales.subtotal)}</span>
+              <span>{descontado > 0 ? 'Precio de lista' : 'Productos'}</span>
+              <span>{plata(descontado > 0 ? subtotalDeLista : totales.subtotal)}</span>
             </div>
+            {descontado > 0 && (
+              <div>
+                <span>
+                  {nombreDelDescuento(descuento)} {delCobro.pct} %
+                </span>
+                <span style={{ whiteSpace: 'nowrap' }}>−{plata(descontado)}</span>
+              </div>
+            )}
             {totales.recargo > 0 && (
               <div>
                 <span>Recargo de tarjeta</span>
@@ -405,6 +424,23 @@ export default function FormularioTicket({
               <span>{plata(totales.total)}</span>
             </div>
           </div>
+          {(delCobro.pct > 0 || delCobro.porque === 'sacado') && (
+            <label className="casilla-descuento" style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400, margin: '6px 0' }}>
+              <input
+                type="checkbox"
+                style={{ width: 'auto' }}
+                checked={sinDescuento}
+                onChange={(e) => setSinDescuento(e.target.checked)}
+              />
+              Sin descuento en este cobro
+            </label>
+          )}
+          {delCobro.porque === 'mixto' && (
+            <p className="silencio" style={{ margin: '6px 0' }}>
+              Con pago mixto no hay {nombreDelDescuento(descuento).toLowerCase()}: va solo si todo se paga en{' '}
+              {descuento.medios.map((m) => m.toLowerCase()).join(' o ')}.
+            </p>
+          )}
           {problema && <p className="item-sub negativo">{problema}</p>}
         </>
   )
@@ -443,7 +479,7 @@ export default function FormularioTicket({
             )}
             <div className="ticket-pie">
               <span>Productos</span>
-              <strong>{plata(totales.subtotal)}</strong>
+              <strong>{plata(subtotalDeLista)}</strong>
             </div>
           </section>
 
