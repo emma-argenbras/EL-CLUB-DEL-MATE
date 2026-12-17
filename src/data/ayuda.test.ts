@@ -27,6 +27,7 @@ describe('ayudaParaPerfil', () => {
       'definir-sueldo',
       'dueno-sin-cuenta',
       'limpiar-turnos-importacion',
+      'pasar-al-turno-del-servidor',
     ])
     const delDueno = ayudaParaPerfil(TODAS, true, [], true)
     for (const id of ['sueldos', 'definir-sueldo', 'retiros-de-los-duenos', 'apodos', 'dueno-sin-cuenta']) {
@@ -44,7 +45,8 @@ describe('ayudaParaPerfil', () => {
     expect(esta(deLaEncargada, 'limpiar-turnos-importacion')).toBe(false)
     expect(esta(deLaEncargada, 'cerrar-turnos-viejos-sin-conteo')).toBe(false)
     expect(esta(deLaEncargada, 'borrar-datos-del-aparato')).toBe(false)
-    expect(deLaEncargada.length).toBe(TODAS.length - 6)
+    expect(esta(deLaEncargada, 'pasar-al-turno-del-servidor')).toBe(false)
+    expect(deLaEncargada.length).toBe(TODAS.length - 7)
     // Una empleada: «Mi sueldo» y cómo anotar su retiro. Nada de lo de los demás.
     const deLaEmpleada = ayudaParaPerfil(TODAS, false, ['caja'], false)
     expect(esta(deLaEmpleada, 'mi-sueldo')).toBe(true)

@@ -1356,6 +1356,17 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'pasar-al-turno-del-servidor',
+    categoria: 'Sincronización y respaldo',
+    pregunta: 'Un turno que no llegó dice «Ya hay un turno del … en el servidor». ¿Qué hago?',
+    respuesta:
+      'Quiere decir que sus ventas están en el servidor, pero colgadas de un turno que no llegó, y que en el servidor ya hay otro turno de esa misma fecha y horario. No se arma otro: sus ventas van a ese.\n\nUn dueño tiene el botón «Pasar estas ventas al turno que ya está en el servidor», en Turnos del día, en la tarjeta «Turnos que no llegaron al servidor». Antes pregunta cuántas son y qué cambia: si ese turno ya está cerrado, lo que tendría que haber dado sube por lo cobrado en efectivo, así que su diferencia de caja se vuelve a calcular. Si esa plata ya estaba en el cajón cuando se contó, la diferencia mejora.\n\nSe pasan las ventas y los egresos de ese turno, y queda en el historial con su motivo. No se crea ningún turno.\n\nLa lista mira las ventas de los últimos 60 días: un turno más viejo ya no aparece.',
+    palabrasClave: ['ya hay un turno', 'pasar ventas', 'turno colgado', 'turno que no llego', 'turno del servidor'],
+    soloOwner: true,
+    soloDueno: true,
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'codigos-con-barra',
     categoria: 'Sincronización y respaldo',
     pregunta: 'Hay productos que veo en un celular y no en otro, ¿por qué?',

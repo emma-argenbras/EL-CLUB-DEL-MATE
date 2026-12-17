@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, engancharAutor, historialAlDia, type Arqueo, type EntradaHistorial, type Jornada, type Venta } from './db'
-import { leerTurnosParaRearmar, rearmarTurnos } from './rearmarTurnos'
-import { MOTIVO_REARMADO } from '../lib/rearmarTurnos'
+import { leerTurnosParaRearmar, pasarAlTurnoDelServidor, rearmarTurnos } from './rearmarTurnos'
+import { MOTIVO_REARMADO, motivoDelPase } from '../lib/rearmarTurnos'
 
 // Montos inventados. Falta el turno de la mañana del 03/11; está el de
 // la tarde del 02/11, que cerró con 30.000.
@@ -88,3 +88,42 @@ describe('rearmar los turnos que no llegaron (20/11)', () => {
     await db.borrados.clear()
   })
 })
+
+describe('pasar las ventas al turno que ya está en el servidor (COD-049)', () => {
+  const turnoDelServidor = {
+    id: 'j-servidor', fecha: '2026-10-20', turno: 'T', estado: 'cerrado', vendedor: 'Gabriela', cajaInicial: 1000,
+    horaApertura: '16:30', horaCierre: '20:30', arqueoApertura: null, arqueoCierre: { billetes: { 1000: 3 }, monedas: 0 },
+    notaCierre: null, cierreAutorizado: null, solicitudCierre: null, notas: null,
+  } as Jornada
+  const venta = (id: string, jornadaId: string, total: number) =>
+    ({ id, jornadaId, fecha: '2026-10-20', hora: '17:00', codigo: 'A', descripcion: 'MATE TITO', cantidad: 1, precioUnitario: total, costoUnitario: null, medioPago: 'EFECTIVO', total, vendedor: 'Gabriela' }) as Venta
+
+  it('pasa las ventas y los egresos de ese turno, y nada más, con el motivo en el historial', async () => {
+    await db.jornadas.put(turnoDelServidor)
+    await db.ventas.bulkPut([venta('v1', 'colgado', 1500), venta('v2', 'colgado', 500), venta('otra', 'j-servidor', 700)])
+    await db.movimientos.put({ id: 'm1', fecha: '2026-10-20', tipo: 'EGRESO_CAJA', concepto: 'LIMPIEZA', monto: 100, categoria: 'OTROS', jornadaId: 'colgado', esVariable: true } as never)
+    await db.historial.clear()
+    const t = { id: 'colgado', fecha: '2026-10-20', turno: 'T' as const, turnoDelServidor: 'j-servidor' }
+    expect(await pasarAlTurnoDelServidor(t)).toEqual({ ventas: 2, movimientos: 1 })
+    expect((await db.ventas.toArray()).map((v) => [v.id, v.jornadaId]).sort()).toEqual([
+      ['otra', 'j-servidor'],
+      ['v1', 'j-servidor'],
+      ['v2', 'j-servidor'],
+    ])
+    expect((await db.movimientos.get('m1'))?.jornadaId).toBe('j-servidor')
+    // El historial anota las ventas que cambiaron de turno.
+    const renglones = await db.historial.filter((h) => h.tabla === 'ventas' && h.campo === 'jornadaId').toArray()
+    expect(renglones.map((h) => h.clave).sort()).toEqual(['v1', 'v2'])
+    expect(renglones.every((h) => h.motivo === motivoDelPase(t))).toBe(true)
+  })
+
+  it('sin el turno del servidor en el aparato, o si no es del mismo día y horario, no toca nada', async () => {
+    await db.ventas.put(venta('v1', 'colgado', 1500))
+    await expect(pasarAlTurnoDelServidor({ id: 'colgado', fecha: '2026-10-20', turno: 'T', turnoDelServidor: 'j-servidor' })).rejects.toThrow(/todavía no tiene/)
+    await db.jornadas.put({ ...turnoDelServidor, turno: 'M' })
+    await expect(pasarAlTurnoDelServidor({ id: 'colgado', fecha: '2026-10-20', turno: 'T', turnoDelServidor: 'j-servidor' })).rejects.toThrow(/mismo día y horario/)
+    expect((await db.ventas.get('v1'))?.jornadaId).toBe('colgado')
+    await expect(pasarAlTurnoDelServidor({ id: 'colgado', fecha: '2026-10-20', turno: 'T', turnoDelServidor: null })).rejects.toThrow(/no tiene uno igual/)
+  })
+})
+
