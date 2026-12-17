@@ -17,7 +17,7 @@ export function saludo(hora: number): string {
 export function sumarDias(fecha: string, dias: number): string {
   const [a, m, d] = fecha.split('-').map(Number)
   const f = new Date(Date.UTC(a, m - 1, d + dias))
-  return f.toISOString().slice(0, 10)
+  return f.toISOString().slice(0, 10) // UTC a propósito: la fecha se armó con Date.UTC
 }
 
 /** El lunes de la semana de esa fecha (el domingo cuenta como fin de semana). */

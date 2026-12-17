@@ -39,7 +39,7 @@ import {
   redondearPrecio,
   sinStock,
 } from '../lib/calculos'
-import { fechaLinda, hoyISO, leerNumero, normalizar, plata, porcentaje } from '../lib/formato'
+import { fechaLinda, fechaLocalISO, hoyISO, leerNumero, normalizar, plata, porcentaje } from '../lib/formato'
 import { asociarFantasma, fichaParecida, productosDelFantasma } from '../db/asociarFantasmas'
 import { comprasDeProducto } from '../db/ingresoMercaderia'
 import { cambiosDelProducto, comoSeLee, etiquetaCampo } from '../lib/historialLegible'
@@ -612,7 +612,7 @@ export default function Productos() {
                   <div className="item-sub">
                     {p.codigo} · pedido por {p.solicitudBorrado?.porNombre}
                     {p.solicitudBorrado?.cuando
-                      ? ` · ${fechaLinda(new Date(p.solicitudBorrado.cuando).toISOString().slice(0, 10))}`
+                      ? ` · ${fechaLinda(fechaLocalISO(p.solicitudBorrado.cuando))}`
                       : ''}
                     {p.solicitudBorrado?.motivo ? ` · "${p.solicitudBorrado.motivo}"` : ''}
                   </div>
@@ -1366,7 +1366,7 @@ function FormularioProducto({
                   <strong>{h.quienNombre}</strong> cambió <strong>{etiquetaCampo(h.campo)}</strong>:{' '}
                   {comoSeLee(h.valorAnterior, h.campo)} → {comoSeLee(h.valorNuevo, h.campo)}
                   <br />
-                  {fechaLinda(new Date(h.cuando).toISOString().slice(0, 10))}
+                  {fechaLinda(fechaLocalISO(h.cuando))}
                 </div>
               </li>
             ))}

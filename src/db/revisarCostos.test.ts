@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, engancharAutor, historialAlDia, type Producto } from './db'
+import { hoyISO } from '../lib/formato'
 import {
   confirmarCosto,
   guardarCosto,
@@ -85,7 +86,7 @@ describe('guardarCosto', () => {
     expect(await guardarCosto('A', 31000, null)).toEqual({ estado: 'guardado' })
     const a = await db.productos.get('A')
     expect(a!.precioCompra).toBe(31000)
-    expect(a!.fechaCompra).toBe(new Date().toISOString().slice(0, 10))
+    expect(a!.fechaCompra).toBe(hoyISO())
   })
 
   it('NO toca nada mas que el costo y su fecha', async () => {
@@ -134,7 +135,7 @@ describe('confirmarCosto: "sigue valiendo lo mismo"', () => {
     expect(productosParaRevisar(await db.productos.toArray(), null)).toHaveLength(1)
     expect(await confirmarCosto('A', 9500)).toEqual({ estado: 'guardado' })
     const a = await db.productos.get('A')
-    expect(a!.fechaCompra).toBe(new Date().toISOString().slice(0, 10))
+    expect(a!.fechaCompra).toBe(hoyISO())
     expect(productosParaRevisar(await db.productos.toArray(), null)).toHaveLength(0)
   })
 

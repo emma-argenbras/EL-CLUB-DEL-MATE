@@ -4,6 +4,7 @@ import { soloMira } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import { ETIQUETA_MODULO, type Hallazgo, type NivelHallazgo } from '../lib/auditoria'
 import { avanceDe } from '../lib/agruparAvisos'
+import { fechaLocalISO } from '../lib/formato'
 
 const CLASE_AVISO: Record<NivelHallazgo, string> = {
   critico: 'aviso aviso-error',
@@ -21,14 +22,14 @@ const ETIQUETA_NIVEL: Record<NivelHallazgo, string> = {
 function manana(): string {
   const fecha = new Date()
   fecha.setDate(fecha.getDate() + 1)
-  return fecha.toISOString().slice(0, 10)
+  return fechaLocalISO(fecha)
 }
 
 /** Dentro de una semana. */
 function proximaSemana(): string {
   const fecha = new Date()
   fecha.setDate(fecha.getDate() + 7)
-  return fecha.toISOString().slice(0, 10)
+  return fechaLocalISO(fecha)
 }
 
 /**

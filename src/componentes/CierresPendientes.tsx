@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Jornada, type Venta, type Movimiento } from '../db/db'
 import { resumirJornada, totalArqueo } from '../lib/calculos'
-import { fechaLinda, plata } from '../lib/formato'
+import { fechaLinda, fechaLocalISO, plata } from '../lib/formato'
 import { ETIQUETA_MOTIVO } from '../lib/diferenciaCaja'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando } from '../sync/permisos'
@@ -41,7 +41,7 @@ export default function CierresPendientes() {
 
     const desde = new Date()
     desde.setMonth(desde.getMonth() - MESES_ATRAS)
-    const desdeISO = desde.toISOString().slice(0, 10)
+    const desdeISO = fechaLocalISO(desde)
 
     const cerradas = await db.jornadas
       .where('fecha')

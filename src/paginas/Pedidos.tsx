@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type EstadoPedido, type PedidoInsumo } from '../db/db'
 import { anotarPedido, cambiarEstadoPedido } from '../db/pedidos'
 import { abierto, ETIQUETA_ESTADO, ordenarPedidos, problemaDelPedido, yaAnotado } from '../lib/pedidos'
-import { fechaLinda, haceCuanto } from '../lib/formato'
+import { fechaLinda, fechaLocalISO, haceCuanto } from '../lib/formato'
 import { estaAlMando } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 
@@ -154,7 +154,7 @@ export default function Pedidos() {
                   <div className="item-titulo">{p.que}</div>
                   <div className="item-sub">
                     {ETIQUETA_ESTADO[p.estado]}
-                    {p.resueltoEn ? ` el ${fechaLinda(new Date(p.resueltoEn).toISOString().slice(0, 10))}` : ''}
+                    {p.resueltoEn ? ` el ${fechaLinda(fechaLocalISO(p.resueltoEn))}` : ''}
                     {p.resolvioNombre ? ` (${p.resolvioNombre})` : ''}
                   </div>
                 </div>
