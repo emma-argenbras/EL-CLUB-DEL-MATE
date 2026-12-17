@@ -1,7 +1,10 @@
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { loQueEstaSinGuardar, preguntaAntesDeActualizar, useLoQueEstaSinGuardar } from '../lib/sinGuardar'
 import { vigilarVersionNueva } from '../lib/buscarVersionNueva'
+import { motivoParaActualizarSola } from '../lib/actualizarSola'
+import { hoyISO } from '../lib/formato'
+import { db } from '../db/db'
 
 interface EstadoActualizacion {
   necesitaActualizar: boolean
@@ -35,6 +38,73 @@ export function ProveedorActualizacion({ children }: { children: ReactNode }) {
       console.warn('No se pudo registrar el service worker:', error)
     },
   })
+
+  // Que se aplique sola cuando no molesta (16/12, COD-041; la decisión en
+  // lib/actualizarSola.ts). Se mira al aparecer la versión nueva, cada
+  // minuto y al volver a la pestaña.
+  const abiertaEn = useRef(Date.now())
+  const diaDeApertura = useRef(hoyISO())
+  const ultimaActividad = useRef(Date.now())
+  const ocultaDesde = useRef<number | null>(null)
+  useEffect(() => {
+    const anotarActividad = () => {
+      ultimaActividad.current = Date.now()
+    }
+    window.addEventListener('pointerdown', anotarActividad, { passive: true })
+    window.addEventListener('keydown', anotarActividad)
+    return () => {
+      window.removeEventListener('pointerdown', anotarActividad)
+      window.removeEventListener('keydown', anotarActividad)
+    }
+  }, [])
+  useEffect(() => {
+    if (!necesitaActualizar) return
+    let hecho = false
+    async function mirar(volvioDespuesDe = 0) {
+      if (hecho) return
+      const hoy = hoyISO()
+      const abiertos = await db.jornadas
+        .where('fecha')
+        .equals(hoy)
+        .filter((j) => j.estado === 'abierto')
+        .count()
+        .catch(() => 1)
+      const motivo = motivoParaActualizarSola({
+        hayVersionNueva: true,
+        sinGuardar: loQueEstaSinGuardar(),
+        ahora: Date.now(),
+        abiertaEn: abiertaEn.current,
+        diaDeApertura: diaDeApertura.current,
+        hoy,
+        oculta: document.visibilityState === 'hidden',
+        volvioDespuesDe,
+        hayTurnoAbiertoHoy: abiertos > 0,
+        ultimaActividad: ultimaActividad.current,
+      })
+      if (!motivo || hecho) return
+      hecho = true
+      console.info(`Versión nueva aplicada sola (${motivo}).`)
+      void updateServiceWorker(true)
+    }
+    function alCambiarLaVisibilidad() {
+      if (document.visibilityState === 'hidden') {
+        ocultaDesde.current = Date.now()
+        void mirar()
+        return
+      }
+      const estuvo = ocultaDesde.current ? Date.now() - ocultaDesde.current : 0
+      ocultaDesde.current = null
+      void mirar(estuvo)
+    }
+    void mirar()
+    const reloj = setInterval(() => void mirar(), 60_000)
+    document.addEventListener('visibilitychange', alCambiarLaVisibilidad)
+    return () => {
+      hecho = true
+      clearInterval(reloj)
+      document.removeEventListener('visibilitychange', alCambiarLaVisibilidad)
+    }
+  }, [necesitaActualizar, updateServiceWorker])
 
   async function buscarActualizacion() {
     try {
@@ -71,9 +141,10 @@ export function useActualizacionApp(): EstadoActualizacion {
 
 /**
  * Cuando se publica una version nueva (npm run build + deploy), la app la
- * encuentra sola (al abrir, al volver y cada media hora), la baja en
- * segundo plano y no la aplica hasta que se toca el boton: asi no se corta
- * una venta a mitad de un cierre de caja.
+ * encuentra sola (al abrir, al volver y cada media hora) y la baja en
+ * segundo plano. Desde el 16/12 (COD-041) se aplica sola cuando no molesta
+ * (ver ProveedorActualizacion y lib/actualizarSola.ts); mientras tanto, este
+ * cartel deja hacerlo a mano. Nunca corta algo a medio cargar.
  */
 export default function ActualizarApp() {
   const { necesitaActualizar, aplicarActualizacion } = useActualizacionApp()
