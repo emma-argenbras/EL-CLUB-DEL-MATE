@@ -45,6 +45,9 @@ import { nubeConfigurada } from '../sync/config'
 import { useEstadoNube } from '../sync/useEstadoNube'
 import { obtenerEstadoNube } from '../sync/estado'
 import { pideSegundaConfirmacion, preguntaDeBorrarElAparato } from '../lib/borrarAparato'
+import { guardarDescuentoEfectivo } from '../db/configuracion'
+import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
+import { MEDIOS_PAGO as TODOS_LOS_MEDIOS, type MedioPago as MedioDePago } from '../db/db'
 import { estaAlMando } from '../sync/permisos'
 import { fechaLinda, plata } from '../lib/formato'
 import type { Coincidencia, TurnoRetenido } from '../sync/retener'
@@ -208,6 +211,7 @@ export default function Ajustes() {
       <TarjetaRetenidos />
       <TarjetaUsuarios />
       <TarjetaBolsa />
+      <TarjetaDescuentoEfectivo />
       <TarjetaCuentas />
       <TarjetaPlanes />
 
@@ -521,6 +525,91 @@ function TarjetaBolsa() {
       {config?.desde && actual > 0 && !cambio && (
         <p className="silencio">Rige desde el {fechaLinda(config.desde)}.</p>
       )}
+      {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
+      <button className="boton-principal" style={{ width: '100%' }} disabled={!cambio} onClick={() => void guardar()}>
+        Guardar
+      </button>
+    </div>
+  )
+}
+
+/**
+ * El descuento por pago en efectivo (17/12, COD-050): el porcentaje y a qué
+ * medios aplica. Lo cambia quien está al mando; en la Caja se aplica solo y
+ * no se puede poner otro (solo sacarlo en un cobro). Ver lib/descuentoEfectivo.ts.
+ */
+function TarjetaDescuentoEfectivo() {
+  const actual = useDescuentoEfectivo()
+  const [texto, setTexto] = useState<string | null>(null)
+  const [medios, setMedios] = useState<MedioDePago[] | null>(null)
+  const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
+  const valor = texto ?? (actual.porcentaje ? String(actual.porcentaje) : '')
+  const elegidos = medios ?? actual.medios
+  const escrito = valor.trim() === '' ? null : Number(valor.replace(',', '.'))
+  const cambio =
+    (texto !== null && (escrito ?? null) !== (actual.porcentaje ?? null)) ||
+    (medios !== null && JSON.stringify(medios) !== JSON.stringify(actual.medios))
+
+  async function guardar() {
+    if (escrito !== null && (!Number.isFinite(escrito) || escrito < 0 || escrito >= 100)) {
+      return setEstado({ ok: false, texto: 'El descuento tiene que ser un porcentaje entre 0 y 99.' })
+    }
+    try {
+      await guardarDescuentoEfectivo(escrito, elegidos)
+      setTexto(null)
+      setMedios(null)
+      setEstado({
+        ok: true,
+        texto:
+          escrito && escrito > 0
+            ? `Listo: desde ahora, lo que se cobra con ${elegidos.map((m) => m.toLowerCase()).join(' o ')} tiene ${escrito} % de descuento. Lo ya cobrado no cambia.`
+            : 'Listo: desde ahora no hay descuento por medio de pago.',
+      })
+    } catch (e) {
+      setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
+    }
+  }
+
+  return (
+    <div className="tarjeta" aria-label="Descuento por pago en efectivo">
+      <p className="tarjeta-titulo">Descuento por pago en efectivo</p>
+      <p className="silencio" style={{ marginTop: 0 }}>
+        El precio de lista cubre las cuotas; quien paga en efectivo tiene este descuento. En la Caja se aplica solo al
+        elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. Quien cobra lo puede sacar en un
+        cobro puntual, pero no poner otro porcentaje. Con pago mixto no hay descuento. Vacío o 0: sin descuento.
+      </p>
+      <div className="campo" style={{ maxWidth: 200 }}>
+        <label htmlFor="descuento-pct">Descuento (%)</label>
+        <input
+          id="descuento-pct"
+          inputMode="decimal"
+          value={valor}
+          placeholder="0"
+          onChange={(e) => {
+            setTexto(e.target.value)
+            setEstado(null)
+          }}
+        />
+      </div>
+      <p className="silencio" style={{ marginBottom: 4 }}>
+        A qué medios aplica:
+      </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
+        {TODOS_LOS_MEDIOS.map((m) => (
+          <label key={m} style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, margin: 0 }}>
+            <input
+              type="checkbox"
+              style={{ width: 'auto' }}
+              checked={elegidos.includes(m)}
+              onChange={(e) => {
+                setMedios(e.target.checked ? [...elegidos, m] : elegidos.filter((x) => x !== m))
+                setEstado(null)
+              }}
+            />
+            {m}
+          </label>
+        ))}
+      </div>
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
       <button className="boton-principal" style={{ width: '100%' }} disabled={!cambio} onClick={() => void guardar()}>
         Guardar

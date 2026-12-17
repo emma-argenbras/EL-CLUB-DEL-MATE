@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { conDescuento, descuentoDelCobro, nombreDelDescuento } from '../lib/descuentoEfectivo'
+import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { MEDIOS_PAGO, type Jornada, type MedioPago, type Producto } from '../db/db'
 import {
   diferenciaCambio,
@@ -40,7 +42,16 @@ export default function FormularioCambio({
   const ladoVuelve = lado(vuelve, cantVuelve, precioVuelve)
   const ladoLleva = lado(lleva, cantLleva, precioLleva)
   const problema = problemaDelCambio(ladoVuelve, ladoLleva)
-  const diferencia = problema ? null : diferenciaCambio(ladoVuelve!, ladoLleva!)
+  const diferenciaDeLista = problema ? null : diferenciaCambio(ladoVuelve!, ladoLleva!)
+  // El descuento por pago en efectivo (COD-050) va sobre los dos lados, o
+  // sea sobre la diferencia, si se paga o se devuelve con un medio que lo
+  // tiene. Si lo que vuelve se había pagado con tarjeta, «sin descuento».
+  const descuento = useDescuentoEfectivo()
+  const [sinDescuento, setSinDescuento] = useState(false)
+  const delCobro = diferenciaDeLista ? descuentoDelCobro(descuento, [medio], sinDescuento) : { pct: 0, porque: null }
+  const [vuelveCobrado, llevaCobrado] =
+    ladoVuelve && ladoLleva && !problema ? conDescuento([ladoVuelve, ladoLleva], delCobro.pct) : [ladoVuelve, ladoLleva]
+  const diferencia = problema ? null : diferenciaCambio(vuelveCobrado!, llevaCobrado!)
 
   function elegir(
     p: Producto,
@@ -59,7 +70,7 @@ export default function FormularioCambio({
     }
     setGuardando(true)
     try {
-      const r = await registrarCambio(jornada, ladoVuelve!, ladoLleva!, medio, horaAhora())
+      const r = await registrarCambio(jornada, vuelveCobrado!, llevaCobrado!, medio, horaAhora())
       onListo({
         cambioId: r.cambioId,
         texto: `Cambio cargado: vuelve ${vuelve!.descripcion}, se lleva ${lleva!.descripcion}`,
@@ -131,6 +142,27 @@ export default function FormularioCambio({
               </option>
             ))}
           </select>
+          {(delCobro.pct > 0 || delCobro.porque === 'sacado') && diferenciaDeLista !== null && (
+            <div aria-label="Descuento del cambio" style={{ marginTop: 6 }}>
+              {delCobro.pct > 0 && (
+                <div className="item-sub">
+                  <span style={{ whiteSpace: 'nowrap' }}>Diferencia de lista {plata(Math.abs(diferenciaDeLista))}</span> ·{' '}
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    {nombreDelDescuento(descuento)} {delCobro.pct} % −{plata(Math.abs(diferenciaDeLista) - Math.abs(diferencia ?? 0))}
+                  </span>
+                </div>
+              )}
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 400, margin: '4px 0 0' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  checked={sinDescuento}
+                  onChange={(e) => setSinDescuento(e.target.checked)}
+                />
+                Sin descuento en este cambio
+              </label>
+            </div>
+          )}
           {diferencia < 0 && medio === 'EFECTIVO' && (
             <p className="silencio" style={{ marginTop: 4, marginBottom: 0 }}>
               Sale del cajón: el efectivo esperado al cierre baja {plata(-diferencia)}. No hace

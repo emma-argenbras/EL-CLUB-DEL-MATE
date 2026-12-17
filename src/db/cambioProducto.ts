@@ -38,6 +38,9 @@ export interface LadoCambio {
   producto: Producto
   cantidad: number
   precioUnitario: number
+  /** Con descuento por pago en efectivo (COD-050): el precio sin el descuento y el porcentaje. */
+  precioSinDescuento?: number
+  descuentoPct?: number
 }
 
 function redondear(n: number): number {
@@ -222,6 +225,7 @@ export function armarCambio(
     descripcion: lado.producto.descripcion,
     cantidad: signo * lado.cantidad,
     precioUnitario: lado.precioUnitario,
+    ...(lado.descuentoPct ? { precioSinDescuento: lado.precioSinDescuento ?? null, descuentoPct: lado.descuentoPct } : {}),
     // Como en cualquier venta, el costo de hoy queda congelado. Para el
     // que vuelve es una aproximacion --no se sabe a que costo se habia
     // vendido--, y es la misma que usa el stock al reponerlo.

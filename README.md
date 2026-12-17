@@ -3749,6 +3749,54 @@ pierden. Si no se sabe, lo dice. La segunda confirmación aparece solo cuando al
 Probado: 4 pruebas, rotas a propósito de 3 maneras y las 3 en rojo, y en el navegador con
 `pruebas/e2e/zona-peligrosa.cjs` (la pregunta que sale, sin borrar nada).
 
+## El descuento por pago en efectivo (17/12)
+
+Pedido de Sandra, urgente (Bandeja Code, COD-050), con el OK de Emmanuel del 15/12 y el 17/12 en el
+Cowork. Es la otra mitad del esquema de precios del 15/12: el precio de lista cubre las cuotas sin
+interés, y quien paga en efectivo tiene un descuento fijo. Hasta ahora había que bajar el precio a
+mano, renglón por renglón.
+
+- **Ajustes → «Descuento por pago en efectivo»**, para quien está al mando: el porcentaje y a qué
+  medios aplica (de entrada, solo EFECTIVO). Vacío o 0, no hay descuento. **El número no está en el
+  código**: va en `configuracion/descuento-efectivo`. Guardarlo queda en el historial.
+- **Caja**: el ticket (compu y celular), la venta de un producto del celular y el cambio de producto
+  aplican solo el descuento al elegir el medio (`descuentoDelCobro`, en
+  `src/lib/descuentoEfectivo.ts`). Se ve «Precio de lista · Descuento efectivo N % −$ · Total a
+  cobrar». «Sin descuento en este cobro» lo saca en un caso puntual; desde la Caja no se puede poner
+  otro porcentaje.
+- **Pago mixto: sin descuento, y lo dice.** El descuento va solo si todo el cobro se paga con medios
+  que lo tienen. Repartirlo sobre la parte en efectivo haría cambiar el total según cuánto se pone en
+  cada medio, y es fácil cobrar mal.
+- **Cambio de producto:** el descuento va sobre los dos lados, o sea sobre la diferencia, tanto si el
+  cliente paga como si se le devuelve. Si lo que vuelve se había pagado con tarjeta, «sin descuento».
+- **Cómo se guarda:** `precioUnitario` y `total` son lo cobrado, con el descuento. Eso es lo que
+  cuentan la caja, el cierre, el margen y los reportes. Cada renglón guarda además
+  `precioSinDescuento` y `descuentoPct`, con nombre propio para no mezclarse con el precio de lista
+  de una liquidación. Con tarjeta o QR nada cambia, y el recargo de tarjeta sigue igual. El precio se
+  redondea al peso.
+- **Reportes** muestra «Descuento por pago en efectivo», ya restado de lo vendido (`descontadoEn`).
+
+Probado:
+
+- 10 pruebas, rotas a propósito de 7 maneras. Las 7 dieron rojo, aunque una al principio no: faltaba
+  probar una venta sin porcentaje, y se sumó. Cubren:
+  - el ticket de varios productos;
+  - la venta suelta;
+  - sin descuento y con otro medio;
+  - el mixto;
+  - el cambio;
+  - el efectivo esperado del cierre;
+  - guardar en Ajustes, con el historial y los límites.
+- En el navegador, `pruebas/e2e/descuento-efectivo.cjs`:
+  - Sandra lo carga en Ajustes;
+  - un ticket de dos productos en efectivo cobra con el descuento, y uno «sin descuento» o mixto, sin
+    él;
+  - en el celular, la venta en efectivo descuenta y con débito no;
+  - el servidor tiene el precio sin descuento y el %;
+  - el efectivo esperado cuadra y Reportes suma lo descontado;
+  - la empleada no ve Ajustes;
+  - con el descuento sacado del ticket, la prueba lo detecta.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4873,6 +4921,9 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
+- [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
+      Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
+      se cargue, la Caja cobra como siempre.
 - [ ] **Pasar a react-router 7 y a firebase 13** (COD-039): son los avisos de seguridad que
       quedan y solo salen con `--force`. Ninguno pega en la app publicada (ver «Dependencias con
       avisos de seguridad»). Cada uno en su publicación, probando todas las pantallas, y firebase
