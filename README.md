@@ -259,7 +259,7 @@ Hay **tres roles**:
 | Cambiar el precio de venta / archivar | sí | sí | no (pide autorización) |
 | Autorizar cierres tardíos y firmar diferencias | sí | sí | no |
 | Dar de alta y manejar al equipo | sí | sí (menos dueños) | no |
-| **Borrar todos los datos** | sí | **no** | no |
+| **Borrar los datos de este aparato** (Zona peligrosa) | sí | **no** | no |
 | **Importar un respaldo** | sí | **no** | no |
 | **Crear, editar o desactivar un dueño** | sí | **no** | no |
 
@@ -3733,6 +3733,21 @@ Probado:
   movimiento. Rotas de 2 maneras, las 2 en rojo.
 - En el navegador, `pruebas/e2e/doble-toque.cjs`: un doble clic deja 1 venta, 1 pase y 1 gasto en el
   servidor, y Gastos dice qué falta. Con los botones de antes, la misma prueba da 2, 2 y 2.
+
+## «Zona peligrosa» dice lo que de verdad borra (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-049, punto 1). «Borrar todos los datos» preguntaba «Esto borra
+TODO: ventas, turnos, gastos y catálogo… No se puede deshacer», pero hace `db.delete()`. Eso borra la
+copia de ESTE aparato, y al recargar la app baja todo de nuevo del servidor. Lo único que se pierde
+de verdad es lo que el aparato no subió.
+
+Ahora el botón dice «Borrar los datos de este aparato», con una línea que lo explica.
+`preguntaDeBorrarElAparato` (`src/lib/borrarAparato.ts`) arma la pregunta con lo que el aparato tiene
+sin subir (`sinSubir` del estado de la nube) y con los turnos retenidos: cuántos son y que esos sí se
+pierden. Si no se sabe, lo dice. La segunda confirmación aparece solo cuando algo se puede perder.
+
+Probado: 4 pruebas, rotas a propósito de 3 maneras y las 3 en rojo, y en el navegador con
+`pruebas/e2e/zona-peligrosa.cjs` (la pregunta que sale, sin borrar nada).
 
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
