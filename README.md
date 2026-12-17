@@ -3900,6 +3900,40 @@ Probado:
   el costo del 10/12 y el del bonificado, cambia el de un costo de enero, y deja sin contar el stock
   que no se llevaba. El resumen lo dice.
 
+## Un toque por vez en los botones que guardan plata (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-046). En la PC lenta del local, un doble clic entraba dos veces.
+El formulario espera algo (`await`) antes de limpiarse, así que dos toques eran dos ventas, dos
+egresos o dos pases a caja grande. El pase a caja grande no tenía ningún control.
+
+`src/lib/unaVez.ts`:
+
+- `unaSolaVez(traba, hacer)` marca una referencia en el mismo momento del primer toque, antes de
+  esperar nada; el segundo la encuentra ocupada y no hace nada. Se libera al terminar, aunque falle.
+- `useUnaVez()` da `correr` y `guardando`, para deshabilitar el botón y decir «Guardando…».
+
+Lo usan:
+
+- la venta de la Caja (celular);
+- los egresos del turno, incluidos el pase a caja grande y el pago por transferencia;
+- el formulario de Gastos;
+- «Guardar pago» de un proveedor;
+- pagar un vencimiento;
+- el conteo y los pases de la caja grande.
+
+El ticket de la compu, el ingreso de mercadería y «Abrir turno» ya tenían su «guardando». Lo acordado
+en Sueldos no suma plata: con el mismo día, vale el último.
+
+Gastos ahora dice «Falta el concepto.» o «Falta el monto.»: antes «Guardar» no hacía nada y no se
+sabía por qué.
+
+Probado:
+
+- 3 pruebas de la traba (`unaVez.test.ts`), entre ellas dos guardados seguidos que dejan un solo
+  movimiento. Rotas de 2 maneras, las 2 en rojo.
+- En el navegador, `pruebas/e2e/doble-toque.cjs`: un doble clic deja 1 venta, 1 pase y 1 gasto en el
+  servidor, y Gastos dice qué falta. Con los botones de antes, la misma prueba da 2, 2 y 2.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la

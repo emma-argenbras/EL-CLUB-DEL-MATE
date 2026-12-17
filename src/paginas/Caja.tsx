@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useUnaVez } from '../lib/unaVez'
 import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
@@ -576,6 +577,8 @@ function PanelVentas({
   /** Con el turno cerrado y contado: contado menos esperado (COD-028). */
   diferenciaDelCierre: number | null
 }) {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const [elegido, setElegido] = useState<Producto | null>(null)
   const [cantidad, setCantidad] = useState('1')
   const [precio, setPrecio] = useState('')
@@ -1112,10 +1115,12 @@ function PanelVentas({
 
               <button
                 className="boton-principal"
-                onClick={registrar}
-                disabled={total <= 0 || !descripcion || 'problema' in descripcion || faltaPlan}
+                onClick={() => void unaVez.correr(registrar)}
+                disabled={unaVez.guardando || total <= 0 || !descripcion || 'problema' in descripcion || faltaPlan}
               >
-                {faltaPlan
+                {unaVez.guardando
+                  ? 'Guardando…'
+                  : faltaPlan
                   ? 'Elegí la tarjeta'
                   : recargo > 0
                     ? `Agregar ${plata(total + recargo)} (con recargo)`
@@ -1572,6 +1577,8 @@ function PanelEgresos({
   bloqueado: boolean
   onIrAlCierre: () => void
 }) {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const [concepto, setConcepto] = useState('')
   const [monto, setMonto] = useState('')
   // TRANSFERENCIA (15/12, COD-031): lo que se pagó desde una cuenta y no
@@ -1798,8 +1805,12 @@ function PanelEgresos({
 
           {falta && <div className="aviso aviso-error">{falta}</div>}
 
-          <button className="boton-principal" onClick={agregar}>
-            {tipo === 'TRANSFERENCIA' ? 'Registrar pago por transferencia' : 'Registrar egreso'}
+          <button className="boton-principal" onClick={() => void unaVez.correr(agregar)} disabled={unaVez.guardando}>
+            {unaVez.guardando
+              ? 'Guardando…'
+              : tipo === 'TRANSFERENCIA'
+                ? 'Registrar pago por transferencia'
+                : 'Registrar egreso'}
           </button>
         </div>
       )}
