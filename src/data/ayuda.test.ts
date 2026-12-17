@@ -18,10 +18,11 @@ describe('ayudaParaPerfil', () => {
   it('sueldos: cada uno ve la ayuda de lo que puede hacer (19/11)', () => {
     const esta = (lista: typeof AYUDA, id: string) => lista.some((e) => e.id === id)
     // Definir o cambiar lo acordado, agregar un dueño sin cuenta, darle acceso para mirar (20/11), limpiar los
-    // turnos de la importación (11/12, COD-027) y cerrar sin conteo los turnos viejos (16/12, COD-042) es lo
-    // único que queda solo para el dueño.
+    // turnos de la importación (11/12, COD-027), cerrar sin conteo los turnos viejos (16/12, COD-042) y
+    // borrar los datos de un aparato (17/12, COD-049) es lo único que queda solo para el dueño.
     expect(TODAS.filter((e) => e.soloDueno).map((e) => e.id).sort()).toEqual([
       'acceso-para-mirar',
+      'borrar-datos-del-aparato',
       'cerrar-turnos-viejos-sin-conteo',
       'definir-sueldo',
       'dueno-sin-cuenta',
@@ -42,7 +43,8 @@ describe('ayudaParaPerfil', () => {
     expect(esta(deLaEncargada, 'acceso-para-mirar')).toBe(false)
     expect(esta(deLaEncargada, 'limpiar-turnos-importacion')).toBe(false)
     expect(esta(deLaEncargada, 'cerrar-turnos-viejos-sin-conteo')).toBe(false)
-    expect(deLaEncargada.length).toBe(TODAS.length - 5)
+    expect(esta(deLaEncargada, 'borrar-datos-del-aparato')).toBe(false)
+    expect(deLaEncargada.length).toBe(TODAS.length - 6)
     // Una empleada: «Mi sueldo» y cómo anotar su retiro. Nada de lo de los demás.
     const deLaEmpleada = ayudaParaPerfil(TODAS, false, ['caja'], false)
     expect(esta(deLaEmpleada, 'mi-sueldo')).toBe(true)
