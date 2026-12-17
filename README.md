@@ -3544,6 +3544,40 @@ con una actualización de verdad (se cambia el service worker que sirve el previ
 cargar, la app se recarga sola; con un producto a medio escribir, espera y deja el cartel. Con la
 aplicación automática apagada, la prueba lo detecta.
 
+## Cerrar sin conteo los turnos viejos que quedaron abiertos (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-042): el Panel marcaba todos los días «13 turnos quedaron
+abiertos sin cerrar» (el más viejo, del 18/08). Nadie los va a contar ya: la plata de esos días no
+está en el cajón. Con el Panel siempre en rojo, los avisos nuevos se pierden.
+
+Un dueño (no el que solo mira) tiene en Turnos del día la tarjeta «Turnos viejos que quedaron
+abiertos» (`src/componentes/CerrarTurnosViejos.tsx`), que aparece solo si hay. Lista los abiertos
+de hace 3 días o más (el número se cambia ahí), el más viejo primero, con la fecha, el turno, quién
+lo abrió, cuántas ventas tiene y el efectivo esperado. Vienen tildados; hay «Todos» y «Ninguno».
+
+«Cerrar los elegidos sin conteo» pregunta antes con cuántos y de qué fecha a qué fecha
+(`preguntaDelCierreSinConteo`, en `src/lib/turnosViejos.ts`). `cerrarTurnosSinConteo`
+(`src/db/cerrarTurnosViejos.ts`) los deja `cerrado`, sin arqueo ni hora de cierre, con la marca
+`cerradoSinConteo` (quién, cuándo y el motivo), y queda en el historial con el motivo «Cerrado sin
+conteo: turno viejo». Adentro de la transacción vuelve a mirar cada turno: el que ya no está abierto,
+o tiene un pedido de cierre esperando, se saltea. No se inventa ningún arqueo ni diferencia, y sus
+ventas y egresos quedan como están.
+
+Sin arqueo de cierre, no cuentan como cierre con diferencia (`diferenciasDeLosCierres` y el aviso
+`caja-diferencias`) ni piden visto bueno (`CierresPendientes`). El Panel deja de reclamarlos como
+abiertos. La Caja y Turnos del día muestran «Cerrado sin conteo (turno viejo)», con quién y cuándo.
+Los que tienen un pedido de cierre esperando no se ofrecen: tienen un conteo de verdad y se
+autorizan desde la Caja. El aviso del Panel suma que un dueño los puede cerrar así.
+
+Probado: 10 pruebas (rotas a propósito de 9 maneras, las 9 en rojo) y en el navegador con
+`pruebas/e2e/cerrar-turnos-viejos.cjs`: con un turno destildado se cierran los otros 2, el servidor
+los tiene cerrados con la marca y el historial con el motivo, y las ventas quedan en su turno. El
+destildado, el de ayer y el que tiene pedido siguen abiertos. La Caja muestra la marca, el Panel
+pasa a contar solo los que quedan, y la encargada no ve la herramienta.
+
+**Correrla con los datos reales necesita el OK de Emmanuel en la conversación de Code** (ver
+«Próximos pasos»).
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4668,6 +4702,10 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
+- [ ] **Cerrar sin conteo los turnos viejos que quedaron abiertos** (COD-042, publicada el 16/12):
+      necesita el OK de Emmanuel en la conversación de Code. La corre el asistente con el usuario
+      dueño, en Turnos del día → «Turnos viejos que quedaron abiertos», mirando la lista antes del
+      botón y destildando los que alguien todavía va a contar.
 
 - [ ] **La app lenta en la PC del local (COD-011), lo que sigue:** la prueba cruzada (el usuario
       de Sandra en esa PC) para separar la PC del usuario. Medir con el servidor de verdad: el
