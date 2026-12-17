@@ -3861,6 +3861,45 @@ en el ticket, y así llegan al servidor. El ticket nuevo arranca vacío, y con u
 se ve. La prueba se rompió a propósito de 2 maneras y las 2 se vieron: el ticket nuevo arrancaba con
 el último producto tocado, y el orden cambiaba si lo más vendido volvía arriba.
 
+## El ingreso de mercadería no pisa costos ni arranca stock de la nada (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-045). `registrarIngreso` (`src/db/ingresoMercaderia.ts`)
+ponía en cada producto el costo y la fecha del renglón, y arrancaba el stock en lo que entró si no
+llevaba. Fallaba en tres casos:
+
+1. **Fecha vieja.** Un ingreso con fecha de octubre, cargado hoy para pasar compras viejas a la
+   cuenta corriente, volvía el costo de hoy al de octubre.
+2. **Bonificados y producto repetido.** Un renglón bonificado dejaba el costo en 0. Con el mismo
+   producto en dos renglones, ganaba el último.
+3. **Stock que nunca se contó.** Arrancaba en lo que entró, sin contar lo que ya había en el local.
+   Al vender llegaba a 0 o a negativo con mercadería en el mostrador.
+
+`costosDelIngreso` junta los renglones de cada producto. El costo es lo pagado (con su parte del
+flete) dividido las unidades que llegaron. No se toca si el ingreso es anterior a la fecha del costo
+cargado (`anterior`), ni si el producto vino solo bonificado (`bonificado`). Con la misma fecha, o
+una posterior, sí.
+
+El stock de un producto sin contar (`null`) sigue sin contar: no se sabe cuántos había, y lo más
+seguro es no inventarlo. Uno en 0, o con número, suma lo que entró. El producto nuevo que se crea
+adentro del ingreso arranca en 0, porque en el local no había ninguno, y suma.
+
+El resumen al guardar dice «Lo que no se tocó»: el costo de los anteriores y de los bonificados, y
+el stock de los que no se contaron, con sus nombres. La lista «Subieron de costo» usa la misma
+cuenta (`cambiosDeCosto` con la fecha). La corrección de un ingreso (COD-033) ya miraba la fecha. Lo
+ya cargado no se toca.
+
+Probado:
+
+- 6 pruebas nuevas, rotas a propósito de 6 maneras y las 6 en rojo:
+  - con la fecha vieja, o con la misma fecha;
+  - el bonificado;
+  - el promedio de dos renglones;
+  - el stock sin contar;
+  - la lista de lo que subió.
+- En el navegador, `pruebas/e2e/ingreso-costos.cjs`: un ingreso con fecha del 20/11 deja intacto
+  el costo del 10/12 y el del bonificado, cambia el de un costo de enero, y deja sin contar el stock
+  que no se llevaba. El resumen lo dice.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
