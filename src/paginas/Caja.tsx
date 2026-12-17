@@ -77,6 +77,7 @@ import CorregirApertura from '../componentes/CorregirApertura'
 import { puedeCorregirApertura } from '../lib/corregirApertura'
 import { avisoDeTurnoQueNoEs, preguntaAntesDeVender, queHacerAlMirarElDia } from '../lib/turnoDeAhora'
 import { moverVenta } from '../db/moverVenta'
+import { textoDelCierreSinConteo } from '../lib/turnosViejos'
 import {
   borrarVenta,
   MOTIVO_BORRAR_VENTA,
@@ -456,7 +457,9 @@ function TurnoAbierto({
         </div>
         {cerrado && (
           <div className="aviso aviso-ok" style={{ marginTop: 10, marginBottom: 0 }}>
-            Turno cerrado{jornada.horaCierre ? ` a las ${jornada.horaCierre}` : ''}.
+            {jornada.cerradoSinConteo
+              ? textoDelCierreSinConteo(jornada.cerradoSinConteo)
+              : `Turno cerrado${jornada.horaCierre ? ` a las ${jornada.horaCierre}` : ''}.`}
           </div>
         )}
         {sePuedeCorregir && !pareceEquivocado && (
