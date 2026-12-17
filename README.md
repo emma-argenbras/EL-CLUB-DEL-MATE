@@ -4026,6 +4026,59 @@ Probado:
   dueño ve la pregunta con los números, y las 2 ventas pasan al turno del servidor con el motivo en
   el historial. La venta que ya estaba ahí no se toca.
 
+## El arranque, medido, y el stock entre aparatos: propuestas (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-049, puntos 2 y 4). Es solo análisis y propuesta: no cambia
+nada de la app.
+
+**El arranque (punto 4).** El 17/12, en la Mac de agentes, la app estuvo más de 9 segundos en
+«Verificando tu sesión…». Lo medí con `pruebas/e2e/arranque.cjs`, con la sesión ya iniciada, 300
+productos y desde que se pide la página hasta que se ve la Caja:
+
+| Caso | Hasta ver la app | En «Verificando tu sesión» |
+| --- | --- | --- |
+| La compu de la prueba | 0,1 s | no llega a verse |
+| Procesador 4 veces más lento | 0,3 s | 0,04 s |
+| Procesador 4 veces más lento y 300 ms por pedido | 1,6 s | 0,3 s |
+
+Lo que es de la app (la base del aparato, el catálogo, los archivos que ya guardó el service worker
+y, desde COD-039, el archivo principal más chico) tarda poco aun en una compu lenta. «Verificando tu
+sesión» es la espera a Firebase Auth. Al arrancar con una sesión guardada, Auth le pregunta al
+servidor de Google si la cuenta sigue existiendo (`accounts:lookup`) y, si pasó más de una hora,
+renueva el token. Recién después avisa quién entró. Con internet lento, o con el primer pedido del
+día, son varios segundos. En el emulador eso casi no existe, por eso ahí no se ve.
+
+Lo que queda de COD-011 que vale la pena:
+
+1. **Arrancar con la sesión guardada.** Guardar en el aparato el último perfil (uid, nombre, rol) y
+   mostrar la app enseguida con él, mientras Auth confirma por detrás. Si Auth dice otra cosa (sin
+   sesión, otra persona, desactivada), se va a esa pantalla. Lo que se cargue en esos segundos queda
+   en el aparato y sube con la subida inicial, como hoy cuando no hay internet. Toca la sesión y la
+   sincronización: va en su propia publicación, con prueba de internet lento.
+2. **Mirarlo en la PC del local con la red de verdad.** El emulador no reproduce la espera a Google.
+   La prueba cruzada que sigue pendiente (el usuario de Sandra en esa PC) separa la PC del usuario.
+
+**El stock entre aparatos (punto 2).** La venta manda el stock como número final: el ticket en
+`src/db/ticket.ts` y la venta suelta en `Caja.tsx`. Esta última, además, parte del stock que tenía
+el producto al elegirlo, no del de la base. Dos aparatos que venden lo mismo, o uno que estuvo sin
+conexión, pierden un descuento: gana el último que sube. Propuesta, en dos pasos:
+
+1. **Sin tocar la sincronización:** que la venta suelta lea el stock de la base adentro de la
+   transacción, como ya hace el ticket. Arregla el caso de un mismo aparato con la pantalla abierta
+   mucho rato. Es un cambio de ventas: va en su propia publicación.
+2. **El stock como diferencia:** cuando una venta, un cambio o un ingreso mueve el stock, la
+   operación anota la diferencia (por ejemplo, −2 de un código) en un registro del motor. Al subir ese
+   producto, el motor manda `stock: increment(−2)` en vez del número final, y Firestore lo suma en el
+   servidor aunque lleguen desordenados o tarde. Lo que vuelve del servidor pisa el número del
+   aparato, como hoy. El historial no cambia, porque se arma en el aparato con el antes y el después.
+   La subida inicial (`empujarTodoLocal`) no manda el stock de los productos que no tienen una
+   diferencia pendiente: si no, volvería a pisar con un número viejo. Una diferencia rechazada se
+   descarta, y no se reintenta como número final. Toca la sincronización: su publicación, de noche y
+   con pruebas de dos aparatos y de uno sin conexión.
+
+Hoy el stock casi no se usa: 199 cambios en todo el historial. No es urgente, pero conviene hacerlo
+antes de que se cuente en serio.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
