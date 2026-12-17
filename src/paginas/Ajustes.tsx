@@ -11,7 +11,8 @@ import {
   type SeccionId,
   type Usuario,
 } from '../db/db'
-import { haceCuanto, hoyISO, leerNumero, normalizar, numero, porcentaje } from '../lib/formato'
+import { haceCuanto, hoyISO, leerNumero, numero, porcentaje } from '../lib/formato'
+import { armarArchivoCatalogo, textoDeLaFecha } from '../lib/archivoCatalogo'
 import CampoPlata from '../componentes/CampoPlata'
 import { CATEGORIA_BOLSAS, costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
 import { guardarCostoDeBolsa } from '../db/configuracion'
@@ -130,26 +131,11 @@ export default function Ajustes() {
   async function exportarCatalogoPublico() {
     setTrabajando(true)
     try {
-      const productos = await db.productos.toArray()
-      const publicos = productos
-        .filter(
-          (p) =>
-            p.activo &&
-            !p.archivado &&
-            !p.descontinuado &&
-            p.precioVenta !== null &&
-            p.precioVenta > 0 &&
-            p.descripcion.trim() !== '',
-        )
-        .map((p) => ({
-          c: p.codigo.trim(),
-          d: p.descripcion.trim(),
-          p: Math.round(p.precioVenta as number),
-          b: normalizar(`${p.codigo} ${p.descripcion}`),
-        }))
-        .sort((a, b) => a.b.localeCompare(b.b))
+      // Con la fecha de los precios, que la página muestra (COD-043).
+      const archivo = armarArchivoCatalogo(await db.productos.toArray(), hoyISO())
+      const publicos = archivo.productos
 
-      const blob = new Blob([JSON.stringify(publicos)], { type: 'application/json' })
+      const blob = new Blob([JSON.stringify(archivo)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -158,7 +144,7 @@ export default function Ajustes() {
       URL.revokeObjectURL(url)
       setMensaje({
         tipo: 'ok',
-        texto: `Catálogo público con ${publicos.length} productos descargado. Pasámelo y lo publico.`,
+        texto: `Catálogo público con ${publicos.length} productos, ${textoDeLaFecha(archivo.fecha)?.toLowerCase()}, descargado. Pasámelo y lo publico.`,
       })
     } catch (e) {
       setMensaje({ tipo: 'error', texto: `No se pudo exportar: ${e}` })

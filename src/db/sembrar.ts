@@ -6,19 +6,9 @@ import {
   leerAjuste,
   type Producto,
 } from './db'
+import { leerArchivoCatalogo } from '../lib/archivoCatalogo'
 
 const CLAVE_SEMILLA = 'catalogo_sembrado'
-
-/**
- * Un producto tal como viene del catalogo publico. Los nombres son de
- * una letra porque el mismo archivo lo baja el celular de un cliente.
- */
-interface ProductoPublico {
-  /** codigo */ c: string
-  /** descripcion */ d: string
-  /** precio de venta */ p: number
-  /** texto normalizado para buscar */ b: string
-}
 
 /**
  * El catalogo vive en un archivo aparte y no dentro del JS de la app:
@@ -90,7 +80,8 @@ export async function sembrarCatalogo(): Promise<number> {
     return 0
   }
 
-  const publicos = await bajarJSON<ProductoPublico[]>('catalogo.json')
+  // La lista sola o con su fecha (COD-043): se leen las dos.
+  const publicos = leerArchivoCatalogo(await bajarJSON<unknown>('catalogo.json')).productos
   const productos: Producto[] = publicos.map((p) => ({
     codigo: p.c,
     descripcion: p.d,

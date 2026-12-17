@@ -1,17 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { enlaceWhatsApp, mensajeConsulta, TELEFONO_TIENDA } from '../lib/whatsapp'
-
-/**
- * Un producto del catalogo publico. Los nombres son de una letra porque
- * el archivo se descarga entero en el celular de un cliente: con 1.280
- * productos, la diferencia se nota.
- */
-interface ProductoPublico {
-  /** codigo */ c: string
-  /** descripcion */ d: string
-  /** precio de venta */ p: number
-  /** texto normalizado para buscar */ b: string
-}
+import { leerArchivoCatalogo, textoDeLaFecha, type ProductoPublico } from '../lib/archivoCatalogo'
 
 /** De a cuantos se van mostrando, para que la pagina abra rapido. */
 const TANDA = 48
@@ -31,6 +20,8 @@ function plata(pesos: number): string {
 
 export default function CatalogoPublico() {
   const [productos, setProductos] = useState<ProductoPublico[] | null>(null)
+  // De cuándo son los precios (16/12, COD-043); null en una lista vieja.
+  const [fecha, setFecha] = useState<string | null>(null)
   const [error, setError] = useState(false)
   const [busqueda, setBusqueda] = useState('')
   const [cuantos, setCuantos] = useState(TANDA)
@@ -43,7 +34,11 @@ export default function CatalogoPublico() {
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
       })
-      .then(setProductos)
+      .then((dato) => {
+        const archivo = leerArchivoCatalogo(dato)
+        setFecha(archivo.fecha)
+        setProductos(archivo.productos)
+      })
       .catch(() => setError(true))
   }, [])
 
@@ -92,6 +87,7 @@ export default function CatalogoPublico() {
 
         {productos && (
           <>
+            {textoDeLaFecha(fecha) && <p className="conteo fecha-precios">{textoDeLaFecha(fecha)}</p>}
             <p className="conteo">
               {resultados.length === 0
                 ? 'No encontramos nada con esa búsqueda.'
