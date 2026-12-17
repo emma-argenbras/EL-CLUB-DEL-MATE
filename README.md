@@ -3826,6 +3826,122 @@ Probado:
   dueño ve la pregunta con los números, y las 2 ventas pasan al turno del servidor con el motivo en
   el historial. La venta que ya estaba ahí no se toca.
 
+## El arranque, medido, y el stock entre aparatos: propuestas (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-049, puntos 2 y 4). Es solo análisis y propuesta: no cambia
+nada de la app.
+
+**El arranque (punto 4).** El 17/12, en la Mac de agentes, la app estuvo más de 9 segundos en
+«Verificando tu sesión…». Lo medí con `pruebas/e2e/arranque.cjs`, con la sesión ya iniciada, 300
+productos y desde que se pide la página hasta que se ve la Caja:
+
+| Caso | Hasta ver la app | En «Verificando tu sesión» |
+| --- | --- | --- |
+| La compu de la prueba | 0,1 s | no llega a verse |
+| Procesador 4 veces más lento | 0,3 s | 0,04 s |
+| Procesador 4 veces más lento y 300 ms por pedido | 1,6 s | 0,3 s |
+
+Lo que es de la app (la base del aparato, el catálogo, los archivos que ya guardó el service worker
+y, desde COD-039, el archivo principal más chico) tarda poco aun en una compu lenta. «Verificando tu
+sesión» es la espera a Firebase Auth. Al arrancar con una sesión guardada, Auth le pregunta al
+servidor de Google si la cuenta sigue existiendo (`accounts:lookup`) y, si pasó más de una hora,
+renueva el token. Recién después avisa quién entró. Con internet lento, o con el primer pedido del
+día, son varios segundos. En el emulador eso casi no existe, por eso ahí no se ve.
+
+Lo que queda de COD-011 que vale la pena:
+
+1. **Arrancar con la sesión guardada.** Guardar en el aparato el último perfil (uid, nombre, rol) y
+   mostrar la app enseguida con él, mientras Auth confirma por detrás. Si Auth dice otra cosa (sin
+   sesión, otra persona, desactivada), se va a esa pantalla. Lo que se cargue en esos segundos queda
+   en el aparato y sube con la subida inicial, como hoy cuando no hay internet. Toca la sesión y la
+   sincronización: va en su propia publicación, con prueba de internet lento.
+2. **Mirarlo en la PC del local con la red de verdad.** El emulador no reproduce la espera a Google.
+   La prueba cruzada que sigue pendiente (el usuario de Sandra en esa PC) separa la PC del usuario.
+
+**El stock entre aparatos (punto 2).** La venta manda el stock como número final: el ticket en
+`src/db/ticket.ts` y la venta suelta en `Caja.tsx`. Esta última, además, parte del stock que tenía
+el producto al elegirlo, no del de la base. Dos aparatos que venden lo mismo, o uno que estuvo sin
+conexión, pierden un descuento: gana el último que sube. Propuesta, en dos pasos:
+
+1. **Sin tocar la sincronización:** que la venta suelta lea el stock de la base adentro de la
+   transacción, como ya hace el ticket. Arregla el caso de un mismo aparato con la pantalla abierta
+   mucho rato. Es un cambio de ventas: va en su propia publicación.
+2. **El stock como diferencia:** cuando una venta, un cambio o un ingreso mueve el stock, la
+   operación anota la diferencia (por ejemplo, −2 de un código) en un registro del motor. Al subir ese
+   producto, el motor manda `stock: increment(−2)` en vez del número final, y Firestore lo suma en el
+   servidor aunque lleguen desordenados o tarde. Lo que vuelve del servidor pisa el número del
+   aparato, como hoy. El historial no cambia, porque se arma en el aparato con el antes y el después.
+   La subida inicial (`empujarTodoLocal`) no manda el stock de los productos que no tienen una
+   diferencia pendiente: si no, volvería a pisar con un número viejo. Una diferencia rechazada se
+   descarta, y no se reintenta como número final. Toca la sincronización: su publicación, de noche y
+   con pruebas de dos aparatos y de uno sin conexión.
+
+Hoy el stock casi no se usa: 199 cambios en todo el historial. No es urgente, pero conviene hacerlo
+antes de que se cuente en serio.
+
+## Qué puede escribir cada rol: la pantalla y las reglas (17/12, propuesta)
+
+Auditoría ronda 2 (Bandeja Code, COD-048). Es solo análisis y propuesta: las reglas de main no
+cambian.
+
+La pantalla le esconde a la empleada casi todo lo que no es de su turno, pero las reglas no.
+`puedoCargar()` vale igual para los tres roles. Con su sesión y la consola del navegador, una
+empleada podría borrar ventas o gastos de cualquier fecha, cambiar el recargo de una tarjeta o
+editar un turno cerrado de otro día. No podría cerrarlo ni darle el visto bueno.
+
+| Colección | Dueño | Encargada | Empleada: la pantalla | Empleada: las reglas de hoy |
+| --- | --- | --- | --- | --- |
+| ventas | todo | todo | crea, y borra o pasa de turno las de su turno abierto | crea, edita y borra cualquiera |
+| movimientos (egresos, gastos) | todo | todo | egresos de su turno; Gastos si tiene la sección | crea, edita y borra cualquiera |
+| jornadas (turnos) | todo | todo | abre y cierra el de hoy; pide el cierre tardío | todo menos el visto bueno y cerrar otro día; **borra cualquiera** |
+| productos | todo | todo | crea y edita costo y stock | igual que la pantalla (precio de venta y archivar, al mando) |
+| proveedores | todo | todo | crea y edita, si tiene la sección | crea, edita y borra |
+| movimientosProveedor | todo | todo | el ingreso de mercadería | crea, edita y borra (pagos e ingresos) |
+| configuracion (bolsa, cuentas, tarjetas, descuento) | todo | todo | nada (Ajustes es al mando) | **todo** |
+| vencimientos, arqueosCuenta (caja grande) | todo | todo | nada | **todo** |
+| pedidos | todo | todo | todo | todo |
+| historial | agrega | agrega | agrega (a su nombre) | agrega a su nombre; nadie edita ni borra |
+| usuarios, sueldos | todo | el equipo, no los dueños; ve sueldos | nada | nada |
+
+Además, crear no exige campos. Un `setDoc` con `mergeFields` sobre un documento que no existe lo crea
+a medias, que es como quedaron los turnos del 03/11 y el 04/11. Y «Borrar todo» e «importar un
+respaldo» son del dueño en la app, pero en las reglas nada distingue a un dueño de una empleada para
+borrar ventas y gastos.
+
+**Propuesta, pensada para no cortarle el día a Gabriela:**
+
+- ventas y movimientos:
+  - crear, cualquiera que carga;
+  - editar o borrar, quien está al mando, o quien carga si es de hoy (`fecha == fechaDeHoy()`) o de un
+    turno abierto (un `get()` del turno, solo si no es de hoy).
+- jornadas: borrar, solo quien está al mando (Turnos del día ya es al mando).
+- configuracion, vencimientos, arqueosCuenta: escribir, solo quien está al mando.
+- movimientosProveedor: crear, quien carga (el ingreso); editar y borrar, al mando (corregir un
+  ingreso, pagos).
+- proveedores: borrar, al mando.
+- Crear exige los campos clave (`keys().hasAll(...)`):
+  - un turno: `id`, `fecha`, `turno`, `estado`, `cajaInicial`;
+  - una venta: `id`, `jornadaId`, `fecha`, `cantidad`, `precioUnitario`, `total`, `medioPago`;
+  - un movimiento: `id`, `fecha`, `tipo`, `monto`.
+
+**Costo en lecturas.** Cada `get()` de una regla se cobra como una lectura. El del perfil ya se paga
+hoy, y en una misma evaluación se cobra una vez. Lo nuevo es un `get()` del turno solo al editar o
+borrar una venta o un movimiento que no es de hoy. Como `||` corta en cuanto algo da verdadero, quien
+está al mando, o una venta de hoy, no lo paga. Son unas pocas lecturas por día: nada al lado de las
+escuchas.
+
+**Riesgos.**
+
+- Un flujo legítimo de la empleada que hoy toque algo de otro día y la propuesta no prevea. Por
+  ejemplo, borrar el egreso de un turno de ayer que sigue abierto: el `get()` del turno lo cubre. Hay
+  que probar cada flujo de la Caja con su usuario, como con las reglas del 22/10.
+- La subida inicial (`empujarTodoLocal`) no corre riesgo: solo manda lo que el servidor no tiene, así
+  que crea y no edita.
+- Un aparato con la app vieja no se rompe, pero lo que ya no le corresponde recibe un rechazo, con el
+  cartel de siempre.
+- Son reglas: van con la excepción. Se arman en la rama, con pruebas de reglas por rol, y se pegan
+  junto con las de COD-037 si Emmanuel da el OK en Code.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
