@@ -3520,6 +3520,30 @@ Probado: 6 pruebas (rotas a propósito de 7 maneras, las 7 en rojo) y en el nave
 ayer avisa y pregunta antes de mostrar el buscador; «Ir al turno de ahora» lleva a hoy a la tarde; y
 al pasar al día siguiente con la fecha elegida a mano, la pantalla vuelve sola a hoy.
 
+## La app se actualiza sola cuando no molesta (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-041): con `registerType: 'prompt'` la versión nueva
+esperaba a que alguien tocara «Actualizar», y la PC del local queda abierta días.
+
+Sigue en `prompt`, pero `ProveedorActualizacion` (`src/componentes/ActualizarApp.tsx`) la aplica
+sola cuando `motivoParaActualizarSola` (`src/lib/actualizarSola.ts`) dice que es seguro. Nunca con
+algo a medio cargar (`loQueEstaSinGuardar`). Los motivos son:
+
+- la app se abrió hace menos de 2 minutos;
+- cambió el día desde que se abrió;
+- la pestaña está oculta;
+- se volvió a la pestaña después de 10 minutos o más;
+- no hay ningún turno abierto hoy en ese aparato y nadie tocó nada en 5 minutos.
+
+Se mira al aparecer la versión nueva, cada minuto y al cambiar la visibilidad. El cartel y el 🔄
+siguen para hacerlo a mano, y Ajustes sigue mostrando la versión del aparato.
+
+Probado: 3 pruebas (rotas a propósito de 6 maneras, las 6 en rojo; una de esas roturas mostró que
+faltaba probar el turno abierto sin uso) y en el navegador con `pruebas/e2e/actualizar-sola.cjs`,
+con una actualización de verdad (se cambia el service worker que sirve el preview). Sin nada a medio
+cargar, la app se recarga sola; con un producto a medio escribir, espera y deja el cartel. Con la
+aplicación automática apagada, la prueba lo detecta.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
