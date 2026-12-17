@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { aClaveDeNube, aClaveLocal, necesitaEscape } from './claves'
+import { leerArchivoCatalogo } from '../lib/archivoCatalogo'
 
 /** Los 34 codigos del catalogo que tienen barra, tal como estan. */
 const CON_BARRA = [
@@ -75,9 +76,10 @@ describe('el catalogo de verdad', () => {
   // sobre los 1.280 codigos que estan hoy en el catalogo publico. Si
   // manana entra un codigo con un caracter que Firestore no acepta como
   // nombre de documento, se entera el CI y no la consola de un celular.
-  const catalogo: { c: string }[] = JSON.parse(
-    readFileSync(resolve(process.cwd(), 'public/catalogo.json'), 'utf8'),
-  )
+  // La lista sola o con su fecha (COD-043).
+  const catalogo: { c: string }[] = leerArchivoCatalogo(
+    JSON.parse(readFileSync(resolve(process.cwd(), 'public/catalogo.json'), 'utf8')),
+  ).productos
 
   it('hay codigos con barra, asi que esto no es teorico', () => {
     const conBarra = catalogo.filter((p) => p.c.includes('/'))

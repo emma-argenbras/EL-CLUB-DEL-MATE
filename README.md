@@ -3473,6 +3473,32 @@ Probado: 6 pruebas (rotas a propósito de 5 maneras, las 5 en rojo) y en el nave
 `pruebas/e2e/historial-sin-ruido.cjs`: la encargada cambia un precio desde el formulario; en el
 servidor el producto queda sin `descontinuado` y el historial anota solo el precio y la rentabilidad.
 
+## El catálogo público dice de cuándo son los precios (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-043): `public/catalogo.json` no cambiaba desde el 21/08
+y la página lo mostraba sin decirlo.
+
+- El archivo pasa a ser `{ fecha, productos }` (`src/lib/archivoCatalogo.ts`). La página, la siembra
+  de un aparato nuevo y la prueba de las claves leen los dos formatos: la lista sola (vieja, sin
+  fecha) y la nueva.
+- La página dice arriba **«Precios al dd/mm/aaaa»**. El archivo publicado quedó con su fecha real,
+  21/08/2026 (el commit que lo publicó), sin cambiar ningún precio.
+- **Ajustes → «Exportar catálogo con los precios de hoy»** arma el archivo con la fecha de hoy
+  (`armarArchivoCatalogo`), y `scripts/generar-catalogo-publico.py` también.
+
+**Para publicarlo sin git (propuesta, sin hacer).** Que el catálogo lo lea la página desde un
+documento de Firestore (`catalogoPublico/actual`: fecha y la lista con código, descripción y precio,
+unos 80 KB) en vez de `public/catalogo.json`. En Ajustes, un dueño toca «Publicar el catálogo con los
+precios de hoy», ve cuántos productos y cuántos precios cambian, y queda publicado al instante, sin
+pasar por el repo. Hace falta una regla: ese único documento se lee sin login y lo escribe solo un
+dueño. Va con la excepción de reglas: OK de Emmanuel en Code, y la pega él. `public/catalogo.json`
+queda como respaldo y para sembrar un aparato nuevo.
+
+Probado: 4 pruebas nuevas (lee los dos formatos, arma el archivo solo con código, descripción y
+precio, la fecha, y que el archivo publicado se lee y tiene fecha) y en el navegador con
+`pruebas/e2e/catalogo-fecha.cjs`: la página, sin login, dice «Precios al 21/08/2026» y muestra los
+1.280 productos.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de

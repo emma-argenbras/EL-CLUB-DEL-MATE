@@ -800,7 +800,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Qué es el catálogo público y qué ven los clientes?',
     respuesta:
-      'Es una página web que puede abrir cualquiera, sin usuario ni contraseña: app.elclubdelmate.com/catalogo/. Muestra los productos con su nombre, su código y el precio de venta, con un buscador.\n\nSolo se publican esas tres cosas. El precio de compra, la rentabilidad, el proveedor y el stock NO se publican nunca.\n\nTampoco salen los productos inactivos, los archivados, los descontinuados ni los que no tienen precio cargado.\n\nEse mismo catálogo es con lo que arranca un celular recién instalado, así no abre con la pantalla vacía. Los costos y los proveedores le llegan recién al iniciar sesión, desde el servidor: en un celular sin vincular no están, y eso es a propósito.',
+      'Es una página web que puede abrir cualquiera, sin usuario ni contraseña: app.elclubdelmate.com/catalogo/. Muestra los productos con su nombre, su código y el precio de venta, con un buscador. Arriba dice de qué fecha son los precios («Precios al …»).\n\nSolo se publican esas tres cosas. El precio de compra, la rentabilidad, el proveedor y el stock NO se publican nunca.\n\nTampoco salen los productos inactivos, los archivados, los descontinuados ni los que no tienen precio cargado.\n\nEse mismo catálogo es con lo que arranca un celular recién instalado, así no abre con la pantalla vacía. Los costos y los proveedores le llegan recién al iniciar sesión, desde el servidor: en un celular sin vincular no están, y eso es a propósito.',
     palabrasClave: ['catalogo', 'publico', 'clientes', 'pagina', 'web', 'link', 'enlace'],
     requiereSeccion: 'productos',
   },
@@ -809,7 +809,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: 'Cambié un precio y el catálogo público sigue mostrando el viejo',
     respuesta:
-      'El catálogo público no se actualiza solo: es una página aparte, que se publica cada vez que se sube una lista de precios nueva.\n\nSi editaste precios desde la app y querés que salgan ya, andá a Ajustes → Catálogo público → "Exportar catálogo con los precios de hoy". Eso te descarga un archivo que hay que publicar.\n\nMientras tanto, el catálogo sigue mostrando los precios de la última lista publicada. Por eso la página aclara abajo que los precios pueden cambiar sin aviso.',
+      'El catálogo público no se actualiza solo: es una página aparte, que se publica cada vez que se sube una lista de precios nueva.\n\nSi editaste precios desde la app y querés que salgan ya, andá a Ajustes → Catálogo público → "Exportar catálogo con los precios de hoy". Eso te descarga un archivo, con la fecha de hoy adentro, que hay que publicar.\n\nMientras tanto, el catálogo sigue mostrando los precios de la última lista publicada, y arriba dice de qué fecha es («Precios al …»): así se ve si quedó vieja. Por eso la página aclara abajo que los precios pueden cambiar sin aviso.',
     palabrasClave: ['catalogo viejo', 'precio desactualizado', 'no se actualiza', 'publicar'],
     soloOwner: true,
     requiereSeccion: 'productos',
