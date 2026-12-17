@@ -9,6 +9,7 @@ import {
   esRecargo,
 } from '../db/db'
 import { costoDeLaVenta, restaEnElResultado } from './bolsa'
+import { hoyISO } from './formato'
 
 /**
  * Denominaciones de billetes en circulacion.
