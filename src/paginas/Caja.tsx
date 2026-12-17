@@ -24,6 +24,7 @@ import { arqueoVacio, esCierreTardio, resumirJornada, sinStock, totalArqueo } fr
 import { fechaLinda, haceCuanto, hoyISO, horaAhora, leerNumero, plata } from '../lib/formato'
 import ArqueoCaja from '../componentes/ArqueoCaja'
 import BuscadorProducto from '../componentes/BuscadorProducto'
+import MasVendidos from '../componentes/MasVendidos'
 import FormularioTicket, { type InicioTicket, type Registrado } from '../componentes/FormularioTicket'
 import { useEsCompu } from '../lib/useEsCompu'
 import {
@@ -606,6 +607,13 @@ function PanelVentas({
   // registrar o vaciar, el formulario arranca de nuevo.
   const esCompu = useEsCompu()
   const [ticketNuevo, setTicketNuevo] = useState(0)
+  // Lo más vendido, abajo de las ventas del turno (17/12, COD-044): tocar
+  // uno lo suma al ticket de arriba y lleva la vista al ticket.
+  const [deAfuera, setDeAfuera] = useState<{ producto: Producto; vez: number } | null>(null)
+  function sumarDeAbajo(p: Producto) {
+    setDeAfuera((d) => ({ producto: p, vez: (d?.vez ?? 0) + 1 }))
+    document.querySelector('[aria-label="Ticket"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
   const [ahora, setAhora] = useState(Date.now())
   useEffect(() => {
     if (!ultima) return
@@ -878,6 +886,7 @@ function PanelVentas({
               key={ticketNuevo}
               jornada={jornada}
               enColumnas
+              deAfuera={deAfuera}
               onCambio={() => setModo('cambio')}
               onCancelar={() => setTicketNuevo((n) => n + 1)}
               onListo={(r) => {
@@ -897,6 +906,9 @@ function PanelVentas({
           onBorrarTicket={(id, n) => void borrarElTicket(id, n)}
           correccion={correccion}
         />
+        {/* Abajo de lo que se va vendiendo (17/12, COD-044): arriba queda lo
+            directo de la caja. Con un cambio en curso no hay ticket al que sumar. */}
+        {!bloqueado && modo !== 'cambio' && <MasVendidos onElegir={sumarDeAbajo} />}
       </>
     )
   }
