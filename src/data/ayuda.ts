@@ -233,8 +233,8 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Usuarios y roles',
     pregunta: '¿Cómo le saco el acceso a alguien del equipo?',
     respuesta:
-      'Un dueño puede hacerlo desde Ajustes → "Usuarios del equipo", tocando "Desactivar" al lado de esa persona. Si estaba usando la app en ese momento, se le cierra la sesión sola y no puede volver a entrar hasta que un dueño la reactive con el mismo botón. No borra nada de lo que esa persona cargó: solo le corta el acceso.',
-    palabrasClave: ['desactivar', 'sacar acceso', 'echar', 'baja', 'bloquear'],
+      'Un dueño puede hacerlo desde Ajustes → "Usuarios del equipo", tocando "Desactivar" al lado de esa persona. Si estaba usando la app en ese momento, se le cierra la sesión sola y no puede volver a entrar hasta que un dueño la reactive con el mismo botón. No borra nada de lo que esa persona cargó: solo le corta el acceso.\n\nMientras está desactivada, la app no le muestra ni le baja nada del negocio: entra directo a la pantalla «Acceso desactivado». Lo mismo una cuenta que nadie dio de alta en el equipo: ve «Cuenta sin perfil asignado» y nada más.',
+    palabrasClave: ['desactivar', 'sacar acceso', 'echar', 'baja', 'bloquear', 'sin perfil', 'seguridad'],
     soloOwner: true,
   },
   {

@@ -27,6 +27,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore'
 import Dexie from 'dexie'
+import { ESPERA_PERFIL_MS, queHacerAlEntrar, queHacerSiNoDejaLeer, type PerfilPropio, type QuedoAfuera } from './perfilAlEntrar'
 import {
   comoRemoto,
   db,
@@ -1305,6 +1306,9 @@ export async function sacarDeEsteAparato(tabla: NombreTabla, clave: string): Pro
 async function actualizarPerfilPropio(): Promise<void> {
   const uid = obtenerAuth().currentUser?.uid
   if (!uid) return
+  // El servidor ya dijo que no tiene perfil (COD-037): una copia vieja en
+  // el aparato no lo vuelve a dejar entrar.
+  if (afueraSinPerfil === uid) return
   const fila = await db.usuarios.get(uid)
   if (!fila) return
 
@@ -1388,7 +1392,11 @@ function escucharTabla(tabla: NombreTabla, reabriendo: boolean) {
       console.warn(`Error escuchando ${tabla}:`, error)
       // Firestore ya la dio por terminada: no hay que cancelarla.
       escuchas.delete(tabla)
-      seCayoLaEscucha(tabla, error)
+      // Con permiso denegado, primero se pregunta si la persona quedó
+      // afuera (16/12, COD-037): desactivada o sin perfil, no lee nada y no
+      // es una caída para avisar ni reintentar.
+      if (esPermisoDenegado(error)) void noDejaLeer(tabla, error)
+      else seCayoLaEscucha(tabla, error)
     },
   )
   escuchas.set(tabla, cancelar)
@@ -1478,6 +1486,83 @@ function avisarFallosAlRecibir(tabla: NombreTabla, fallos: FalloAlRecibir[]): vo
   }
 }
 
+/**
+ * El perfil propio, preguntado al servidor (16/12, COD-037). null si no
+ * existe; undefined si no se pudo preguntar o el servidor tardó más de
+ * ESPERA_PERFIL_MS (sin internet): ahí la app sigue como siempre.
+ */
+async function perfilPropioDelServidor(uid: string): Promise<PerfilPropio> {
+  const ref = doc(obtenerFirestore(), 'negocios', ID_NEGOCIO, 'usuarios', uid)
+  let espera: ReturnType<typeof setTimeout> | undefined
+  const tarde = new Promise<undefined>((listo) => {
+    espera = setTimeout(() => listo(undefined), ESPERA_PERFIL_MS)
+  })
+  try {
+    const pregunta = getDocFromServer(ref).then((d) => (d.exists() ? (d.data() as { activo?: boolean | null }) : null))
+    return await Promise.race([pregunta, tarde])
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(espera)
+  }
+}
+
+function esCorreoFundador(correo: string | null): boolean {
+  return EMAILS_FUNDADORES.includes((correo ?? '').toLowerCase())
+}
+
+/**
+ * Al entrar: con perfil activo (o sin poder preguntar) abre las escuchas,
+ * como siempre. Desactivada o sin perfil, no: con las reglas del 16/12
+ * todas volverían con permiso denegado.
+ */
+async function revisarElPerfilYEscuchar(usuario: User): Promise<void> {
+  const perfil = await perfilPropioDelServidor(usuario.uid)
+  // Si en el medio se cerró la sesión o entró otra persona, no es de esta.
+  if (obtenerAuth().currentUser?.uid !== usuario.uid) return
+  const que = queHacerAlEntrar(perfil, esCorreoFundador(usuario.email))
+  if (que === 'escuchar') escucharColecciones()
+  else await quedoAfuera(que)
+}
+
+/** A quién el servidor le dijo que no tiene perfil, en esta sesión. */
+let afueraSinPerfil: string | null = null
+
+/** Una sola pregunta aunque se caigan todas las escuchas juntas. */
+let revisandoPermiso: Promise<'reintentar' | QuedoAfuera> | null = null
+
+/** Una escucha se cayó con permiso denegado: ¿la persona quedó afuera, o es una caída más? */
+async function noDejaLeer(tabla: NombreTabla, error: unknown): Promise<void> {
+  const usuario = obtenerAuth().currentUser
+  if (!usuario) return
+  revisandoPermiso ??= perfilPropioDelServidor(usuario.uid)
+    .then((perfil) => queHacerSiNoDejaLeer(perfil, esCorreoFundador(usuario.email)))
+    .finally(() => {
+      revisandoPermiso = null
+    })
+  const que = await revisandoPermiso
+  if (obtenerAuth().currentUser?.uid !== usuario.uid) return
+  if (que === 'reintentar') seCayoLaEscucha(tabla, error)
+  else await quedoAfuera(que)
+}
+
+/**
+ * Desactivada o sin perfil: se cierran las escuchas sin cartel de error y
+ * se muestra su pantalla. A la desactivada, además, se le cierra la
+ * sesión, como hacía actualizarPerfilPropio.
+ */
+async function quedoAfuera(que: QuedoAfuera): Promise<void> {
+  dejarDeEscuchar()
+  fijarEstadoNube({ estado: 'desconectado', error: null })
+  if (que === 'desactivada') {
+    fijarSesion({ cargando: false, perfil: null, sinPerfil: false, desactivada: true })
+    await signOut(obtenerAuth())
+    return
+  }
+  afueraSinPerfil = obtenerAuth().currentUser?.uid ?? null
+  fijarSesion({ cargando: false, perfil: null, sinPerfil: true })
+}
+
 function dejarDeEscuchar() {
   for (const cancelar of escuchas.values()) cancelar()
   escuchas.clear()
@@ -1528,7 +1613,9 @@ export function iniciarMotor(): void {
         sinPerfil: false,
         desactivada: false,
       })
-      escucharColecciones()
+      // Primero el perfil propio, después las escuchas (16/12, COD-037).
+      afueraSinPerfil = null
+      void revisarElPerfilYEscuchar(usuario)
       // Lo retenido la ultima vez se muestra desde el arranque: si ahora
       // no hay internet, la subida inicial no corre y no lo recalcula.
       leerRetenidos()

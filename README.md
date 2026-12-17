@@ -3778,6 +3778,59 @@ pasa a contar solo los que quedan, y la encargada no ve la herramienta.
 **Correrla con los datos reales necesita el OK de Emmanuel en la conversación de Code** (ver
 «Próximos pasos»).
 
+## Leer el negocio pide perfil activo (16/12, en la rama)
+
+Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
+app da de alta desde el navegador con `createUserWithEmailAndPassword`. Y las reglas dejaban leer
+con solo tener sesión: productos, turnos, historial, usuarios y todo lo de la regla general. Con la
+clave pública de la app, cualquiera podía crearse una cuenta y leer costos, ventas, gastos,
+proveedores y los mails del equipo, sin perfil. No podía escribir. Y una persona desactivada seguía
+leyendo todo.
+
+**Las reglas** (`firestore.rules`, armadas y probadas en la rama, **sin publicar**): leer pide
+`puedoLeer()`, que es `estoyActivo()`, o el fundador mientras todavía no tiene perfil (el arranque
+de la cuenta). En `usuarios/{uid}`, cada uno lee SU perfil aunque esté desactivado o no tenga
+ninguno, que es lo que necesitan las pantallas «Acceso desactivado» y «Cuenta sin perfil asignado».
+Escribir no cambia.
+
+**La app** (`src/sync/perfilAlEntrar.ts` y `revisarElPerfilYEscuchar` en `motor.ts`): al entrar,
+primero pregunta al servidor por el perfil propio (espera hasta 4 segundos; sin respuesta sigue
+como siempre). Con perfil activo abre las escuchas como antes. Desactivada o sin perfil no las abre
+y va a su pantalla. Con las reglas nuevas todas volverían con «permiso denegado», y la escucha de
+usuarios caída era justo por donde la app se enteraba de que a alguien lo desactivaron. Si
+una escucha se cae con permiso denegado, vuelve a preguntar por el perfil antes de avisar nada: si
+la persona quedó afuera, se cierra todo sin cartel de error; si no, es una caída como cualquiera.
+Con las reglas de hoy no cambia nada para quien tiene perfil activo.
+
+Probado:
+
+- `pruebas/reglas-lectura.test.ts`: sin perfil no lee nada; desactivado lee solo su perfil; los
+  tres roles y el que solo mira leen como antes, documento por documento y la colección entera; el
+  fundador sin perfil lee y, desactivado, no. Las reglas se rompieron a propósito de 7 maneras y
+  las 7 dieron rojo. Las 142 pruebas de reglas pasan.
+- Las pruebas de `perfilAlEntrar` se rompieron de 5 maneras y las 5 dieron rojo.
+- En el navegador, `pruebas/e2e/acceso-lectura.cjs`, con las reglas de la rama y con las de main:
+  - por la API, la cuenta sin perfil y la desactivada reciben 403 con las reglas nuevas; con las de
+    main leen (es el agujero);
+  - en la app, las dos van a su pantalla sin bajar nada del negocio y sin escuchas caídas (con la
+    app de antes y las reglas nuevas, la cuenta sin perfil dejaba 14);
+  - la empleada activa trabaja como siempre y, si la desactivan mientras la usa, se entera sola.
+
+Para publicarlo, con el OK de Emmanuel en la conversación de Code: primero la parte de la app (una
+publicación sola: es de sincronización). Después él pega las reglas en la consola. En ese orden: con
+las reglas nuevas y la app de antes, una cuenta desactivada se quedaría con las escuchas caídas en
+vez de ver su pantalla.
+
+¿Hace falta además pasar el alta de usuarios a una función, para poder apagar el registro abierto?
+Con las reglas nuevas, una cuenta creada por fuera no lee ni escribe nada: el agujero de datos se
+cierra. El registro abierto deja solo cuentas vacías en Auth. Además, alguien podría ocupar el mail
+de una persona antes de que la den de alta, y el alta fallaría con «ese mail ya tiene cuenta». La
+función (Admin SDK, que mire que quien llama es dueño o encargada) es una segunda capa que conviene,
+pero no es urgente. Apagar el registro en la consola antes de eso corta el agujero ya, a cambio de
+que «+ Usuario nuevo» y «Darle acceso para mirar» no anden hasta volver a prenderlo. El arranque
+del fundador tampoco, pero esa cuenta ya existe. Entrar, cambiar la contraseña y «¿Olvidaste tu
+contraseña?» siguen andando.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4903,6 +4956,12 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
+- [ ] **Leer el negocio pide perfil activo** (COD-037, armado en la rama): con el OK de Emmanuel
+      en la conversación de Code, publicar primero la parte de la app (sola) y después él pega las
+      reglas en la consola. Mientras tanto, apagar el registro en Firebase (Authentication →
+      Configuración → Acciones del usuario) corta el agujero, pero deja sin andar «+ Usuario nuevo» y
+      «Darle acceso para mirar» hasta prenderlo de nuevo. Después, si se quiere, pasar el alta a una
+      función para dejar el registro apagado.
 - [ ] **Cerrar sin conteo los turnos viejos que quedaron abiertos** (COD-042, publicada el 16/12):
       necesita el OK de Emmanuel en la conversación de Code. La corre el asistente con el usuario
       dueño, en Turnos del día → «Turnos viejos que quedaron abiertos», mirando la lista antes del

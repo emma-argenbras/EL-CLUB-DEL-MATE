@@ -22,9 +22,15 @@ rules_version = '2';
 // acceso total que no tiene que tener.
 //
 // Desactivar a alguien: un owner puede apagarle el acceso a cualquiera
-// desde Ajustes (incluso a otro owner). Mientras este desactivado, sus
-// lecturas se mantienen (asi la app le puede seguir mostrando la pantalla
-// de "acceso desactivado"), pero no puede escribir nada en el negocio.
+// desde Ajustes (incluso a otro owner). Mientras este desactivado no lee
+// ni escribe nada del negocio: solo SU perfil, que es lo que la app
+// necesita para mostrarle la pantalla de "acceso desactivado".
+//
+// Leer pide perfil activo (16/12, COD-037). Hasta entonces alcanzaba con
+// tener sesion, y el registro de cuentas de Firebase esta abierto (la app
+// da de alta desde el navegador): cualquiera que se creara una cuenta con
+// la clave publica de la app podia leer costos, ventas, gastos y los mails
+// del equipo, sin perfil. Ver puedoLeer.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -76,13 +82,22 @@ service cloud.firestore {
       return estoyActivo() && miPerfil().rol in ['owner', 'encargado', 'empleado'];
     }
 
+    // Puede leer el negocio (16/12, COD-037): quien tiene perfil y no esta
+    // desactivado, cualquiera sea su rol (tambien el dueño que solo mira).
+    // El fundador sin perfil todavia tambien: es el arranque de la cuenta,
+    // cuando no hay ningun perfil. Con perfil, el fundador es uno mas: si
+    // lo desactivan, no lee.
+    function puedoLeer() {
+      return estoyActivo() || (esFundador() && !tengoPerfil());
+    }
+
     // Perfiles de usuario: quien es cada quien y que rol tiene. Un
     // fundador puede crear SU PROPIO perfil como owner (arranque de la
     // cuenta); despues de eso, solo un owner ya existente puede crear,
     // editar, desactivar o borrar perfiles (para sumar a Gabriela, o para
-    // cortarle el acceso a alguien). La lectura queda abierta a cualquiera
-    // logueado (incluso desactivado) para que la app pueda mostrarle por
-    // que se quedo afuera.
+    // cortarle el acceso a alguien). Cada uno lee SU perfil aunque este
+    // desactivado o no tenga perfil (la app lo necesita para mostrarle por
+    // que se quedo afuera); los de los demas, solo quien puede leer.
     // Un encargado puede dar de alta y manejar al equipo, pero no a los
     // dueños: ni los crea, ni los edita, ni les apaga el acceso, ni se
     // asciende a si mismo. Si pudiera cualquiera de esas cosas, el
@@ -102,7 +117,7 @@ service cloud.firestore {
     }
 
     match /negocios/el-club-del-mate/usuarios/{uid} {
-      allow read: if estaLogueado();
+      allow read: if puedoLeer() || (estaLogueado() && request.auth.uid == uid);
       allow create: if estaLogueado() && (
         (request.auth.uid == uid && esFundador() && request.resource.data.rol == 'owner') ||
         soyOwner() ||
@@ -123,7 +138,7 @@ service cloud.firestore {
     // historial, y el unico que tendria motivo para retocarlo es quien
     // tiene algo que esconder.
     match /negocios/el-club-del-mate/historial/{entradaId} {
-      allow read: if estaLogueado();
+      allow read: if puedoLeer();
       allow create: if puedoCargar() && request.resource.data.quien == request.auth.token.email;
       allow update, delete: if false;
     }
@@ -131,7 +146,7 @@ service cloud.firestore {
     // La tabla vieja, solo de productos. Queda cerrada igual: todavia
     // hay renglones ahi de antes de la migracion.
     match /negocios/el-club-del-mate/historialProductos/{entradaId} {
-      allow read: if estaLogueado();
+      allow read: if puedoLeer();
       allow create: if puedoCargar() && request.resource.data.quien == request.auth.token.email;
       allow update, delete: if false;
     }
@@ -139,10 +154,9 @@ service cloud.firestore {
     // Productos: cualquiera activo puede crear y editar (cargar costos,
     // stock, etc.), pero cambiar el precio de venta o archivar un producto
     // queda reservado a un owner. Nunca se borran de verdad: la unica
-    // forma de sacar un producto de circulacion es archivarlo. La lectura
-    // queda abierta a cualquiera logueado (aunque este desactivado, para
-    // no cortar la primera sincronizacion de un fundador recien creado,
-    // que todavia no tiene perfil propio en el instante en que arranca).
+    // forma de sacar un producto de circulacion es archivarlo. Leer pide
+    // perfil activo (puedoLeer, que deja pasar al fundador en el instante
+    // del arranque, cuando todavia no tiene perfil propio).
     // Un dato cargado no se pisa con vacio.
     //
     // El 20/10/2026 un celular al que le habian borrado los datos
@@ -178,7 +192,7 @@ service cloud.firestore {
     // esta al mando. Tambien su fecha de fin: correrla es estirar la
     // liquidacion.
     match /negocios/el-club-del-mate/productos/{codigo} {
-      allow read: if estaLogueado();
+      allow read: if puedoLeer();
       allow create: if puedoCargar();
       allow update: if puedoCargar() && (
         estoyAlMando() || (
@@ -232,7 +246,7 @@ service cloud.firestore {
     // el turno de la mañana cuando el de la tarde ya arranco --mismo
     // dia-- lo maneja la app, no esta regla.
     match /negocios/el-club-del-mate/jornadas/{jornadaId} {
-      allow read: if estaLogueado();
+      allow read: if puedoLeer();
       // get('cierreAutorizado', null) y no .cierreAutorizado: en las reglas
       // de Firestore, leer un campo que NO EXISTE es un error de
       // evaluacion, y un error deniega. La app crea la jornada sin ese
@@ -283,13 +297,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Todo lo demas del negocio (caja, ventas, gastos, proveedores): la
-    // lectura alcanza con estar logueado (mismo motivo que en productos),
-    // pero escribir requiere estar activo. La separacion de que ve cada
+    // Todo lo demas del negocio (caja, ventas, gastos, proveedores): leer
+    // pide perfil activo (puedoLeer) y escribir, uno de los roles que
+    // cargan (puedoCargar). La separacion de que ve cada
     // rol en pantalla (por ejemplo, ocultar Reportes a un empleado) se
     // maneja en la app, no aca.
     match /negocios/el-club-del-mate/{coleccion}/{documento} {
-      allow read: if estaLogueado() &&
+      allow read: if puedoLeer() &&
         coleccion != 'usuarios' &&
         coleccion != 'historial' &&
         coleccion != 'historialProductos' &&
