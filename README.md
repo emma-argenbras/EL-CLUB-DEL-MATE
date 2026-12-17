@@ -4079,6 +4079,69 @@ conexión, pierden un descuento: gana el último que sube. Propuesta, en dos pas
 Hoy el stock casi no se usa: 199 cambios en todo el historial. No es urgente, pero conviene hacerlo
 antes de que se cuente en serio.
 
+## Qué puede escribir cada rol: la pantalla y las reglas (17/12, propuesta)
+
+Auditoría ronda 2 (Bandeja Code, COD-048). Es solo análisis y propuesta: las reglas de main no
+cambian.
+
+La pantalla le esconde a la empleada casi todo lo que no es de su turno, pero las reglas no.
+`puedoCargar()` vale igual para los tres roles. Con su sesión y la consola del navegador, una
+empleada podría borrar ventas o gastos de cualquier fecha, cambiar el recargo de una tarjeta o
+editar un turno cerrado de otro día. No podría cerrarlo ni darle el visto bueno.
+
+| Colección | Dueño | Encargada | Empleada: la pantalla | Empleada: las reglas de hoy |
+| --- | --- | --- | --- | --- |
+| ventas | todo | todo | crea, y borra o pasa de turno las de su turno abierto | crea, edita y borra cualquiera |
+| movimientos (egresos, gastos) | todo | todo | egresos de su turno; Gastos si tiene la sección | crea, edita y borra cualquiera |
+| jornadas (turnos) | todo | todo | abre y cierra el de hoy; pide el cierre tardío | todo menos el visto bueno y cerrar otro día; **borra cualquiera** |
+| productos | todo | todo | crea y edita costo y stock | igual que la pantalla (precio de venta y archivar, al mando) |
+| proveedores | todo | todo | crea y edita, si tiene la sección | crea, edita y borra |
+| movimientosProveedor | todo | todo | el ingreso de mercadería | crea, edita y borra (pagos e ingresos) |
+| configuracion (bolsa, cuentas, tarjetas, descuento) | todo | todo | nada (Ajustes es al mando) | **todo** |
+| vencimientos, arqueosCuenta (caja grande) | todo | todo | nada | **todo** |
+| pedidos | todo | todo | todo | todo |
+| historial | agrega | agrega | agrega (a su nombre) | agrega a su nombre; nadie edita ni borra |
+| usuarios, sueldos | todo | el equipo, no los dueños; ve sueldos | nada | nada |
+
+Además, crear no exige campos. Un `setDoc` con `mergeFields` sobre un documento que no existe lo crea
+a medias, que es como quedaron los turnos del 03/11 y el 04/11. Y «Borrar todo» e «importar un
+respaldo» son del dueño en la app, pero en las reglas nada distingue a un dueño de una empleada para
+borrar ventas y gastos.
+
+**Propuesta, pensada para no cortarle el día a Gabriela:**
+
+- ventas y movimientos:
+  - crear, cualquiera que carga;
+  - editar o borrar, quien está al mando, o quien carga si es de hoy (`fecha == fechaDeHoy()`) o de un
+    turno abierto (un `get()` del turno, solo si no es de hoy).
+- jornadas: borrar, solo quien está al mando (Turnos del día ya es al mando).
+- configuracion, vencimientos, arqueosCuenta: escribir, solo quien está al mando.
+- movimientosProveedor: crear, quien carga (el ingreso); editar y borrar, al mando (corregir un
+  ingreso, pagos).
+- proveedores: borrar, al mando.
+- Crear exige los campos clave (`keys().hasAll(...)`):
+  - un turno: `id`, `fecha`, `turno`, `estado`, `cajaInicial`;
+  - una venta: `id`, `jornadaId`, `fecha`, `cantidad`, `precioUnitario`, `total`, `medioPago`;
+  - un movimiento: `id`, `fecha`, `tipo`, `monto`.
+
+**Costo en lecturas.** Cada `get()` de una regla se cobra como una lectura. El del perfil ya se paga
+hoy, y en una misma evaluación se cobra una vez. Lo nuevo es un `get()` del turno solo al editar o
+borrar una venta o un movimiento que no es de hoy. Como `||` corta en cuanto algo da verdadero, quien
+está al mando, o una venta de hoy, no lo paga. Son unas pocas lecturas por día: nada al lado de las
+escuchas.
+
+**Riesgos.**
+
+- Un flujo legítimo de la empleada que hoy toque algo de otro día y la propuesta no prevea. Por
+  ejemplo, borrar el egreso de un turno de ayer que sigue abierto: el `get()` del turno lo cubre. Hay
+  que probar cada flujo de la Caja con su usuario, como con las reglas del 22/10.
+- La subida inicial (`empujarTodoLocal`) no corre riesgo: solo manda lo que el servidor no tiene, así
+  que crea y no edita.
+- Un aparato con la app vieja no se rompe, pero lo que ya no le corresponde recibe un rechazo, con el
+  cartel de siempre.
+- Son reglas: van con la excepción. Se arman en la rama, con pruebas de reglas por rol, y se pegan
+  junto con las de COD-037 si Emmanuel da el OK en Code.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
