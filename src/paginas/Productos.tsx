@@ -958,7 +958,9 @@ function FormularioProducto({
       ...(nuevo || producto?.archivado !== undefined
         ? { archivado: producto?.archivado ?? false }
         : {}),
-      descontinuado,
+      // Lo mismo con descontinuado (16/12, COD-040): mandarlo en false a uno
+      // que nunca lo tuvo llenaba el historial de «descontinuado — → no».
+      ...(descontinuado || producto?.descontinuado !== undefined ? { descontinuado } : {}),
       // Se manda solo si se marco, o si ya estaba: un producto que nunca la
       // tuvo no viaja con un campo nuevo en falso.
       ...(generico || producto?.generico !== undefined ? { generico } : {}),

@@ -1,4 +1,5 @@
 import { idDeProveedor } from '../lib/idProveedor'
+import { mismoValorDelCampo } from '../lib/valorEquivalente'
 import Dexie, {
   type CreatingHookContext,
   type DeletingHookContext,
@@ -1488,7 +1489,9 @@ class BaseECDM extends Dexie {
               if (!(campo in cambios)) continue
               const antes = antesTodo[campo]
               const despues = cambios[campo]
-              if (mismoValor(antes, despues)) continue
+              // Lo que se lee igual no es un cambio: «— → no» en descontinuado
+              // era 1 de cada 6 renglones del 16/12 (COD-040).
+              if (mismoValorDelCampo(campo, antes, despues)) continue
               entradasHistorial.push({
                 id: nuevoId(),
                 tabla: nombre,
@@ -1612,27 +1615,6 @@ export async function conMotivo<T>(motivo: string, fn: () => Promise<T>): Promis
   } finally {
     motivoActual = anterior
   }
-}
-
-/**
- * Si dos valores son el mismo para el historial.
- *
- * No alcanza con ===: los campos que mas importan de una jornada son
- * objetos (el arqueo, el visto bueno), y dos objetos distintos con el
- * mismo contenido darian un renglon de historial que dice que algo
- * cambio cuando no cambio nada.
- */
-function mismoValor(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (a == null || b == null) return a == null && b == null
-  if (typeof a === 'object' || typeof b === 'object') {
-    try {
-      return JSON.stringify(a) === JSON.stringify(b)
-    } catch {
-      return false
-    }
-  }
-  return false
 }
 
 /**

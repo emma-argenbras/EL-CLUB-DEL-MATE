@@ -137,6 +137,24 @@ describe('ediciones', () => {
     expect(edits[0].cuando).toBeGreaterThan(0)
   })
 
+  it('guardar sin cambiar no anota «descontinuado — → no», pero sí lo que cambia de verdad (COD-040)', async () => {
+    await db.productos.add(producto())
+    // Lo que hacía el formulario: el producto entero, con descontinuado en false.
+    await db.productos.put({ ...producto(), descontinuado: false, precioVenta: 50000 })
+    expect((await renglones('edito')).map((r) => r.campo)).toEqual(['precioVenta'])
+    await db.productos.update('TM015', { descontinuado: true })
+    expect((await renglones('edito')).map((r) => `${r.campo} ${r.valorAnterior}→${r.valorNuevo}`)).toContain('descontinuado false→true')
+  })
+
+  it('pasar «activo» de sin dato a false es desactivar: se anota', async () => {
+    const { activo: _sacado, ...sinActivo } = producto()
+    await db.productos.add(sinActivo as Producto)
+    await db.productos.update('TM015', { activo: true })
+    expect(await renglones('edito')).toHaveLength(0)
+    await db.productos.update('TM015', { activo: false })
+    expect((await renglones('archivo')).map((r) => r.campo)).toEqual(['activo'])
+  })
+
   it('un renglon por cada campo que cambio, no uno por edicion', async () => {
     await db.productos.add(producto())
     await db.productos.update('TM015', { precioVenta: 52000, precioCompra: 24000, stock: 7 })

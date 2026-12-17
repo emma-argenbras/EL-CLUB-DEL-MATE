@@ -3654,6 +3654,25 @@ marca; rota a propósito de 4 maneras, las 4 en rojo. Toda la suite pasa con el 
 las 22:27. En el navegador, `pruebas/e2e/cierre-noche.cjs`: una empleada a las 21:30 ve «Cerrar
 turno»; con el valor viejo veía «Pedir autorización para cerrar».
 
+## El historial no anota lo que no cambió (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-040): ese día el historial sumó 1.377 renglones y 244 eran
+«Editó descontinuado: — → no», de productos que se abrieron y se guardaron para cambiarles el
+precio. El formulario mandaba `descontinuado: false` donde no había nada.
+
+- **El historial** compara con `mismoValorDelCampo` (`src/lib/valorEquivalente.ts`): sin dato y
+  texto vacío son lo mismo; en los campos de sí o no que de entrada son «no» (descontinuado,
+  archivado, generico, sinCuenta), sin dato y false también; en «activo», sin dato es activo (igual
+  a true; pasar a false sigue siendo desactivar y se anota). El cero no es «sin dato».
+- **El formulario del producto** manda `descontinuado` solo si se marcó o si el producto ya lo
+  tenía, como ya hacía con `generico` y `archivado`.
+- No se toca lo ya escrito. Escuchar solo el historial reciente queda en «Próximos pasos»: es un
+  cambio del motor de sincronización y va en una publicación aparte.
+
+Probado: 6 pruebas (rotas a propósito de 5 maneras, las 5 en rojo) y en el navegador con
+`pruebas/e2e/historial-sin-ruido.cjs`: la encargada cambia un precio desde el formulario; en el
+servidor el producto queda sin `descontinuado` y el historial anota solo el precio y la rentabilidad.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
