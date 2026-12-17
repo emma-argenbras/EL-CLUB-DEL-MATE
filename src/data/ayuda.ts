@@ -604,6 +604,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'turno-que-no-es-el-de-ahora',
+    categoria: 'Caja',
+    pregunta: 'La Caja me dice que el turno «sigue abierto» y que no es el de ahora, ¿qué hago?',
+    respuesta:
+      'Aparece en rojo arriba del turno cuando el que está en pantalla no es el de ahora: es de otro día (por ejemplo, la PC quedó abierta desde ayer), o es la mañana y ya son las 16:30, cuando abre la tarde. Lo que se cargue ahí queda en ese turno, no en el de ahora.\n\nTenés dos botones: «Ir al turno de ahora» te lleva a la fecha y el turno de este momento; «Cerrar este turno» te lleva a su cierre, para contarlo y cerrarlo (si es de otro día, pide autorización, como siempre).\n\nSi el turno es de otro día, antes de la primera venta la app pregunta «¿Vas a cargar ventas de ese día?». Si estás pasando ventas viejas del cuaderno a propósito, tocá «Sí, cargar en ese día» y no vuelve a preguntar en ese turno.\n\nAdemás, cuando cambia el día la Caja vuelve sola a hoy, aunque hayas elegido otra fecha a mano, salvo que tengas algo a medio cargar.',
+    palabrasClave: ['turno viejo', 'sigue abierto', 'otro dia', 'ayer', 'turno equivocado', 'no es el de ahora', 'manana abierta'],
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'cierre-olvidado',
     categoria: 'Caja',
     pregunta: 'Me olvidé de cerrar un turno, ¿lo puedo cerrar después?',

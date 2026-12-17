@@ -3699,6 +3699,27 @@ precio, la fecha, y que el archivo publicado se lee y tiene fecha) y en el naveg
 `pruebas/e2e/catalogo-fecha.cjs`: la página, sin login, dice «Precios al 21/08/2026» y muestra los
 1.280 productos.
 
+## La Caja avisa cuando el turno en pantalla no es el de ahora (16/12)
+
+Auditoría del 16/12 (Bandeja Code, COD-038): la pregunta «¿seguro que es ese día / ese turno?»
+salía solo al abrir un turno. Con el turno ya abierto no avisaba nada, y la PC del local queda
+abierta de un día para el otro.
+
+- **Cartel** en rojo arriba del turno (`avisoDeTurnoQueNoEs`, `src/lib/turnoDeAhora.ts`) cuando el
+  turno en pantalla está abierto y es de otro día, o es la mañana desde las 16:30 (cuando abre la
+  tarde; en la siesta todavía se puede estar cerrando). Botones: «Ir al turno de ahora» y «Cerrar
+  este turno».
+- **La pantalla vuelve sola a hoy al cambiar el día**, aunque alguien haya elegido fecha o turno a
+  mano, salvo que haya algo a medio cargar (`queHacerAlMirarElDia`, mira `loQueEstaSinGuardar`): ahí
+  espera y vuelve a mirar al minuto.
+- **Antes de la primera venta en un turno de otro día** pregunta «¿Vas a cargar ventas de ese día?»
+  (`preguntaAntesDeVender`), una vez por turno mientras la app está abierta.
+
+Probado: 6 pruebas (rotas a propósito de 7 maneras, las 7 en rojo) y en el navegador con
+`pruebas/e2e/turno-de-ahora.cjs`, con el reloj fijo: la mañana abierta a las 17:05 avisa; el turno de
+ayer avisa y pregunta antes de mostrar el buscador; «Ir al turno de ahora» lleva a hoy a la tarde; y
+al pasar al día siguiente con la fecha elegida a mano, la pantalla vuelve sola a hoy.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
