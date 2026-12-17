@@ -4,6 +4,7 @@ import { db, engancharAutor, historialAlDia, type MovimientoProveedor, type Prod
 import {
   cambiosDeCosto,
   comprasDeProducto,
+  costosDelIngreso,
   paraRemarcar,
   problemaDelIngreso,
   registrarIngreso,
@@ -143,8 +144,9 @@ describe('registrar el ingreso', () => {
     ])
     const m = (await db.productos.get('M'))!
     expect([m.stock, m.precioCompra, m.fechaCompra]).toEqual([5, 22000, '2026-11-06'])
+    // B no llevaba stock: no arranca desde el ingreso (COD-045), sigue sin contar.
     const b = (await db.productos.get('B'))!
-    expect([b.stock, b.precioCompra]).toEqual([10, 4400])
+    expect([b.stock, b.precioCompra]).toEqual([null, 4400])
   })
 
   it('el costo que cambió queda en el historial con el motivo del ingreso', async () => {
@@ -221,6 +223,79 @@ describe('las compras de un producto', () => {
     expect(lista.map((c) => [c.fecha, c.proveedorId, c.costoConFlete])).toEqual([
       ['2026-11-06', 'prov-b', 22000],
       ['2026-09-01', 'prov-a', null],
+    ])
+  })
+})
+
+describe('el costo y el stock que deja un ingreso (COD-045)', () => {
+  const ingreso = (fecha: string, renglones: RenglonIngreso[], flete = 0) =>
+    registrarIngreso({
+      proveedor: { id: 'tito', nombre: 'TITO MATES' },
+      fecha,
+      comprobante: null,
+      notas: null,
+      renglones,
+      flete: flete > 0 ? { monto: flete, criterio: 'unidades', transportista: null } : null,
+      quien: null,
+    })
+  const conFecha = (p: Producto, fechaCompra: string) => ({ ...p, fechaCompra })
+
+  it('un ingreso con fecha anterior al costo cargado no lo pisa, pero suma el stock', async () => {
+    const m = conFecha(prod('M', 100, 300, 5), '2026-12-10')
+    await db.productos.put(m)
+    const { costos } = await ingreso('2026-10-05', [renglon(m, 2, 80)])
+    expect(costos).toEqual([{ codigo: 'M', descripcion: 'PRODUCTO M', unidades: 2, costo: null, noSeToca: 'anterior' }])
+    const despues = (await db.productos.get('M'))!
+    expect([despues.precioCompra, despues.fechaCompra, despues.stock]).toEqual([100, '2026-12-10', 7])
+  })
+
+  it('con la misma fecha o una posterior, sí lo cambia', async () => {
+    const m = conFecha(prod('M', 100, 300, 5), '2026-12-10')
+    await db.productos.put(m)
+    await ingreso('2026-12-10', [renglon(m, 1, 120)])
+    expect([(await db.productos.get('M'))!.precioCompra, (await db.productos.get('M'))!.fechaCompra]).toEqual([120, '2026-12-10'])
+    await ingreso('2026-12-15', [renglon(m, 1, 130)])
+    expect([(await db.productos.get('M'))!.precioCompra, (await db.productos.get('M'))!.fechaCompra]).toEqual([130, '2026-12-15'])
+  })
+
+  it('un producto que vino solo bonificado no queda con costo 0', async () => {
+    const b = conFecha(prod('B', 100, 300, 5), '2026-12-01')
+    await db.productos.put(b)
+    const { costos } = await ingreso('2026-12-15', [renglon(b, 3, 0)])
+    expect(costos[0].noSeToca).toBe('bonificado')
+    expect([(await db.productos.get('B'))!.precioCompra, (await db.productos.get('B'))!.stock]).toEqual([100, 8])
+  })
+
+  it('el mismo producto en dos renglones: lo pagado, con el flete, dividido todas las unidades', async () => {
+    const m = prod('M', 50, 300, 0)
+    await db.productos.put(m)
+    // 10 pagados a 100 y 2 de regalo, con un flete de 120 por unidades (10 por unidad).
+    const { costos } = await ingreso('2026-12-15', [renglon(m, 10, 100), renglon(m, 2, 0)], 120)
+    // (10 × 110 + 2 × 10) / 12 = 93,33
+    expect(costos).toEqual([{ codigo: 'M', descripcion: 'PRODUCTO M', unidades: 12, costo: 93.33, noSeToca: null }])
+    const despues = (await db.productos.get('M'))!
+    expect([despues.precioCompra, despues.stock]).toEqual([93.33, 12])
+  })
+
+  it('un producto que nunca se contó no arranca su stock desde el ingreso; uno en 0, sí suma', async () => {
+    await db.productos.bulkPut([prod('S', 100, 300, null), prod('N', null, null, 0)])
+    const { sinStock } = await ingreso('2026-12-15', [renglon(prod('S', 100, 300, null), 4, 100), renglon(prod('N', null, null, 0), 3, 50)])
+    expect(sinStock).toEqual(['PRODUCTO S'])
+    expect((await db.productos.get('S'))!.stock).toBeNull()
+    expect((await db.productos.get('N'))!.stock).toBe(3)
+  })
+
+  it('lo que «subió de costo» antes de guardar ya no cuenta los anteriores ni los bonificados, ni repite productos', () => {
+    const viejo = conFecha(prod('V', 100, 300, 1), '2026-12-10')
+    const regalo = prod('R', 100, 300, 1)
+    const doble = prod('D', 100, 300, 1)
+    const renglones = [renglon(viejo, 1, 200), renglon(regalo, 1, 0), renglon(doble, 1, 150), renglon(doble, 1, 130)]
+    const { todos } = cambiosDeCosto(renglones, [0, 0, 0, 0], 0, '2026-11-01')
+    expect(todos.map((c) => [c.codigo, c.ahora])).toEqual([['D', 140]])
+    expect(costosDelIngreso(renglones, [0, 0, 0, 0], '2026-11-01').map((c) => [c.codigo, c.noSeToca])).toEqual([
+      ['V', 'anterior'],
+      ['R', 'bonificado'],
+      ['D', null],
     ])
   })
 })

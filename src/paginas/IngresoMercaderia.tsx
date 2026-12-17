@@ -77,7 +77,7 @@ export default function IngresoMercaderia() {
   const [transportista, setTransportista] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [hecho, setHecho] = useState<{ proveedor: string; cambios: CambioDeCosto[]; productos: number } | null>(
+  const [hecho, setHecho] = useState<IngresoHecho | null>(
     null,
   )
   // El borrador de este proveedor (ver lib/borradorCompra.ts): una compra
@@ -254,7 +254,9 @@ export default function IngresoMercaderia() {
       precioVenta: null,
       fechaPrecioVenta: null,
       busqueda: normalizar(`${cod} ${descripcion}`),
-      stock: null,
+      // Nuevo: en el local no hay ninguno todavía. Arranca en 0 y el ingreso
+      // le suma lo que llegó (un producto sin contar no arranca, COD-045).
+      stock: 0,
       activo: true,
     })
     setLineas((ls) => [...ls, { codigo: cod, cantidad: '1', costoUnitario: '' }])
@@ -343,8 +345,8 @@ export default function IngresoMercaderia() {
     }
     setGuardando(true)
     try {
-      const { subieron } = cambiosDeCosto(validos, porUnidad, await leerCostoDeBolsa())
-      await registrarIngreso({
+      const { subieron } = cambiosDeCosto(validos, porUnidad, await leerCostoDeBolsa(), fecha)
+      const { costos, sinStock } = await registrarIngreso({
         proveedor: { id: proveedor.id, nombre: proveedor.nombre },
         fecha,
         comprobante,
@@ -354,7 +356,14 @@ export default function IngresoMercaderia() {
         quien: sesion.email,
       })
       await descartarBorradorCompra(proveedor.id)
-      setHecho({ proveedor: proveedor.nombre, cambios: subieron, productos: validos.length })
+      setHecho({
+        proveedor: proveedor.nombre,
+        cambios: subieron,
+        productos: costos.length,
+        anteriores: costos.filter((c) => c.noSeToca === 'anterior').map((c) => c.descripcion),
+        bonificados: costos.filter((c) => c.noSeToca === 'bonificado').map((c) => c.descripcion),
+        sinStock,
+      })
       setLineas([])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -742,13 +751,26 @@ export default function IngresoMercaderia() {
   )
 }
 
+/** Lo que se muestra al terminar un ingreso, con lo que no se tocó y por qué (COD-045). */
+interface IngresoHecho {
+  proveedor: string
+  cambios: CambioDeCosto[]
+  productos: number
+  /** El ingreso es anterior al costo que ya tenían: el costo no se cambió. */
+  anteriores: string[]
+  /** Vinieron solo bonificados: el costo no se cambió. */
+  bonificados: string[]
+  /** No llevaban stock: no se arrancó desde este ingreso. */
+  sinStock: string[]
+}
+
 function Hecho({
   hecho,
   alMando,
   onOtro,
   proveedorId,
 }: {
-  hecho: { proveedor: string; cambios: CambioDeCosto[]; productos: number }
+  hecho: IngresoHecho
   alMando: boolean
   onOtro: () => void
   proveedorId: string
@@ -788,6 +810,30 @@ function Hecho({
         Ingreso de {hecho.proveedor} guardado: {hecho.productos}{' '}
         {hecho.productos === 1 ? 'producto' : 'productos'} con el stock y el costo al día.
       </div>
+      {(hecho.anteriores.length > 0 || hecho.bonificados.length > 0 || hecho.sinStock.length > 0) && (
+        <div className="tarjeta" aria-label="Lo que no se tocó">
+          <p className="tarjeta-titulo">Lo que no se tocó</p>
+          {hecho.anteriores.length > 0 && (
+            <p style={{ marginTop: 0 }}>
+              <strong>El costo de {cuantosProductos(hecho.anteriores)}</strong>: este ingreso es anterior al costo que
+              ya tenían, así que no se cambió. {lista(hecho.anteriores)}
+            </p>
+          )}
+          {hecho.bonificados.length > 0 && (
+            <p>
+              <strong>El costo de {cuantosProductos(hecho.bonificados)}</strong>: vinieron solo bonificados, así que no
+              se cambió. {lista(hecho.bonificados)}
+            </p>
+          )}
+          {hecho.sinStock.length > 0 && (
+            <p style={{ marginBottom: 0 }}>
+              <strong>El stock de {cuantosProductos(hecho.sinStock)}</strong>: no llevaban stock y no se sabe cuántos había
+              en el local, así que no se arrancó con este ingreso. Para empezar a llevarlo, contalos y cargá el stock en
+              Productos. {lista(hecho.sinStock)}
+            </p>
+          )}
+        </div>
+      )}
 
       {hecho.cambios.length > 0 && (
         <div className="tarjeta">
@@ -860,4 +906,13 @@ function Hecho({
       </div>
     </>
   )
+}
+
+function cuantosProductos(descripciones: string[]): string {
+  return descripciones.length === 1 ? '1 producto' : `${descripciones.length} productos`
+}
+
+function lista(descripciones: string[]): string {
+  const primeros = descripciones.slice(0, 5).join(', ')
+  return descripciones.length > 5 ? `(${primeros} y ${descripciones.length - 5} más)` : `(${primeros})`
 }
