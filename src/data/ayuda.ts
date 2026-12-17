@@ -1185,6 +1185,17 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'caja',
   },
   {
+    id: 'cerrar-turnos-viejos-sin-conteo',
+    categoria: 'Caja',
+    pregunta: 'Hay turnos de hace días o meses que quedaron abiertos y nadie los va a contar. ¿Cómo se cierran?',
+    respuesta:
+      'Los cierra un dueño desde Turnos del día → «Turnos viejos que quedaron abiertos» (solo aparece si hay). Son los turnos abiertos de hace 3 días o más: el número se puede cambiar arriba de la lista.\n\nDe cada uno se ve la fecha, el turno, quién lo abrió, cuántas ventas tiene y cuánto efectivo tendría que haber habido en el cajón. Vienen todos tildados: destildá los que alguien todavía va a contar, o usá «Todos» y «Ninguno».\n\n«Cerrar los elegidos sin conteo» pregunta antes cuántos son y de qué fecha a qué fecha. Quedan cerrados con la marca «cerrado sin conteo: turno viejo», sin arqueo de cierre ni diferencia (no se inventa ningún número), y no piden visto bueno. Sus ventas y egresos quedan como están. Queda en el historial, turno por turno, con el motivo «Cerrado sin conteo: turno viejo». En la Caja, ese turno dice quién lo cerró así y cuándo.\n\nNo cuentan como cierre con diferencia en los reportes ni en el Panel, que deja de reclamarlos como abiertos.\n\nLos que tienen un pedido de cierre esperando no aparecen para cerrar: tienen un conteo de verdad y se autorizan desde la Caja, como siempre.',
+    palabrasClave: ['turnos abiertos', 'turno viejo', 'sin conteo', 'cerrar turnos', 'quedaron abiertos', 'panel en rojo', 'sin cerrar'],
+    soloOwner: true,
+    soloDueno: true,
+    requiereSeccion: 'caja',
+  },
+  {
     id: 'cartel-servidor-no-acepto',
     categoria: 'Sincronización y respaldo',
     pregunta: 'Me apareció un cartel rojo: "El servidor no aceptó un cambio". ¿Qué hago?',

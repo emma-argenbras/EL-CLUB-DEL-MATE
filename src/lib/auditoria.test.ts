@@ -978,3 +978,25 @@ describe('las ventas cuyo turno no llegó al servidor (07/11)', () => {
     expect(h?.soloOwner).toBe(true)
   })
 })
+
+describe('turnos viejos cerrados sin conteo (COD-042)', () => {
+  it('dejan de reclamarse como abiertos y no piden visto bueno ni cuentan como diferencia', () => {
+    const abierto = jornada({ id: 'viejo', fecha: '2026-08-02', estado: 'abierto', cajaInicial: 3000 })
+    const ventasPorJornada = new Map([['viejo', [venta({ id: 'vv', jornadaId: 'viejo', fecha: '2026-08-02', total: 5000 })]]])
+    const antes = auditar(datos({ jornadas: [...datos().jornadas.filter((j) => j.id !== 'j2'), abierto], ventasPorJornada }))
+    expect(buscar(antes, 'caja-turnos-abiertos')).toBeDefined()
+
+    // Como lo deja cerrarTurnosSinConteo: cerrado, sin arqueo de cierre, con la marca.
+    const cerrado: Jornada = {
+      ...abierto,
+      estado: 'cerrado',
+      arqueoCierre: null,
+      horaCierre: null,
+      cerradoSinConteo: { por: null, porNombre: 'Emmanuel', cuando: 1, motivo: 'Cerrado sin conteo: turno viejo' },
+    }
+    const despues = auditar(datos({ jornadas: [...datos().jornadas.filter((j) => j.id !== 'j2'), cerrado], ventasPorJornada }))
+    expect(buscar(despues, 'caja-turnos-abiertos')).toBeUndefined()
+    expect(buscar(despues, 'caja-cierres-sin-visto-bueno')).toBeUndefined()
+    expect(buscar(despues, 'caja-diferencias')).toBeUndefined()
+  })
+})

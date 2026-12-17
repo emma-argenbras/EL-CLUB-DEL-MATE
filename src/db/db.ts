@@ -399,6 +399,12 @@ export interface Jornada {
    * cierra sola. Solo un dueño lo puede resolver (ver firestore.rules).
    */
   solicitudCierre?: SolicitudCierre | null
+  /**
+   * Cerrado sin conteo por ser un turno viejo que quedó abierto (16/12,
+   * COD-042): quién, cuándo y por qué. No tiene arqueo de cierre, así que
+   * no cuenta como cierre con diferencia ni pide visto bueno.
+   */
+  cerradoSinConteo?: { por: string | null; porNombre: string | null; cuando: number; motivo: string } | null
   notas: string | null
   creadoEn?: number
   actualizadoEn?: number

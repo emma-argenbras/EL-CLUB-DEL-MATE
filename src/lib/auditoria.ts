@@ -182,7 +182,8 @@ function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
       nivel: 'critico',
       titulo: `${abiertosViejos.length} ${plural(abiertosViejos.length, 'turno quedó abierto', 'turnos quedaron abiertos')} sin cerrar`,
       detalle: `El más viejo es del ${masViejo.fecha}. Mientras un turno está abierto no se sabe si la caja cerró bien ese día.`,
-      comoSeResuelve: 'Entrá a Caja, elegí ese día y turno, contá la caja en la pestaña Cierre y cerralo.',
+      comoSeResuelve:
+        'Entrá a Caja, elegí ese día y turno, contá la caja en la pestaña Cierre y cerralo. Si son de hace días y ya nadie los va a contar, un dueño los cierra sin conteo desde Turnos del día.',
       ruta: '/caja',
       cantidad: abiertosViejos.length,
       requiereSeccion: 'caja',

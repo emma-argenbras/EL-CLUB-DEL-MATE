@@ -8,6 +8,7 @@ import { useSesion } from '../sync/useSesion'
 import TurnosQueNoLlegaron from './TurnosQueNoLlegaron'
 import { copiasDeMas, esDeLaImportacion, turnosRepetidos } from '../lib/turnosRepetidos'
 import LimpiezaImportacion from '../componentes/LimpiezaImportacion'
+import CerrarTurnosViejos from '../componentes/CerrarTurnosViejos'
 import { esDueno, soloMira } from '../sync/permisos'
 
 interface Fila {
@@ -169,6 +170,9 @@ export default function TurnosDelDia() {
         />
       )}
 
+      {/* Cerrar sin conteo los turnos viejos que quedaron abiertos (COD-042): solo un dueño, y solo si hay. */}
+      {puedeLimpiar && <CerrarTurnosViejos quien={{ email: sesion.email ?? null, nombre: sesion.perfil?.nombre ?? null }} />}
+
       <div className="tarjeta">
         <div className="campo">
           <label htmlFor="t-fecha">Día</label>
@@ -251,7 +255,11 @@ export default function TurnosDelDia() {
           <div className="fila">
             <span className="fila-etiqueta">Estado</span>
             <span className="fila-valor">
-              {f.jornada.estado === 'cerrado' ? `Cerrado ${f.jornada.horaCierre ?? ''}` : 'Abierto'}
+              {f.jornada.estado !== 'cerrado'
+                ? 'Abierto'
+                : f.jornada.cerradoSinConteo
+                  ? 'Cerrado sin conteo (turno viejo)'
+                  : `Cerrado ${f.jornada.horaCierre ?? ''}`}
             </span>
           </div>
           <div className="fila">
