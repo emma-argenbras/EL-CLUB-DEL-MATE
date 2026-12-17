@@ -3997,6 +3997,35 @@ Probado:
   - la empleada no ve Ajustes;
   - con el descuento sacado del ticket, la prueba lo detecta.
 
+## Pasar las ventas de un turno que no llegó al que ya está en el servidor (17/12)
+
+Auditoría ronda 2 (Bandeja Code, COD-049, punto 3). Turnos del día seguía mostrando un turno del
+20/10 a la tarde, con 2 ventas, y el aviso «Ya hay un turno del 20/10 tarde en el servidor: sus
+ventas habría que pasarlas a ese… hace falta mirarlo con Claude». No había ningún botón para hacerlo.
+
+`turnosParaRearmar` (`src/lib/rearmarTurnos.ts`) ahora guarda en `turnoDelServidor` cuál es ese otro
+turno. En la tarjeta «Turnos que no llegaron al servidor», un dueño (no el que solo mira) tiene
+«Pasar estas N ventas al turno que ya está en el servidor». Antes de hacer nada pregunta
+(`preguntaDelPase`) cuántas ventas son, por cuánto, y qué cambia: si ese turno ya está cerrado, lo
+esperado sube por lo cobrado en efectivo y su diferencia de caja se vuelve a calcular.
+
+`pasarAlTurnoDelServidor` (`src/db/rearmarTurnos.ts`) pasa las ventas y los egresos de ese turno al
+del servidor y deja en el historial el motivo «Ventas del turno que no llegó (…) pasadas al turno que
+ya está en el servidor». No crea ningún turno. Antes vuelve a mirar que el turno del servidor esté en
+el aparato y sea de la misma fecha y horario. `moverVenta` no sirve acá: pide que los dos turnos
+estén abiertos y en el aparato, y este caso es justo el contrario.
+
+**Correrlo sobre las 2 ventas del 20/10 necesita el OK de Emmanuel en la conversación de Code.**
+Ojo: la lista mira las ventas de los últimos 60 días, así que el 20/10 deja de aparecer desde el
+20/12.
+
+Probado:
+
+- 7 pruebas, rotas a propósito de 5 maneras y las 5 en rojo.
+- En el navegador, `pruebas/e2e/pasar-al-turno-del-servidor.cjs`: la encargada no ve el botón. El
+  dueño ve la pregunta con los números, y las 2 ventas pasan al turno del servidor con el motivo en
+  el historial. La venta que ya estaba ahí no se toca.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -5175,6 +5204,9 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
+- [ ] **Pasar las 2 ventas del turno del 20/10 tarde al que está en el servidor** (COD-049): con
+      el OK de Emmanuel en Code, el asistente con el usuario dueño, en Turnos del día. Antes del
+      20/12: después, la lista ya no lo muestra (mira 60 días).
 - [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
       Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
       se cargue, la Caja cobra como siempre.

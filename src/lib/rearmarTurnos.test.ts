@@ -11,6 +11,8 @@ import {
   horaQueSirve,
   jornadaRearmada,
   MOTIVO_REARMADO,
+  motivoDelPase,
+  preguntaDelPase,
   textoDeConfirmacion,
   turnosParaRearmar,
   type DatosParaRearmar,
@@ -185,6 +187,20 @@ describe('rearmar los turnos que no llegaron al servidor (20/11)', () => {
     caso.jornadas.push(jornada('otro', '2026-11-04', 'T', CIERRA_04M, CIERRA_04T))
     const t04 = turnosParaRearmar(caso).find((t) => t.id === 'id-04t')!
     expect(t04.problema).toMatch(/^Ya hay un turno del 04\/11 tarde en el servidor/)
+    // Y dice cuál es, para poder pasarle las ventas (COD-049).
+    expect(t04.turnoDelServidor).toBe('otro')
+  })
+
+  it('la pregunta antes de pasar las ventas: cuántas, a qué turno y qué cambia en su cierre (COD-049)', () => {
+    const t = { fecha: '2026-10-20', turno: 'T' as const, ventas: 2, totalVendido: 3500, efectivo: 2000, egresos: 0 }
+    // La plata va con espacio duro después del «$»: se compara sin eso.
+    const llano = (s: string) => s.replace(/\u00a0/g, ' ')
+    const cerrado = llano(preguntaDelPase(t, { estado: 'cerrado' }))
+    expect(cerrado).toContain('Vas a pasar 2 ventas por $ 3.500 al turno del 20/10 tarde que ya está en el servidor.')
+    expect(cerrado).toContain('Ese turno ya está cerrado: lo que tendría que haber dado sube $ 2.000')
+    expect(cerrado).toContain(motivoDelPase(t))
+    expect(preguntaDelPase(t, { estado: 'abierto' })).toContain('Ese turno sigue abierto')
+    expect(llano(preguntaDelPase({ ...t, ventas: 1, egresos: 300 }, null))).toContain('1 venta por $ 3.500 y sus egresos ($ 300)')
   })
 
   it('si no falta ninguno, no hay nada que rearmar', () => {
