@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
-import { useCambiosSinGuardar, useSinGuardar } from '../lib/sinGuardar'
+import { loQueEstaSinGuardar, useCambiosSinGuardar, useSinGuardar } from '../lib/sinGuardar'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import {
@@ -75,6 +75,7 @@ import { ChipDelCobro, ElegirCuenta } from '../componentes/CuentaDelCobro'
 import CambiarComoSePago from '../componentes/CambiarComoSePago'
 import CorregirApertura from '../componentes/CorregirApertura'
 import { puedeCorregirApertura } from '../lib/corregirApertura'
+import { avisoDeTurnoQueNoEs, preguntaAntesDeVender, queHacerAlMirarElDia } from '../lib/turnoDeAhora'
 import { moverVenta } from '../db/moverVenta'
 import {
   borrarVenta,
@@ -102,16 +103,29 @@ export default function Caja() {
   // Solo cambia cuando cambia el dia, no a las 14: a esa hora alguien
   // puede estar cerrando la mañana, y la pantalla no puede saltarle a
   // la tarde en el medio.
+  //
+  // Desde el 16/12 (COD-038), cuando cambia el día vuelve a hoy aunque
+  // alguien haya elegido fecha o turno a mano, salvo que haya algo a medio
+  // cargar: ahí espera (ver lib/turnoDeAhora.ts).
   const [automatico, setAutomatico] = useState(true)
   const fechaVista = useRef(fecha)
   fechaVista.current = fecha
+  const diaVisto = useRef(hoyISO())
   useEffect(() => {
-    if (!automatico) return
     function alDia() {
       const hoy = hoyISO()
-      if (fechaVista.current === hoy) return
+      const hacer = queHacerAlMirarElDia({
+        hoy,
+        diaVisto: diaVisto.current,
+        fechaEnPantalla: fechaVista.current,
+        automatico,
+        sinGuardar: loQueEstaSinGuardar(),
+      })
+      if (hacer !== 'irAHoy') return
+      diaVisto.current = hoy
       setFecha(hoy)
       setTurno(turnoSegunHora(new Date()))
+      setAutomatico(true)
     }
     const reloj = setInterval(alDia, 60_000)
     document.addEventListener('visibilitychange', alDia)
@@ -120,6 +134,14 @@ export default function Caja() {
       document.removeEventListener('visibilitychange', alDia)
     }
   }, [automatico])
+
+  /** El botón «Ir al turno de ahora» del cartel de un turno viejo (COD-038). */
+  function irAlTurnoDeAhora() {
+    diaVisto.current = hoyISO()
+    setFecha(hoyISO())
+    setTurno(turnoSegunHora(new Date()))
+    setAutomatico(true)
+  }
 
   function elegirTurno(t: Turno) {
     setAutomatico(false)
@@ -179,7 +201,7 @@ export default function Caja() {
       ) : jornada === null ? (
         <AbrirTurno fecha={fecha} turno={turno} onIrATurno={elegirTurno} />
       ) : (
-        <TurnoAbierto jornada={jornada} onTurnoCambiado={elegirTurno} />
+        <TurnoAbierto jornada={jornada} onTurnoCambiado={elegirTurno} onIrAlTurnoDeAhora={irAlTurnoDeAhora} />
       )}
 
       <AccesoPedidos />
@@ -299,14 +321,25 @@ function AbrirTurno({
 
 /* ------------------------------------------------------------------ */
 
+/** Los turnos de otro día en los que ya se dijo «Sí, cargar en ese día», mientras la app está abierta (COD-038). */
+const turnosConfirmados = new Set<string>()
+
 function TurnoAbierto({
   jornada,
   onTurnoCambiado,
+  onIrAlTurnoDeAhora,
 }: {
   jornada: Jornada
   onTurnoCambiado: (t: Turno) => void
+  onIrAlTurnoDeAhora: () => void
 }) {
   const [pestana, setPestana] = useState<'ventas' | 'egresos' | 'cierre'>('ventas')
+  // Un turno que no es el de ahora (COD-038): el cartel, y antes de la
+  // primera venta en un turno de otro día, la pregunta (una vez por turno).
+  const avisoTurnoViejo = avisoDeTurnoQueNoEs(jornada, new Date())
+  const [, setConfirmados] = useState(0)
+  const cargarIgual = turnosConfirmados.has(jornada.id)
+  const preguntaVender = jornada.estado === 'abierto' && !cargarIgual ? preguntaAntesDeVender(jornada, new Date()) : null
   const perfilDeLaCaja = useSesion().perfil
 
   const ventas = useLiveQuery(
@@ -363,6 +396,19 @@ function TurnoAbierto({
 
   return (
     <>
+      {avisoTurnoViejo && (
+        <div className="aviso aviso-error" role="alert">
+          {avisoTurnoViejo}
+          <div className="botonera" style={{ marginTop: 8 }}>
+            <button className="boton-chico" onClick={onIrAlTurnoDeAhora}>
+              Ir al turno de ahora
+            </button>
+            <button className="boton-chico" onClick={() => setPestana('cierre')}>
+              Cerrar este turno
+            </button>
+          </div>
+        </div>
+      )}
       {sePuedeCorregir && pareceEquivocado && (
         <div className="aviso aviso-error">
           Este turno es el de la <strong>{nombreTurno(jornada.turno)}</strong> y son las{' '}
@@ -444,7 +490,24 @@ function TurnoAbierto({
         </button>
       </div>
 
-      {pestana === 'ventas' && (
+      {pestana === 'ventas' && preguntaVender && (
+        <div className="tarjeta" aria-label="Antes de cargar ventas">
+          <p style={{ marginTop: 0 }}>{preguntaVender}</p>
+          <div className="botonera">
+            <button
+              className="boton-principal"
+              onClick={() => {
+                turnosConfirmados.add(jornada.id)
+                setConfirmados((n) => n + 1)
+              }}
+            >
+              Sí, cargar en ese día
+            </button>
+            <button onClick={onIrAlTurnoDeAhora}>Ir al turno de ahora</button>
+          </div>
+        </div>
+      )}
+      {pestana === 'ventas' && !preguntaVender && (
         <PanelVentas
           jornada={jornada}
           ventas={ventas ?? []}
