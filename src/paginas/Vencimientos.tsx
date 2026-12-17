@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useUnaVez } from '../lib/unaVez'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CATEGORIAS_GASTO,
@@ -289,6 +290,8 @@ function PagarVencimiento({
   turnoAbierto: import('../db/db').Jornada | null
   onListo: (texto: string) => void
 }) {
+  // Un toque por vez (COD-046): ver lib/unaVez.ts.
+  const unaVez = useUnaVez()
   const cuentas = useCuentas()
   const v = s.vencimiento
   const [monto, setMonto] = useState(v.montoAproximado ? String(v.montoAproximado) : '')
@@ -374,7 +377,7 @@ function PagarVencimiento({
           ))}
         </select>
       </div>
-      <button className="boton-principal" disabled={guardando} onClick={() => void pagar()}>
+      <button className="boton-principal" disabled={guardando || unaVez.guardando} onClick={() => void unaVez.correr(pagar)}>
         {guardando ? 'Guardando…' : `Pagado: cargar el gasto de ${plata(leerNumero(monto) ?? 0)}`}
       </button>
     </div>
