@@ -12,6 +12,7 @@ import { Link } from 'react-router-dom'
 import {
   cobrosDe,
   db,
+  moverStock,
   nuevoId,
   CODIGO_RECARGO,
   CATEGORIAS_GASTO,
@@ -806,10 +807,9 @@ function PanelVentas({
         ...(cuentaDelCobroNuevo ? { pagos: [{ medio: medioPago, monto: total, cuenta: cuentaDelCobroNuevo }] } : {}),
         vendedor: jornada.vendedor,
       })
-      // Descontamos stock solo si el producto lo lleva.
-      if (elegido.stock !== null && elegido.stock !== undefined) {
-        await db.productos.update(elegido.codigo, { stock: elegido.stock - cant })
-      }
+      // Descontamos stock solo si el producto lo lleva: el de la base en
+      // este momento, no el que tenía al elegirlo, y como diferencia (COD-054).
+      await moverStock(elegido.codigo, -cant)
     })
     const cuando = Date.now()
     setUltima({ ventaId: id, texto: `${descripcion.descripcion} · ${cant} × ${plata(preCobrado)}`, cuando })

@@ -1,6 +1,7 @@
 import {
   conMotivo,
   db,
+  moverStock,
   nuevoId,
   type CriterioFlete,
   type FleteCompra,
@@ -292,13 +293,14 @@ export async function registrarIngreso(datos: {
         // (COD-045): no se sabe cuántos había en el local, y arrancarlo en
         // lo que entró lo hace llegar a 0 o a negativo con mercadería en el
         // mostrador. Sigue sin contar hasta que alguien lo cuente.
-        if (producto.stock != null) cambios.stock = producto.stock + c.unidades
-        else sinStock.push(c.descripcion)
+        if (producto.stock == null) sinStock.push(c.descripcion)
         if (c.costo !== null) {
           cambios.precioCompra = c.costo
           cambios.fechaCompra = datos.fecha
         }
         if (Object.keys(cambios).length > 0) await db.productos.update(c.codigo, cambios)
+        // Lo que entró, como diferencia (COD-054): ver moverStock.
+        if (producto.stock != null) await moverStock(c.codigo, c.unidades)
       }
     }),
   )

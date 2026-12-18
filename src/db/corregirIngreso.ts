@@ -1,4 +1,4 @@
-import { conMotivo, db, type CriterioFlete, type FleteCompra, type Producto } from './db'
+import { conMotivo, db, moverStock, type CriterioFlete, type FleteCompra, type Producto } from './db'
 import { problemaDelIngreso, repartirFlete, type RenglonIngreso } from './ingresoMercaderia'
 import {
   compraAnterior,
@@ -84,7 +84,9 @@ export async function corregirIngreso(datos: {
             continue
           }
           const cambios: Partial<Producto> = {}
-          if (d.stock !== 0) cambios.stock = stockDespues(producto.stock, d.stock)
+          // Sin stock cargado, solo una suma lo arranca, con ese número; con
+          // stock, va como diferencia (COD-054), abajo.
+          if (d.stock !== 0 && producto.stock == null) cambios.stock = stockDespues(producto.stock, d.stock)
           const cambiaElCosto = d.despues && (!d.antes || d.antes.costo !== d.despues.costo)
           if (d.despues && cambiaElCosto) {
             if (esLaCompraMasNueva(d.codigo, corregida, compras)) {
@@ -104,6 +106,7 @@ export async function corregirIngreso(datos: {
             }
           }
           if (Object.keys(cambios).length > 0) await db.productos.update(d.codigo, cambios)
+          if (d.stock !== 0 && producto.stock != null) await moverStock(d.codigo, d.stock)
         }
         await db.movimientosProveedor.update(datos.id, {
           fecha: datos.fecha,
