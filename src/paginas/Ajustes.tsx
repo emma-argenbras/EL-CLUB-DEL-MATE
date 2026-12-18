@@ -26,6 +26,7 @@ import {
   type CuentaDelNegocio,
 } from '../lib/cuentas'
 import { guardarCuentas } from '../db/cuentas'
+import { IMPUESTO_DEBITOS_CREDITOS_PCT } from '../lib/calculos'
 import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
 import { avisoDelRecargo, problemaDeLosPlanes, recargoMinimo, type PlanTarjeta } from '../lib/tarjetas'
 import { guardarPlanesDeTarjeta } from '../db/tarjetas'
@@ -687,6 +688,19 @@ function TarjetaCuentas() {
                 </label>
               )}
             </div>
+            {c.tipo !== 'efectivo' && (
+              <label className="silencio" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '4px 0 0' }}>
+                <input
+                  type="checkbox"
+                  style={{ width: 'auto' }}
+                  aria-label={`Impuesto a los débitos y créditos en ${c.nombre || 'la cuenta'}`}
+                  checked={c.impuestoDebitosCreditos === true}
+                  onChange={(e) => editar(c.id, { impuestoDebitosCreditos: e.target.checked })}
+                />
+                Paga el impuesto a los débitos y créditos ({IMPUESTO_DEBITOS_CREDITOS_PCT.toLocaleString('es-AR')} % de lo que entra): Reportes
+                lo resta. Si ya lo cargás como gasto, no lo marques
+              </label>
+            )}
           </li>
         ))}
       </ul>

@@ -179,10 +179,19 @@ enlaza directo a la lista ya filtrada.
 ─────────────────────────
 = MARGEN DE CONTRIBUCIÓN
 
+− Comisiones de tarjeta     (el % de cada cobro, desde el 18/12)
+− Impuesto débitos/créditos (lo que entra en las cuentas marcadas)
 − Gastos fijos              (alquiler, sueldos, contador: se pagan igual)
 ─────────────────────────
 = RESULTADO DEL MES         (a favor o en contra)
+
+− Retiros de los dueños     (aparte: no son gasto del negocio)
+─────────────────────────
+= LO QUE QUEDA DESPUÉS DE LOS RETIROS
 ```
+
+Los pagos a proveedores de mercadería no restan: la mercadería ya resta como costo de lo
+vendido (ver «El resultado del mes: proveedores, retiros, comisiones e impuesto»).
 
 ### ⚠️ Un dato importante sobre los costos
 
@@ -3994,6 +4003,65 @@ Probado:
   - vuelven a la lista con el aviso, y «Son copias» deja la constancia sin tocar ninguna venta;
   - con el conteo de copias roto, la prueba muestra «(no avisa)».
 
+## El resultado del mes: proveedores, retiros, comisiones e impuesto (18/12)
+
+Pedidos COD-034 y COD-047, con el OK de Emmanuel del 17/12 en el Cowork. Es la decisión que
+estaba anotada «para mirar con el contador»: qué es el «Resultado del mes». Solo cambian el
+cálculo y la pantalla; los datos no se tocan.
+
+- **Los pagos a proveedores no restan** (`porQueNoResta` en `src/lib/bolsa.ts`). El resultado
+  restaba el costo de la mercadería vendida y además los gastos de PROVEEDORES, así que la misma
+  mercadería se contaba dos veces.
+  - Ahora PROVEEDORES no resta ni en el margen ni en el resultado. Se sigue viendo en Gastos
+    (aparte, «no suman»), en la cuenta corriente del proveedor y en las cajas.
+  - Reportes dice cuánto se pagó en el mes y que, si algún gasto de PROVEEDORES no es
+    mercadería, se pase a su categoría.
+- **Los retiros de los dueños van aparte.** RETIRO SOCIOS restaba como gasto, y es plata que se
+  llevan los dueños, no un costo del negocio. Ahora va abajo del resultado: «− Retiros de los
+  dueños» y «Lo que queda después de los retiros».
+- **Las comisiones de tarjeta restan** (`comisionesTarjeta` en `resumirMes`), después del margen,
+  con el `comisionPct` que guardó cada cobro con débito o crédito.
+  - Los cobros sin % no restan, y Reportes avisa: «N cobros con tarjeta por $ X no tienen la
+    comisión de la procesadora cargada: el resultado sale más alto que el real».
+  - En un cobro mixto, la comisión va solo sobre la parte con tarjeta.
+- **El impuesto a los débitos y créditos**, por cuenta: en Ajustes → Cuentas del negocio, cada
+  cuenta que no es efectivo tiene «Paga el impuesto a los débitos y créditos».
+  - Reportes resta el 0,6 % de lo que entró en esas cuentas: la tasa general de la ley, no un
+    número del negocio (`IMPUESTO_DEBITOS_CREDITOS_PCT`).
+  - La cuenta de cada cobro es la que guardó, o la de «Dónde acredita cada cobro».
+  - Solo se cuenta lo que entra, no los débitos. Si ya se carga como gasto en IMPUESTOS, no se
+    marca la cuenta, para no contarlo dos veces.
+- **Las ventas sin costo**: el aviso de Reportes ahora dice que el margen y el resultado reales
+  son más bajos.
+- **Dónde se usa:** Reportes, el Panel y el reporte anual usan las mismas opciones
+  (`useOpcionesDelMes`). El desglose de gastos ya no muestra PROVEEDORES ni RETIRO SOCIOS. La Ayuda
+  tiene «¿Qué resta en el resultado del mes y qué no?».
+
+Lo que queda: el flete. Si se paga aparte y se carga como gasto, y además entra en el costo del
+ingreso (COD-045), también se cuenta dos veces. Mirarlo con los datos reales.
+
+Probado:
+- 7 pruebas nuevas. Se rompió el cálculo de 12 maneras a propósito y las 12 se pusieron en rojo:
+  - proveedores que restan;
+  - retiros que restan;
+  - sin comisiones;
+  - comisión en QR;
+  - no contar los cobros sin comisión;
+  - impuesto sobre el efectivo;
+  - impuesto sin la cuenta de Ajustes;
+  - el resultado sin restar;
+  - «después de los retiros» mal;
+  - el año sin las opciones;
+  - la cuenta que no lee la opción;
+  - efectivo con impuesto al guardar.
+- En el navegador, `pruebas/e2e/resultado-del-mes.cjs`:
+  - «Cómo se arma» con comisiones, impuesto, gastos fijos, resultado, retiros y lo que queda;
+  - el aviso de un cobro sin comisión;
+  - la nota de los pagos a proveedores;
+  - el desglose sin PROVEEDORES ni RETIRO SOCIOS;
+  - Gastos con los dos aparte;
+  - Ajustes con la casilla del impuesto marcada en el banco.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -5153,8 +5221,11 @@ sigue.
 - [ ] **Cargar la deuda de la compu y corregir sus cuotas cargadas como OTROS** (lo hace el
       asistente desde la pantalla, con los montos de verdad): Vencimientos → «Una deuda en
       cuotas», y en Gastos, el selector de categoría. Ver «Equipamiento y deudas en cuotas».
-- [ ] **EQUIPAMIENTO y los retiros en el resultado del mes:** mirar con el contador si entran
-      como gasto o se separan (y si el equipamiento se amortiza).
+- [ ] **EQUIPAMIENTO en el resultado del mes:** mirar con el contador si entra como gasto o se
+      amortiza. Los retiros ya van aparte desde el 18/12 (COD-034).
+- [ ] **Cargar el % de comisión de cada plan y marcar las cuentas con impuesto** (COD-047):
+      Sandra, en Ajustes → Tarjetas y planes y → Cuentas del negocio. Hasta entonces, Reportes
+      avisa cuántos cobros con tarjeta no tienen comisión y el resultado sale más alto.
 - [ ] **Rearmar los tres turnos del 03/11 y el 04/11** (lo hace el asistente, con la versión
       del 1/12 publicada, COD-019 y COD-020): Turnos del día → mirar que la lista tenga esos tres y nada más, con
       «En el servidor está a medias», el horario y «Engancha» → «Rearmar los 3 turnos». Después,
@@ -5194,6 +5265,9 @@ productos y las tarjetas con recargo. Más tarde: el ingreso de mercadería, la 
 vencimientos, los pedidos de insumos y la primera parte de la visual nueva en la compu. El
 análisis de los 22 pedidos del 06/11 y el plan están en el documento «ECDM · Análisis y
 plan de mejoras (noviembre)».
+
+**Decidido el 17/12 (COD-034): los pagos a proveedores ya no restan**, ver «El resultado del
+mes: proveedores, retiros, comisiones e impuesto». Lo que sigue es lo que se encontró el 06/11.
 
 **Para que decida Emmanuel (encontrado el 06/11):** un pago a proveedor genera un gasto
 variable de categoría PROVEEDORES, y el resultado del mes ya resta el costo de la mercadería

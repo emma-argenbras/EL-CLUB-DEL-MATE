@@ -4,6 +4,8 @@ import { db, esRecargo } from '../db/db'
 import { desglosarGastos, resumirAnio } from '../lib/calculos'
 import { mesLindo, numero, plata, porcentaje } from '../lib/formato'
 import DesgloseGastos from './DesgloseGastos'
+import { hoyISO } from '../lib/formato'
+import { useOpcionesDelMes } from '../lib/useOpcionesDelMes'
 
 /**
  * El año completo: como viene en total, y mes por mes para ver la
@@ -20,9 +22,10 @@ export default function ReporteAnual({ anio }: { anio: string }) {
     [anio],
   )
 
+  const opciones = useOpcionesDelMes()
   const anual = useMemo(
-    () => resumirAnio(anio, ventas ?? [], movimientos ?? []),
-    [anio, ventas, movimientos],
+    () => resumirAnio(anio, ventas ?? [], movimientos ?? [], hoyISO(), opciones),
+    [anio, ventas, movimientos, opciones],
   )
   const desglose = useMemo(() => desglosarGastos(movimientos ?? []), [movimientos])
 

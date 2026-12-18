@@ -59,7 +59,27 @@ export function costoConBolsa(costo: number | null | undefined, bolsa: number): 
   return costo === null || costo === undefined ? null : costo + bolsa
 }
 
-/** Si un gasto resta en el resultado del mes. Las compras de bolsas, no. */
+/** Los pagos de mercadería a los proveedores (18/12, COD-034). */
+export const CATEGORIA_PROVEEDORES = 'PROVEEDORES'
+/** Lo que se llevan los dueños (18/12, COD-034). */
+export const CATEGORIA_RETIROS = 'RETIRO SOCIOS'
+
+/**
+ * Por qué un gasto no resta en el resultado del mes; null si resta.
+ * - Las compras de bolsas: cada bolsa ya restó al venderse (COD-001).
+ * - Los pagos a proveedores: la mercadería ya resta como costo de lo
+ *   vendido; restar también el pago la contaba dos veces (COD-034).
+ * - Los retiros de los dueños: no son un costo del negocio, es plata que
+ *   se llevan. Van aparte, abajo del resultado (COD-034).
+ */
+export function porQueNoResta(m: { categoria?: string | null }): 'bolsas' | 'mercaderia' | 'retiro' | null {
+  if (m.categoria === CATEGORIA_BOLSAS) return 'bolsas'
+  if (m.categoria === CATEGORIA_PROVEEDORES) return 'mercaderia'
+  if (m.categoria === CATEGORIA_RETIROS) return 'retiro'
+  return null
+}
+
+/** Si un gasto resta en el resultado del mes (ver porQueNoResta). */
 export function restaEnElResultado(m: { categoria?: string | null }): boolean {
-  return m.categoria !== CATEGORIA_BOLSAS
+  return porQueNoResta(m) === null
 }

@@ -28,7 +28,7 @@ import {
 } from '../db/db'
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
 import CampoPlata from '../componentes/CampoPlata'
-import { CATEGORIA_BOLSAS, restaEnElResultado } from '../lib/bolsa'
+import { CATEGORIA_BOLSAS, CATEGORIA_PROVEEDORES, CATEGORIA_RETIROS, porQueNoResta, restaEnElResultado } from '../lib/bolsa'
 import { cuentasParaElegir } from '../lib/cuentas'
 import { useCuentas } from '../lib/useCuentas'
 import {
@@ -75,7 +75,7 @@ export default function Gastos() {
   )
   const turnoDe = useMemo(() => new Map((turnos ?? []).map((j) => [j.id, j])), [turnos])
 
-  const { gastos, aCajaGrande, ingresos, desdeCuentas, listaIngresos, fijos, variables, bolsas } = useMemo(() => {
+  const { gastos, aCajaGrande, ingresos, desdeCuentas, listaIngresos, fijos, variables, bolsas, mercaderia, retiros } = useMemo(() => {
     const lista = movimientos ?? []
     const gastos = lista.filter(
       (m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA',
@@ -99,7 +99,10 @@ export default function Gastos() {
       // resultado, porque cada bolsa ya restó al venderse (COD-001).
       fijos: gastos.filter((m) => !m.esVariable && restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
       variables: gastos.filter((m) => m.esVariable && restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
-      bolsas: gastos.filter((m) => !restaEnElResultado(m)).reduce((s, m) => s + m.monto, 0),
+      bolsas: gastos.filter((m) => porQueNoResta(m) === 'bolsas').reduce((s, m) => s + m.monto, 0),
+      // Tampoco los pagos de mercadería ni los retiros de los dueños (COD-034).
+      mercaderia: gastos.filter((m) => porQueNoResta(m) === 'mercaderia').reduce((s, m) => s + m.monto, 0),
+      retiros: gastos.filter((m) => porQueNoResta(m) === 'retiro').reduce((s, m) => s + m.monto, 0),
     }
   }, [movimientos])
 
@@ -186,6 +189,24 @@ export default function Gastos() {
               <span className="silencio"> (no suman: cada bolsa ya cuenta como costo de su venta)</span>
             </span>
             <span className="fila-valor">{plata(bolsas)}</span>
+          </div>
+        )}
+        {mercaderia > 0 && (
+          <div className="fila" aria-label="Pagos a proveedores, aparte">
+            <span className="fila-etiqueta">
+              Pagos a proveedores (mercadería)
+              <span className="silencio"> (no suman: la mercadería ya cuenta como costo de lo que se vende)</span>
+            </span>
+            <span className="fila-valor">{plata(mercaderia)}</span>
+          </div>
+        )}
+        {retiros > 0 && (
+          <div className="fila" aria-label="Retiros de los dueños, aparte">
+            <span className="fila-etiqueta">
+              Retiros de los dueños
+              <span className="silencio"> (no son gasto del negocio: en Reportes van abajo del resultado)</span>
+            </span>
+            <span className="fila-valor">{plata(retiros)}</span>
           </div>
         )}
         <div className="fila">
@@ -641,7 +662,11 @@ function FormularioGasto({
             <p className="silencio" style={{ marginTop: 6 }}>
               {categoria === CATEGORIA_BOLSAS
                 ? 'Las compras de bolsas de regalo no se restan en el resultado: cada bolsa ya cuenta como costo de la venta que la llevó.'
-                : esVariable
+                : categoria === CATEGORIA_PROVEEDORES
+                  ? 'Los pagos de mercadería no se restan en el resultado: la mercadería ya cuenta como costo de lo que se vende. Si no es mercadería (un servicio, un flete aparte), elegí su categoría.'
+                  : categoria === CATEGORIA_RETIROS
+                    ? 'Los retiros de los dueños no son un gasto del negocio: en Reportes van abajo del resultado, aparte.'
+                    : esVariable
                   ? 'Los gastos variables se restan del margen de contribución (suben si vendés más).'
                   : 'Los gastos fijos se pagan igual vendas o no, y se restan después del margen.'}
             </p>
