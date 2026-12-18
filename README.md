@@ -4023,6 +4023,8 @@ cálculo y la pantalla; los datos no se tocan.
   con el `comisionPct` que guardó cada cobro con débito o crédito.
   - Los cobros sin % no restan, y Reportes avisa: «N cobros con tarjeta por $ X no tienen la
     comisión de la procesadora cargada: el resultado sale más alto que el real».
+    (Desde el 18/12, los que se pueden se estiman con el % de hoy: ver «Por año igual que Por
+    mes, y las comisiones de los cobros viejos».)
   - En un cobro mixto, la comisión va solo sobre la parte con tarjeta.
 - **El impuesto a los débitos y créditos**, por cuenta: en Ajustes → Cuentas del negocio, cada
   cuenta que no es efectivo tiene «Paga el impuesto a los débitos y créditos».
@@ -4153,6 +4155,46 @@ rojo) y en el navegador contra los emuladores, con las reglas nuevas
 la ficha y el historial la muestran, el filtro, la empleada vende en el celular a ese precio y la
 venta llega marcada al servidor, la empleada carga stock sin que se le borre ni se le rechace,
 Reportes, y al sacarla la Caja vuelve al precio de lista.
+
+## Por año igual que Por mes, y las comisiones de los cobros viejos (18/12)
+
+Pedidos COD-057 y COD-058, de la auditoría del 17/12 a la noche.
+
+- **Por año sumaba distinto** (COD-057). Desde el PR #153, el resultado ya restaba comisiones e
+  impuesto, pero «Cómo se arma el año» seguía mostrando solo los gastos fijos. Los renglones
+  visibles no daban el resultado, y faltaban los retiros y el aviso de cobros sin comisión.
+  - Ahora los renglones salen de una sola cuenta, `renglonesDelResultado`
+    (`src/lib/renglonesDelResultado.ts`), dibujada por `ElResultado`
+    (`src/componentes/ElResultado.tsx`). Por mes y Por año muestran lo mismo, con las mismas
+    condiciones, y los avisos de comisiones salen de `AvisoDeComisiones`.
+  - La tabla mes por mes usa las mismas opciones (cuentas con impuesto y planes de hoy): el
+    resultado de cada mes es el que da Por mes.
+- **Las comisiones de los cobros viejos** (COD-058, con el OK de Emmanuel del 17/12 en el Cowork).
+  Los cobros con tarjeta de antes no guardaron su %, y no iban a restar nunca. Ahora se estiman en
+  el momento, sin escribir nada en las ventas (`porcentajeParaEstimar` en `src/lib/calculos.ts`):
+  1. el % que tiene hoy su plan (misma tarjeta y mismo nombre);
+  2. si el plan ya no está, el de su tarjeta con las mismas cuotas;
+  3. un cobro de antes de los planes, sin tarjeta, el de su medio en 1 pago.
+
+  En los dos últimos casos, solo si hay un único %: con dos posibles no se sabe cuál era, y no se
+  estima.
+  - Va en un renglón aparte: «− Comisiones estimadas de cobros viejos (con el % de hoy)».
+  - Un aviso dice cuántos se estimaron, y otro cuántos no tienen con qué.
+  - Un cobro que guardó su % usa el suyo, aunque hoy el plan tenga otro.
+
+Probado:
+- `src/lib/renglonesDelResultado.test.ts` (6 pruebas):
+  - partiendo de las ventas, los renglones visibles suman el subtotal y el resultado, en cada mes
+    y en el año;
+  - el resultado de cada mes en Por año es el de Por mes;
+  - lo que no resta no se ve;
+  - la estimación por plan, por tarjeta y por medio, y los casos en que no se estima.
+
+  Se rompió de 9 maneras a propósito y las 9 se pusieron en rojo.
+- En el navegador, `pruebas/e2e/resultado-del-mes.cjs`:
+  - un cobro viejo estimado con el % de hoy de su plan, y uno sin con qué;
+  - Por año con los mismos renglones que Por mes;
+  - el resultado de diciembre igual en la tabla del año.
 
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
