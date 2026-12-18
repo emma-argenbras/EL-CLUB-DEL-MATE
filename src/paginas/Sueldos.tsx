@@ -6,15 +6,19 @@ import NombreDeCuenta from '../componentes/NombreDeCuenta'
 import { esVariablePorDefecto } from '../lib/borrarGasto'
 import { fechaLinda, hoyISO, leerNumero, mesActualISO, mesLindo, plata } from '../lib/formato'
 import {
+  acordadoAHoy,
   acuerdoEnPalabras,
   apodoPosible,
   apodosLimpios,
   comoSeCalcula,
   conAcuerdo,
+  deudaAHoy,
   duenosParaRetiro,
   estadoDelSaldo,
   inicioDelAcuerdo,
   mesDelPago,
+  mesQueNombra,
+  motivoDelMesDelPago,
   parecenRetiro,
   parecenSueldo,
   personasParaSueldo,
@@ -32,9 +36,10 @@ import {
   type RenglonSueldo,
 } from '../lib/sueldos'
 import { nubeConfigurada } from '../sync/config'
-import { ETIQUETA_ROL, puedeDefinirSueldos, puedeTocarUsuarioConRol, tieneMiSueldo } from '../sync/permisos'
+import { ETIQUETA_ROL, estaAlMando, puedeDefinirSueldos, puedeTocarUsuarioConRol, soloMira, tieneMiSueldo } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import CampoPlata from '../componentes/CampoPlata'
+import DeudaAHoy from '../componentes/DeudaAHoy'
 
 export const MOTIVO_SUELDOS = 'Ordenado desde Sueldos'
 
@@ -110,6 +115,18 @@ export default function Sueldos() {
     () => (seIntentoLeer && pagos ? resumenDeSueldos(personas, fichas ?? [], pagos, mes) : null),
     [seIntentoLeer, personas, fichas, pagos, mes],
   )
+  // Lo que se le debe a cada una a hoy, de todos los meses (COD-056).
+  const deudas = useMemo(() => {
+    if (!fichas || !resumen || !pagos) return []
+    const hoy = hoyISO()
+    return resumen.renglones
+      .map((r) => {
+        const ficha = fichas.find((f) => f.id === r.persona.id)
+        const deuda = ficha ? deudaAHoy(ficha.acuerdos, pagos.filter((m) => m.persona === r.persona.id), hoy) : null
+        return deuda ? { persona: r.persona, deuda } : null
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
+  }, [fichas, resumen, pagos])
   const retiros = useMemo(() => resumenDeRetiros(personas, delMes ?? [], mes), [personas, delMes, mes])
   const sueldosSugeridos = useMemo(() => parecenSueldo(delMes ?? [], personas, mes), [delMes, personas, mes])
   const retirosSugeridos = useMemo(() => parecenRetiro(delMes ?? [], personas, mes), [delMes, personas, mes])
@@ -156,10 +173,10 @@ export default function Sueldos() {
   }
 
   /** Un cambio sobre UN gasto, que queda en el historial con su motivo. */
-  async function tocarPago(m: Pick<Movimiento, 'id'>, cambios: Partial<Movimiento>, queSeHizo: string) {
+  async function tocarPago(m: Pick<Movimiento, 'id'>, cambios: Partial<Movimiento>, queSeHizo: string, motivo = MOTIVO_SUELDOS) {
     setError(null)
     setApodoOfrecido(null)
-    await conMotivo(MOTIVO_SUELDOS, () => db.movimientos.update(m.id, cambios))
+    await conMotivo(motivo, () => db.movimientos.update(m.id, cambios))
     setAviso(queSeHizo)
   }
 
@@ -267,6 +284,19 @@ export default function Sueldos() {
         <p className="vacio">Leyendo los sueldos del servidor…</p>
       ) : (
         <>
+          {deudas.length > 0 && (
+            <section className="tarjeta" aria-label="Lo que se debe a hoy">
+              <p className="tarjeta-titulo">Lo que se debe a hoy</p>
+              {deudas.map((d) => (
+                <DeudaAHoy key={d.persona.id} deuda={d.deuda} nombre={d.persona.nombre} />
+              ))}
+              <p className="silencio" style={{ marginBottom: 0 }}>
+                De todos los meses desde su primer acuerdo: lo que corresponde hasta hoy (los sábados que ya pasaron,
+                o el mes entero si cobra por mes), menos lo pagado. Un mes que cobró de más descuenta de otro.
+              </p>
+            </section>
+          )}
+
           <section className="tarjeta" aria-label="Total del mes">
             <p className="tarjeta-titulo">Sueldos de {mesLindo(mes)}</p>
             <div className="fila">
@@ -311,13 +341,15 @@ export default function Sueldos() {
               onQuitar={(m) =>
                 void tocarPago(m, { persona: null }, `El pago de ${plata(m.monto)} quedó sin asignar.`)
               }
-              onMoverDeMes={(m, nuevo) =>
+              onMoverDeMes={(m, nuevo, motivo) =>
                 void tocarPago(
                   m,
                   { periodoSueldo: nuevo === m.fecha.slice(0, 7) ? null : nuevo },
                   `El pago de ${plata(m.monto)} ahora cuenta como sueldo de ${mesLindo(nuevo)}.`,
+                  motivo,
                 )
               }
+              puedeCorregir={estaAlMando(sesion.perfil) && !soloMira(sesion.perfil)}
             />
           ))}
 
@@ -604,6 +636,7 @@ function TarjetaPersona({
   onGuardar,
   onQuitar,
   onMoverDeMes,
+  puedeCorregir = false,
 }: {
   renglon: RenglonSueldo
   mes: string
@@ -616,10 +649,14 @@ function TarjetaPersona({
   onEditar: (abrir: boolean) => void
   onGuardar: (monto: number, desde: string, cada: CadaCuanto) => void
   onQuitar: (m: Gasto) => void
-  onMoverDeMes: (m: Gasto, mes: string) => void
+  onMoverDeMes: (m: Gasto, mes: string, motivo?: string) => void
+  /** «¿Es de noviembre?»: solo quien está al mando (COD-056). */
+  puedeCorregir?: boolean
 }) {
   const { persona, acordado, detalle, pagado, pagos } = renglon
   const estado = estadoDelSaldo(renglon)
+  // En el mes en curso, lo que falta se parte en «a hoy» y «de los sábados que vienen» (COD-056).
+  const partido = mes === mesActualISO() && ficha && acordado !== null ? acordadoAHoy(ficha.acuerdos, mes, hoyISO()) : null
   const cuenta = comoSeCalcula(detalle, hoyISO())
   const [cada, setCada] = useState<CadaCuanto>('semana')
   const [monto, setMonto] = useState('')
@@ -687,6 +724,16 @@ function TarjetaPersona({
           <span className="fila-etiqueta">{estado.etiqueta}</span>
           <span className="fila-valor">{estado.monto === null ? '—' : plata(estado.monto)}</span>
         </div>
+      )}
+      {seLeyo && partido && partido.quedan > 0 && (
+        <p className="item-sub" aria-label={`Falta pagar de ${persona.nombre}, partido`} style={{ margin: '2px 0 6px' }}>
+          {partido.aHoy - pagado > 0
+            ? `A hoy: ${plata(partido.aHoy - pagado)}`
+            : partido.aHoy - pagado < 0
+              ? `A hoy cobró de más ${plata(pagado - partido.aHoy)}`
+              : 'A hoy, al día'}{' '}
+          · de los sábados que vienen: {plata(partido.quedan)}
+        </p>
       )}
 
       {editando && puedeDefinir ? (
@@ -772,6 +819,29 @@ function TarjetaPersona({
                       style={{ padding: '2px 6px', fontSize: '0.78rem', width: 'auto' }}
                     />
                   </label>
+                  {/* La descripción nombra otro mes: un toque lo pasa, nada automático (COD-056). */}
+                  {(() => {
+                    const nombrado = puedeCorregir ? mesQueNombra(m) : null
+                    if (!nombrado) return null
+                    const nombreDelMes = mesLindo(nombrado).split(' ')[0].toLowerCase()
+                    return (
+                      <button
+                        className="boton-chico"
+                        style={{ marginLeft: 6 }}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `«${m.concepto}» es del ${fechaLinda(m.fecha)} y hoy cuenta para ${mesLindo(mesDelPago(m))}. ¿Es de ${mesLindo(nombrado)}?\n\nPasa a contar para ese mes, y queda en el historial con el motivo «${motivoDelMesDelPago(nombrado)}».`,
+                            )
+                          ) {
+                            onMoverDeMes(m, nombrado, motivoDelMesDelPago(nombrado))
+                          }
+                        }}
+                      >
+                        ¿Es de {nombreDelMes}?
+                      </button>
+                    )
+                  })()}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
