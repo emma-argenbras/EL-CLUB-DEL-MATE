@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento } from '../db/db'
 import NombreDeCuenta from '../componentes/NombreDeCuenta'
 import { fechaLinda, hoyISO, mesActualISO, mesLindo, plata } from '../lib/formato'
-import { comoSeCalcula, estadoDeMiSaldo, miSueldoDelMes, type FichaSueldo } from '../lib/sueldos'
+import { acordadoAHoy, comoSeCalcula, deudaAHoy, estadoDeMiSaldo, miSueldoDelMes, type FichaSueldo } from '../lib/sueldos'
+import DeudaAHoy from '../componentes/DeudaAHoy'
 import { nubeConfigurada } from '../sync/config'
 import { useSesion } from '../sync/useSesion'
 
@@ -74,6 +75,9 @@ export default function MiSueldo() {
   }
 
   const estado = mio ? estadoDeMiSaldo(mio) : null
+  // Lo que le deben a hoy, de todos los meses, y el mes en curso partido (COD-056).
+  const deuda = leida && ficha && pagos ? deudaAHoy(ficha.acuerdos, pagos, hoyISO()) : null
+  const partido = leida && ficha && mio && mes === mesActualISO() && mio.acordado !== null ? acordadoAHoy(ficha.acuerdos, mes, hoyISO()) : null
   const cuenta = mio && leida ? comoSeCalcula(mio.detalle, hoyISO()) : null
 
   return (
@@ -107,6 +111,15 @@ export default function MiSueldo() {
         </div>
       )}
 
+      {deuda && (
+        <section className="tarjeta" aria-label="Lo que te deben a hoy">
+          <DeudaAHoy deuda={deuda} paraMi />
+          <p className="silencio" style={{ marginBottom: 0 }}>
+            De todos los meses desde que tenés un sueldo cargado: lo que te corresponde hasta hoy, menos lo que cobraste.
+          </p>
+        </section>
+      )}
+
       {!mio || !estado || (!leida && !noSePudoLeer) ? (
         <p className="vacio">Leyendo tu sueldo…</p>
       ) : (
@@ -137,6 +150,16 @@ export default function MiSueldo() {
               <span className="fila-etiqueta">{estado.etiqueta}</span>
               <span className="fila-valor">{estado.monto === null ? '—' : plata(estado.monto)}</span>
             </div>
+          )}
+          {partido && partido.quedan > 0 && (
+            <p className="item-sub" style={{ margin: '2px 0 6px' }}>
+              {partido.aHoy - mio.pagado > 0
+                ? `A hoy: ${plata(partido.aHoy - mio.pagado)}`
+                : partido.aHoy - mio.pagado < 0
+                  ? `A hoy cobraste de más ${plata(mio.pagado - partido.aHoy)}`
+                  : 'A hoy, al día'}{' '}
+              · de los sábados que vienen: {plata(partido.quedan)}
+            </p>
           )}
           {leida && mio.acordado === null && (
             <p className="silencio" style={{ marginBottom: 0 }}>

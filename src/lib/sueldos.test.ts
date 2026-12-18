@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  acordadoAHoy,
   acordadoEnElMes,
   acuerdoEnPalabras,
   apodoPosible,
@@ -8,6 +9,7 @@ import {
   comoFigura,
   comoSeCalcula,
   conAcuerdo,
+  deudaAHoy,
   diaLindo,
   duenoSinCuenta,
   duenosParaRetiro,
@@ -18,6 +20,7 @@ import {
   estadoDelSaldo,
   fichaDesdeDatos,
   mesDelPago,
+  mesQueNombra,
   miSueldoDelMes,
   parecenRetiro,
   parecenSueldo,
@@ -980,5 +983,70 @@ describe('DUEÑOS SIN CUENTA: para anotarles los retiros, sin darles acceso (19/
     expect(texto).toContain('¿Agregar a Sebastián a los dueños, sin cuenta?')
     expect(texto).toContain('No va a tener mail ni clave: no puede entrar a la app.')
     expect(texto).toContain('Retiros de los dueños')
+  })
+})
+
+describe('lo que se le debe a cada una a hoy (18/12, COD-056)', () => {
+  // Montos inventados. Diciembre de 2026 tiene sábados 5, 12, 19 y 26.
+  const semanal = [porSemana('2026-10-01', 100)]
+
+  it('en el mes en curso, a hoy son los sábados que ya pasaron; el de hoy cuenta', () => {
+    expect(acordadoAHoy(semanal, '2026-12', '2026-12-17')).toEqual({ aHoy: 200, quedan: 200 })
+    expect(acordadoAHoy(semanal, '2026-12', '2026-12-19')).toEqual({ aHoy: 300, quedan: 100 })
+    expect(acordadoAHoy(semanal, '2026-12', '2026-12-04')).toEqual({ aHoy: 0, quedan: 400 })
+    // Por mes, el mes entero: es lo que se le debe ese mes.
+    expect(acordadoAHoy([acuerdo('2026-10', 1000)], '2026-12', '2026-12-17')).toEqual({ aHoy: 1000, quedan: 0 })
+    expect(acordadoAHoy([], '2026-12', '2026-12-17')).toBeNull()
+  })
+
+  it('suma lo que falta de los meses anteriores y lo de este a hoy, menos lo pagado', () => {
+    // Octubre: 5 sábados (500), pagó 500. Noviembre: 4 (400), pagó 300. Diciembre a hoy: 200, pagó 50.
+    const pagos = [
+      pago('2026-10-31', 500),
+      pago('2026-11-28', 300),
+      pago('2026-12-05', 50),
+    ]
+    const d = deudaAHoy(semanal, pagos, '2026-12-17')!
+    expect(d.total).toBe(100 + 150)
+    expect(d.meses).toEqual([
+      { mes: '2026-11', saldo: 100 },
+      { mes: '2026-12', saldo: 150 },
+    ])
+    expect(d.quedanEsteMes).toBe(200)
+  })
+
+  it('un pago con otro mes cuenta para ese; lo que cobró de más un mes descuenta de otro', () => {
+    const pagos = [
+      pago('2026-10-31', 500),
+      // El saldo de noviembre, pagado en diciembre y marcado.
+      pago('2026-12-03', 400, { periodoSueldo: '2026-11' }),
+      pago('2026-12-05', 300),
+    ]
+    const d = deudaAHoy(semanal, pagos, '2026-12-17')!
+    expect(d.meses).toEqual([{ mes: '2026-12', saldo: -100 }])
+    expect(d.total).toBe(-100)
+  })
+
+  it('desde el primer acuerdo: lo de antes, y lo que todavía no llegó, no entra', () => {
+    const pagos = [pago('2026-09-30', 9999), pago('2027-01-05', 9999), pago('2026-12-12', 400)]
+    const d = deudaAHoy([porSemana('2026-12-01', 100)], pagos, '2026-12-17')!
+    expect(d.total).toBe(200 - 400)
+    expect(d.meses.map((m) => m.mes)).toEqual(['2026-12'])
+    expect(deudaAHoy([], pagos, '2026-12-17')).toBeNull()
+    expect(deudaAHoy([porSemana('2027-01-01', 100)], pagos, '2026-12-17')).toBeNull()
+  })
+
+  it('«¿Es de noviembre?»: el mes que nombra la descripción, si es otro', () => {
+    expect(mesQueNombra({ concepto: 'EXTRACCION SALDO SUELDO SANDRA NOVIEMBRE', fecha: '2026-12-14', periodoSueldo: null })).toBe('2026-11')
+    // Ya marcado para ese mes: nada que ofrecer.
+    expect(mesQueNombra({ concepto: 'SALDO NOVIEMBRE', fecha: '2026-12-14', periodoSueldo: '2026-11' })).toBeNull()
+    // El mismo mes de la fecha: nada.
+    expect(mesQueNombra({ concepto: 'SUELDO DICIEMBRE', fecha: '2026-12-14', periodoSueldo: null })).toBeNull()
+    // Un diciembre pagado en enero es del año anterior.
+    expect(mesQueNombra({ concepto: 'saldo diciembre', fecha: '2027-01-05', periodoSueldo: null })).toBe('2026-12')
+    // Setiembre también; dos meses o ninguno, no se sabe.
+    expect(mesQueNombra({ concepto: 'resto setiembre', fecha: '2026-10-02', periodoSueldo: null })).toBe('2026-09')
+    expect(mesQueNombra({ concepto: 'octubre y noviembre', fecha: '2026-12-02', periodoSueldo: null })).toBeNull()
+    expect(mesQueNombra({ concepto: 'SEMANA GABI', fecha: '2026-12-02', periodoSueldo: null })).toBeNull()
   })
 })

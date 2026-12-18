@@ -818,3 +818,110 @@ export function estadoDeMiSaldo(r: Pick<MiSueldo, 'acordado' | 'saldo'>): {
   if (r.saldo < 0) return { etiqueta: 'Cobraste de más', monto: -r.saldo }
   return { etiqueta: 'Estás al día', monto: 0 }
 }
+
+// ---------------------------------------------------------------------
+// Lo que se le debe a cada una A HOY (18/12, COD-056)
+// ---------------------------------------------------------------------
+
+/** Lo de un mes hasta un día: lo que ya corresponde y lo que todavía no. */
+export interface ElMesAHoy {
+  /** Lo que ya corresponde a ese día: los sábados que pasaron (o el mes entero, si cobra por mes). */
+  aHoy: number
+  /** Lo de los sábados que todavía no llegaron. */
+  quedan: number
+}
+
+/**
+ * Lo que corresponde de un mes hasta `hoy`. Por semana, los sábados que ya
+ * pasaron (el de hoy cuenta); los que vienen, aparte. Por mes, el mes
+ * entero: es lo que se le debe en ese mes. null si no hay nada acordado.
+ */
+export function acordadoAHoy(acuerdos: AcuerdoSueldo[], mes: string, hoy: string): ElMesAHoy | null {
+  const detalle = acordadoEnElMes(acuerdos, mes)
+  if (!detalle) return null
+  if (detalle.cada === 'mes') return { aHoy: detalle.monto, quedan: 0 }
+  let aHoy = 0
+  let quedan = 0
+  for (const t of detalle.tramos) {
+    for (const sabado of t.sabados) {
+      if (sabado <= hoy) aHoy += t.monto
+      else quedan += t.monto
+    }
+  }
+  return { aHoy, quedan }
+}
+
+export interface DeudaDelMes {
+  mes: string
+  /** Lo que corresponde a hoy, menos lo pagado de ese mes: positivo se le debe, negativo cobró de más. */
+  saldo: number
+}
+
+export interface DeudaAHoy {
+  /** Lo que se le debe hoy: lo que falta de los meses anteriores y lo del mes en curso hasta el último sábado que pasó. */
+  total: number
+  /** El detalle, solo los meses que no están al día. */
+  meses: DeudaDelMes[]
+  /** Lo de los sábados de este mes que todavía no llegaron (no entra en el total). */
+  quedanEsteMes: number
+}
+
+function mesSiguiente(mes: string): string {
+  const [a, m] = mes.split('-').map(Number)
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
+}
+
+/**
+ * Lo que se le debe a una persona a hoy (COD-056): desde el mes de su
+ * primer acuerdo hasta este, lo que ya corresponde menos lo pagado de cada
+ * mes. Un mes que cobró de más descuenta de otro (fue un adelanto). Los
+ * pagos de antes del primer acuerdo, y los de meses que todavía no
+ * llegaron, no entran. null si no tiene nada acordado.
+ */
+export function deudaAHoy(acuerdos: AcuerdoSueldo[], pagos: Gasto[], hoy: string): DeudaAHoy | null {
+  if (acuerdos.length === 0) return null
+  const desde = acuerdos.map((a) => inicioDelAcuerdo(a).slice(0, 7)).sort()[0]
+  const hasta = hoy.slice(0, 7)
+  if (desde > hasta) return null
+  const pagadoEn = new Map<string, number>()
+  for (const p of pagos) {
+    if (!esPagoDeSueldo(p)) continue
+    const mes = mesDelPago(p)
+    pagadoEn.set(mes, (pagadoEn.get(mes) ?? 0) + p.monto)
+  }
+  const meses: DeudaDelMes[] = []
+  let total = 0
+  let quedanEsteMes = 0
+  for (let mes = desde; mes <= hasta; mes = mesSiguiente(mes)) {
+    const elMes = acordadoAHoy(acuerdos, mes, hoy)
+    const saldo = (elMes?.aHoy ?? 0) - (pagadoEn.get(mes) ?? 0)
+    if (mes === hasta) quedanEsteMes = elMes?.quedan ?? 0
+    total += saldo
+    if (saldo !== 0) meses.push({ mes, saldo })
+  }
+  return { total, meses, quedanEsteMes }
+}
+
+const MESES_EN_PALABRAS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/**
+ * El mes que nombra la descripción de un pago, si es otro que el que hoy
+ * le toca (COD-056): «SALDO SUELDO SANDRA NOVIEMBRE» del 14/12 cuenta para
+ * diciembre, y seguramente es de noviembre. El año: el de esa fecha, o el
+ * anterior si el mes nombrado es más adelante (un «diciembre» pagado en
+ * enero). null si no nombra ningún mes, nombra dos, o ya es el suyo.
+ */
+export function mesQueNombra(m: Pick<Movimiento, 'concepto' | 'fecha' | 'periodoSueldo'>): string | null {
+  const palabras = enPalabras(m.concepto ?? '').map((p) => (p === 'setiembre' ? 'septiembre' : p))
+  const nombrados = [...new Set(palabras.filter((p) => MESES_EN_PALABRAS.includes(p)))]
+  if (nombrados.length !== 1) return null
+  const numero = MESES_EN_PALABRAS.indexOf(nombrados[0]) + 1
+  const [anio, mesDeLaFecha] = m.fecha.slice(0, 7).split('-').map(Number)
+  const mes = `${numero > mesDeLaFecha ? anio - 1 : anio}-${String(numero).padStart(2, '0')}`
+  return mes === mesDelPago(m) ? null : mes
+}
+
+/** Lo que queda en el historial al pasar un pago al mes que nombra. */
+export function motivoDelMesDelPago(mes: string): string {
+  return `El pago nombra ${mesLindo(mes)}: corresponde a ese mes`
+}

@@ -4417,6 +4417,45 @@ Probado:
     de $ …»), en el filtro (solo ese) y con BAJO COSTO;
   - la ficha muestra el margen real en negativo, monto y % de la misma cuenta.
 
+## Lo que se le debe a cada una a hoy (18/12)
+
+Pedido COD-056. En Sueldos se veía mes por mes, y para saber cuánto se le debía a alguien había que
+recorrer los meses y sumar a mano. Además, en el mes en curso «Falta pagar» mezclaba los sábados
+que ya pasaron con los que todavía no llegaron.
+
+- **«Lo que se debe a hoy»**, arriba de todo en Gastos → «Ver sueldos»: por persona, lo que se le
+  debe sumando todos los meses desde su primer acuerdo, y del mes en curso solo los sábados que ya
+  pasaron (el de hoy cuenta). Si cobró de más, lo dice. «Mes por mes» muestra de qué mes sale cada
+  parte («noviembre $ … · diciembre a hoy $ …») y abajo, aparte, lo de los sábados que vienen.
+  - `acordadoAHoy` y `deudaAHoy` (`src/lib/sueldos.ts`). Por mes, el mes entero ya corresponde.
+    Los pagos cuentan por el mes al que corresponden (`mesDelPago`): un pago anterior al primer
+    acuerdo, o de un mes que todavía no llegó, no entra.
+  - El componente `DeudaAHoy` (`src/componentes/DeudaAHoy.tsx`) lo usan Sueldos y Mi sueldo.
+- **En la tarjeta de cada persona**, mientras el mes no termina, lo que falta pagar se parte en «A
+  hoy» y «de los sábados que vienen».
+- **«¿Es de noviembre?»**: en un pago cuya descripción nombra otro mes («adelanto noviembre») y que
+  cuenta para el mes de su fecha. Al confirmar, pasa a contar para ese mes, igual que «Corresponde
+  a», con el motivo «El pago nombra noviembre 2026: corresponde a ese mes» en el historial. Toca un
+  solo gasto. Lo ven quienes están al mando; quien solo mira, no. `mesQueNombra` reconoce un solo
+  nombre de mes (también «setiembre»): si el mes nombrado viene después del de la fecha, es del
+  año anterior.
+- **«Mi sueldo»** muestra lo mismo para la persona: «A hoy te deben $ …», el mes por mes y, en el
+  mes en curso, «a hoy» y «de los sábados que vienen».
+
+No cambia datos ni reglas: es pantalla y cálculo, con lo que ya se leía.
+
+Probado:
+- 5 pruebas nuevas en `src/lib/sueldos.test.ts`: el sábado de hoy cuenta, la suma de los meses
+  menos lo pagado, un pago de otro mes y lo cobrado de más, lo de antes del primer acuerdo y lo que
+  todavía no llegó, y el mes que nombra la descripción. Se rompió de 8 maneras a propósito y las 8
+  se pusieron en rojo.
+- En el navegador, `pruebas/e2e/deuda-sueldos.cjs`, con una persona por semana y otra por mes:
+  - lo que se le debe a cada una, con el mes por mes y lo de los sábados que vienen;
+  - la tarjeta con «A hoy · de los sábados que vienen»;
+  - «¿Es de noviembre?»: el pago pasa a noviembre en el servidor, con el motivo en el historial, y
+    el mes por mes cambia;
+  - «Mi sueldo» de la empleada con «A hoy te deben».
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -5605,6 +5644,10 @@ sigue.
 - [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
       Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
       se cargue, la Caja cobra como siempre.
+- [ ] **Mirar los «¿Es de …?» de los pagos de sueldo** (COD-056): quien está al mando, en Gastos
+      → «Ver sueldos», confirma en cada pago que la app pregunta si el adelanto es del mes que
+      nombra. Hasta entonces, el mes por mes de «Lo que se debe a hoy» lo muestra en el mes de la
+      fecha (el total es el mismo).
 - [ ] **Decidir si el % de un cobro necesita un motivo** (COD-051): hoy quien cobra lo baja sin
       decir por qué, y queda el % en cada venta. Si Emmanuel quiere el motivo, o un aviso en el
       cierre con los cobros con otro %, es un cambio chico.
