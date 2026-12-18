@@ -732,6 +732,13 @@ export interface Movimiento {
    * sueldo de noviembre. Para el resultado del mes sigue contando la fecha.
    */
   periodoSueldo?: string | null
+  /**
+   * En un pago de sueldo: qué es (18/12, COD-061). Sin nada, sueldo: es lo
+   * que era todo lo cargado antes. El aguinaldo y los otros extras no
+   * cuentan contra lo acordado; el adelanto sí (es sueldo cobrado antes).
+   * Ver lib/sueldos.ts.
+   */
+  tipoSueldo?: 'sueldo' | 'adelanto' | 'aguinaldo' | 'extra' | null
   concepto: string
   monto: number
   categoria: CategoriaGasto | null
@@ -1350,6 +1357,8 @@ class BaseECDM extends Dexie {
         // De quien es un pago de sueldo y a que mes corresponde (19/11).
         'persona',
         'periodoSueldo',
+        // Qué es un pago de sueldo: sueldo, adelanto, aguinaldo u otro extra (18/12, COD-061).
+        'tipoSueldo',
         // A qué turno va: que un pase de ventas y egresos se pueda deshacer (17/12, COD-052).
         'jornadaId',
       ],

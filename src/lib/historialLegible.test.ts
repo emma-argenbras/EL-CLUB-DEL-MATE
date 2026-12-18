@@ -20,6 +20,9 @@ describe('el historial en palabras', () => {
     expect(comoSeLee('uid-gabi', 'persona', nombres)).toBe('Gabriela')
     expect(comoSeLee('uid-otro', 'persona', nombres)).toBe('uid-otro')
     expect(comoSeLee('uid-gabi', 'persona')).toBe('uid-gabi')
+    // Qué es un pago de sueldo (COD-061): sin nada, sueldo.
+    expect(comoSeLee('aguinaldo', 'tipoSueldo')).toBe('Aguinaldo')
+    expect(comoSeLee(null, 'tipoSueldo')).toBe('Sueldo')
     expect(comoSeLee(null, 'persona', nombres)).toBe('—')
     expect(comoSeLee('2026-11', 'periodoSueldo')).toBe('noviembre 2026')
     expect(etiquetaCampo('persona')).toBe('de quién es')

@@ -1,5 +1,6 @@
 import type { EntradaHistorial } from '../db/db'
 import { mesLindo, plata } from './formato'
+import { nombreDelTipoDePago } from './sueldos'
 
 /*
  * Como se lee el historial en pantalla. Lo usan la pantalla del historial y
@@ -38,6 +39,7 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
   tipo: 'tipo',
   persona: 'de quién es',
   periodoSueldo: 'mes al que corresponde',
+  tipoSueldo: 'qué es',
   pagos: 'cómo se cobró',
   precioLiquidacion: 'precio de liquidación',
   liquidacionHasta: 'liquidación hasta',
@@ -70,6 +72,8 @@ export function comoSeLee(
   /** Los nombres del equipo por id, para leer de quien es un pago de sueldo. */
   nombres?: ReadonlyMap<string, string>,
 ): string {
+  // Sin nada, un pago de sueldo es sueldo (COD-061).
+  if (campo === 'tipoSueldo') return nombreDelTipoDePago(typeof valor === 'string' ? valor : null)
   if (valor === null || valor === undefined || valor === '') return '—'
   if (campo === 'persona' && typeof valor === 'string') return nombres?.get(valor) ?? valor
   if (campo === 'periodoSueldo' && typeof valor === 'string') return mesLindo(valor)
