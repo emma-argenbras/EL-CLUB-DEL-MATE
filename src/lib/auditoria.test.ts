@@ -196,6 +196,14 @@ describe('auditar: productos', () => {
     expect(hallazgos[0].id).toBe('productos-bajo-costo')
   })
 
+  it('vender por debajo del costo cuenta la bolsa, y lo dice (COD-059)', () => {
+    const barato = producto({ precioCompra: 250, precioVenta: 500 })
+    expect(buscar(auditar(datos({ productos: [barato] })), 'productos-bajo-costo')).toBeUndefined()
+    const h = buscar(auditar(datos({ productos: [barato], bolsa: 300 })), 'productos-bajo-costo')
+    expect(h?.monto).toBe(50)
+    expect(h?.detalle).toMatch(/contando la bolsa de regalo de \$\s300/)
+  })
+
   it('avisa de los productos agotados', () => {
     const h = buscar(auditar(datos({ productos: [producto({ stock: 0 })] })), 'productos-sin-stock')
     expect(h?.cantidad).toBe(1)

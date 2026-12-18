@@ -756,8 +756,8 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Qué significa "BAJO COSTO" en rojo al lado de un producto?',
     respuesta:
-      'Que el precio de venta es igual o menor que el precio de compra: cada vez que se vende ese producto, el local pierde plata. Casi siempre pasa porque el proveedor aumentó y el precio de venta quedó sin actualizar.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en el mate 🧉 de arriba y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
-    palabrasClave: ['bajo costo', 'perdida', 'pierdo plata', 'margen negativo', 'vender a perdida'],
+      'Que el precio de venta es igual o menor que el precio de compra más la bolsa de regalo que lleva cada artículo: cada vez que se vende ese producto, el local pierde plata. Pasa cuando el proveedor aumentó y el precio de venta quedó sin actualizar, o con productos baratos (vasos, pines, imanes) en los que la bolsa se come el margen. El aviso dice con qué bolsa se cuenta, y la ficha muestra el «Margen real» con la bolsa, en pesos y en %, de la misma cuenta.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en el mate 🧉 de arriba y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
+    palabrasClave: ['bajo costo', 'perdida', 'pierdo plata', 'margen negativo', 'vender a perdida', 'bolsa', 'productos baratos', 'margen real'],
   },
   {
     id: 'avisos-de-productos',
