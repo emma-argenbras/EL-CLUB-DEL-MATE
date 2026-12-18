@@ -14,8 +14,15 @@ export type NombreIcono =
   | 'midia'
   | 'efectivo'
   | 'tarjeta'
+  | 'asistente'
 
 const TRAZOS: Record<NombreIcono, JSX.Element> = {
+  asistente: (
+    <>
+      <path d="M4 5h16v11H9l-5 4z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
   panel: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />
