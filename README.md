@@ -4087,7 +4087,8 @@ conexión, pierden un descuento: gana el último que sube. Propuesta, en dos pas
    con pruebas de dos aparatos y de uno sin conexión.
 
 Hoy el stock casi no se usa: 199 cambios en todo el historial. No es urgente, pero conviene hacerlo
-antes de que se cuente en serio.
+antes de que se cuente en serio. (Hecho el 18/12, COD-054: ver «El stock como diferencia entre
+aparatos».)
 
 ## Qué puede escribir cada rol: la pantalla y las reglas (17/12, propuesta)
 
@@ -4296,6 +4297,57 @@ Probado:
   - el desglose sin PROVEEDORES ni RETIRO SOCIOS;
   - Gastos con los dos aparte;
   - Ajustes con la casilla del impuesto marcada en el banco.
+
+## El stock como diferencia entre aparatos (18/12)
+
+Pedido COD-054, con el OK de Emmanuel del 17/12 en el Cowork. Es la propuesta de COD-049 punto 2
+(ver «El arranque, medido, y el stock entre aparatos»), en sus dos pasos. Toca la sincronización,
+pero no las reglas, ni los roles, ni nada de lo ya cargado.
+
+- **`moverStock(codigo, diferencia)`** (`src/db/db.ts`): lee el stock de la base en el momento,
+  adentro de la transacción, y no el que tenía el producto cuando se eligió en la pantalla. Lo
+  usan todos los que mueven el stock:
+  - la venta suelta del celular (paso 1: antes partía del stock del producto elegido);
+  - el ticket y el cambio de producto;
+  - borrar una venta;
+  - el ingreso de mercadería y su corrección;
+  - asignar una venta sin código;
+  - borrar una compra.
+
+  Un producto sin stock (null) no se toca.
+- **La diferencia viaja como diferencia** (paso 2):
+  - `moverStock` la anota en la transacción, y el gancho de la base se la pasa al motor junto con
+    el cambio (`ExtraDelCambio`).
+  - `pushCambio` manda `stock: increment(diferencia)`, y Firestore la suma en el servidor aunque
+    lleguen desordenadas o tarde. Con la caché persistente, las de un aparato sin conexión
+    esperan ahí hasta que vuelve.
+  - Va en su propia escritura y con `merge: true`. Con `mergeFields`, un campo de la máscara que
+    lleva `increment()` se borra antes de sumarle: el stock quedaba en la diferencia sola. Lo
+    encontró la prueba de dos aparatos.
+- **Lo que se escribe a mano** (el stock contado en Productos) y unir productos siguen yendo como
+  número. Lo que vuelve del servidor pisa el número del aparato, como siempre.
+- **El historial no cambia:** se arma en el aparato con el antes y el después de cada uno.
+- **La subida inicial y la revisión** no pisan el stock: solo suben lo que el servidor no tiene, y
+  un producto que ya está no se vuelve a mandar.
+- **Una diferencia rechazada** no se reintenta como número final.
+
+Probado:
+- `src/db/moverStock.test.ts` (4 pruebas):
+  - lee de la base y no de una copia vieja;
+  - sin stock no toca;
+  - a mano va como número;
+  - el ticket y borrar una venta van como diferencia;
+  - lo que baja del servidor no viaja de vuelta;
+  - una diferencia no se le pega a la escritura que sigue en la misma transacción.
+
+  Se rompió de 6 maneras a propósito, y las 6 se pusieron en rojo. Las pruebas de siempre de
+  ticket, cambio, ingreso y su corrección, borrar venta y asignar venta siguen igual.
+- En el navegador, contra los emuladores, `pruebas/e2e/stock-dos-aparatos.cjs`:
+  - un celular sin conexión vende 1 y otro vende 2: el servidor queda en 8;
+  - cuando el primero vuelve, queda en 7 y los dos aparatos ven 7;
+  - vendiendo los dos a la vez, baja 2.
+- Con el motor mandando el número como antes, la misma prueba da 9 al volver, y 8 en vez de 5:
+  se pierden ventas.
 
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 

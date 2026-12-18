@@ -16,6 +16,7 @@ import {
   documentId,
   getDocs,
   getDocsFromServer,
+  increment,
   onSnapshot,
   query,
   runTransaction,
@@ -40,6 +41,7 @@ import {
   leerAjuste,
   nuevoId,
   type AccionCambio,
+  type ExtraDelCambio,
   type NombreTabla,
   type Rol,
   type SeccionId,
@@ -252,7 +254,7 @@ async function soloMiraSegunElServidor(uid: string): Promise<boolean> {
   }
 }
 
-function pushCambio(tabla: NombreTabla, accion: AccionCambio, clave: string, doc_: unknown) {
+function pushCambio(tabla: NombreTabla, accion: AccionCambio, clave: string, doc_: unknown, extra?: ExtraDelCambio) {
   const auth = obtenerAuth()
   if (!auth.currentUser) return
   if (estaSesionSoloMira()) return
@@ -281,6 +283,28 @@ function pushCambio(tabla: NombreTabla, accion: AccionCambio, clave: string, doc
     // viejo en vez de reemplazarlo; con mergeFields cada campo nombrado
     // se reemplaza entero.
     const datos = limpiar(doc_ as Record<string, unknown>)
+    // El stock movido por una venta, un cambio o un ingreso va como
+    // diferencia (18/12, COD-054): el servidor la suma a lo que tenga, así
+    // dos aparatos que venden lo mismo, o uno que estuvo sin conexión, no
+    // se pisan. Lo que vuelve del servidor pisa el número de acá, como
+    // siempre. El stock escrito a mano sigue yendo como número.
+    //
+    // Va en su propia escritura y con merge: con mergeFields, un campo
+    // nombrado en la máscara que lleva increment() se borra antes de
+    // sumarle, y el stock quedaba en la diferencia sola (−1 en vez de 9).
+    if (tabla === 'productos' && extra?.stockDiferencia !== undefined && 'stock' in datos) {
+      const { stock: _numero, ...resto } = datos
+      if (Object.keys(resto).length > 0) {
+        setDoc(referencia, resto, { mergeFields: Object.keys(resto) }).catch((e) =>
+          avisarRechazo(tabla, clave, e, { accion, referencia, enviado: resto }),
+        )
+      }
+      const diferencia = { stock: increment(extra.stockDiferencia) }
+      setDoc(referencia, diferencia, { merge: true }).catch((e) =>
+        avisarRechazo(tabla, clave, e, { accion, referencia, enviado: { stock: extra.stockDiferencia } }),
+      )
+      return
+    }
     setDoc(referencia, datos, { mergeFields: Object.keys(datos) }).catch((e) =>
       avisarRechazo(tabla, clave, e, { accion, referencia, enviado: datos }),
     )

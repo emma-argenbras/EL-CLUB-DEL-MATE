@@ -1,4 +1,4 @@
-import { CODIGO_RECARGO, db, nuevoId, type Jornada, type MedioPago, type PagoDeVenta, type Producto, type Venta } from './db'
+import { CODIGO_RECARGO, db, moverStock, nuevoId, type Jornada, type MedioPago, type PagoDeVenta, type Producto, type Venta } from './db'
 import { borrarVenta } from './borrarVenta'
 import { moverVenta } from './moverVenta'
 import { plata } from '../lib/formato'
@@ -285,12 +285,8 @@ async function guardarFilas(filas: Venta[], renglones: RenglonTicket[]): Promise
     for (const r of renglones) {
       porCodigo.set(r.producto.codigo, (porCodigo.get(r.producto.codigo) ?? 0) + r.cantidad)
     }
-    for (const [codigo, cantidad] of porCodigo) {
-      const producto = await db.productos.get(codigo)
-      if (producto && producto.stock !== null && producto.stock !== undefined) {
-        await db.productos.update(codigo, { stock: producto.stock - cantidad })
-      }
-    }
+    // Como diferencia (COD-054): ver moverStock.
+    for (const [codigo, cantidad] of porCodigo) await moverStock(codigo, -cantidad)
   })
 }
 

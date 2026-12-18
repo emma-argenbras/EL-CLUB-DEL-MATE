@@ -1,4 +1,4 @@
-import { CODIGO_RECARGO, cobrosDe, conMotivo, db, nuevoId, type Jornada, type MedioPago, type Producto, type Venta } from './db'
+import { CODIGO_RECARGO, cobrosDe, conMotivo, db, moverStock, nuevoId, type Jornada, type MedioPago, type Producto, type Venta } from './db'
 import { hora24 } from '../lib/formato'
 import { borrarVenta } from './borrarVenta'
 import { detalleDelCobro } from '../lib/detalleDelTicket'
@@ -268,10 +268,7 @@ export async function registrarCambio(
         if (!r.codigo) continue
         // Se lee de la base en el momento: los dos lados pueden ser el
         // mismo producto (otro talle con el mismo codigo).
-        const producto = await db.productos.get(r.codigo)
-        if (producto && producto.stock !== null && producto.stock !== undefined) {
-          await db.productos.update(r.codigo, { stock: producto.stock - r.cantidad })
-        }
+        await moverStock(r.codigo, -r.cantidad)
       }
     }),
   )
