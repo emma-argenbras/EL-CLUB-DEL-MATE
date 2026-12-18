@@ -3,6 +3,7 @@ import {
   type Jornada,
   type Movimiento,
   type MedioPago,
+  type PagoDeVenta,
   type Producto,
   type Venta,
   MEDIOS_BANCO,
@@ -13,6 +14,7 @@ import { costoDeLaVenta, porQueNoResta, restaEnElResultado } from './bolsa'
 import { cuentaDelCobro } from './cuentaDelCobro'
 import { hoyISO } from './formato'
 import { precioDeLiquidacion } from './liquidacion'
+import type { PlanTarjeta } from './tarjetas'
 
 /**
  * Denominaciones de billetes en circulacion.
@@ -174,7 +176,13 @@ export interface ResumenMes {
    * cada cobro (18/12, COD-047). Resta después del margen.
    */
   comisionesTarjeta: number
-  /** Los cobros con tarjeta sin el % cargado: no restan, y el resultado sale más alto. */
+  /**
+   * Los cobros con tarjeta que no guardaron su %, estimados con el % que
+   * tiene HOY su plan, su tarjeta o su medio (18/12, COD-058). Restan aparte.
+   */
+  comisionesEstimadas: number
+  cobrosEstimados: number
+  /** Los cobros con tarjeta sin % y sin con qué estimarlo: no restan, y el resultado sale más alto. */
   cobrosSinComision: number
   montoSinComision: number
   /** El impuesto a los débitos y créditos de lo que entró en las cuentas que lo pagan (COD-047). */
@@ -208,6 +216,37 @@ export interface OpcionesDelMes {
   acreditaEn?: Partial<Record<MedioPago, string>>
   /** Las cuentas que pagan el impuesto a los débitos y créditos. */
   cuentasConImpuesto?: ReadonlySet<string>
+  /** Los planes de hoy, para estimar la comisión de los cobros viejos (COD-058). */
+  planes?: readonly PlanTarjeta[]
+}
+
+const igual = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
+
+/** El único % entre esos planes; null si no hay ninguno o hay más de uno. */
+function unSoloPorcentaje(planes: readonly PlanTarjeta[]): number | null {
+  const pcts = [...new Set(planes.map((p) => p.comisionPct).filter((x): x is number => typeof x === 'number'))]
+  return pcts.length === 1 ? pcts[0] : null
+}
+
+/**
+ * El % con que se estima la comisión de un cobro con tarjeta que no guardó
+ * el suyo (18/12, COD-058): el que tiene hoy su plan; si el plan ya no
+ * está, el de su tarjeta con las mismas cuotas; y un cobro de antes de los
+ * planes, el de su medio. Solo si es uno: con dos % distintos no se sabe
+ * cuál era, y no se estima. null: sin con qué estimarlo.
+ */
+export function porcentajeParaEstimar(
+  c: Pick<PagoDeVenta, 'medio' | 'tarjeta' | 'plan' | 'cuotas'>,
+  planes: readonly PlanTarjeta[],
+): number | null {
+  const delMedio = planes.filter((p) => p.medio === c.medio)
+  if (c.tarjeta) {
+    const plan = delMedio.find((p) => igual(p.tarjeta, c.tarjeta) && igual(p.nombre, c.plan))
+    if (plan && typeof plan.comisionPct === 'number') return plan.comisionPct
+    return unSoloPorcentaje(delMedio.filter((p) => igual(p.tarjeta, c.tarjeta) && p.cuotas === (c.cuotas ?? 1)))
+  }
+  return unSoloPorcentaje(delMedio.filter((p) => p.cuotas === 1))
 }
 
 export function resumirMes(ventas: Venta[], movimientos: Movimiento[], opciones: OpcionesDelMes = {}): ResumenMes {
@@ -219,6 +258,8 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[], opciones:
   let montoSinCosto = 0
   const dias = new Set<string>()
   let comisionesTarjeta = 0
+  let comisionesEstimadas = 0
+  let cobrosEstimados = 0
   let cobrosSinComision = 0
   let montoSinComision = 0
   let impuestoDebitosCreditos = 0
@@ -246,7 +287,11 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[], opciones:
       // Lo que se queda la procesadora, con el % de ese cobro (COD-047).
       if (c.medio === 'DEBITO' || c.medio === 'CREDITO') {
         if (c.comisionPct === null || c.comisionPct === undefined) {
-          if (c.monto !== 0) {
+          const estimado = c.monto !== 0 ? porcentajeParaEstimar(c, opciones.planes ?? []) : null
+          if (estimado !== null) {
+            comisionesEstimadas += Math.round((c.monto * estimado) / 100)
+            cobrosEstimados += 1
+          } else if (c.monto !== 0) {
             cobrosSinComision += 1
             montoSinComision += c.monto
           }
@@ -302,13 +347,16 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[], opciones:
     gastosVariables,
     gastosFijos,
     comisionesTarjeta,
+    comisionesEstimadas,
+    cobrosEstimados,
     cobrosSinComision,
     montoSinComision: Math.round(montoSinComision * 100) / 100,
     impuestoDebitosCreditos,
-    resultado: margenContribucion - comisionesTarjeta - impuestoDebitosCreditos - gastosFijos,
+    resultado: margenContribucion - comisionesTarjeta - comisionesEstimadas - impuestoDebitosCreditos - gastosFijos,
     pagosProveedores,
     retirosDuenos,
-    despuesDeRetiros: margenContribucion - comisionesTarjeta - impuestoDebitosCreditos - gastosFijos - retirosDuenos,
+    despuesDeRetiros:
+      margenContribucion - comisionesTarjeta - comisionesEstimadas - impuestoDebitosCreditos - gastosFijos - retirosDuenos,
     ventasSinCosto,
     montoSinCosto,
     diasConVentas: dias.size,
