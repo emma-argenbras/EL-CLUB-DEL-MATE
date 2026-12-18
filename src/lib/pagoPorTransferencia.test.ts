@@ -36,6 +36,12 @@ describe('pago por transferencia desde la Caja (COD-031)', () => {
     expect(cuentasParaTransferir(cuentas).map((c) => c.id)).toEqual(['banco', 'mercadoPago', 'c-macro'])
   })
 
+  it('un aguinaldo dice qué es; un sueldo, nada; otra categoría, tampoco (COD-061)', () => {
+    expect(pago({ tipoSueldo: 'aguinaldo' }).tipoSueldo).toBe('aguinaldo')
+    expect(pago({ tipoSueldo: 'sueldo' })).not.toHaveProperty('tipoSueldo')
+    expect(pago({ categoria: 'OTROS', persona: null, tipoSueldo: 'aguinaldo' })).not.toHaveProperty('tipoSueldo')
+  })
+
   it('se guarda como gasto de esa cuenta, colgado del turno', () => {
     expect(pago()).toEqual({
       id: 'p1', fecha: '2026-12-13', tipo: 'GASTO_CAJA_GRANDE', cuenta: 'mercadoPago',

@@ -3,7 +3,16 @@ import { useUnaVez } from '../lib/unaVez'
 import { nombreDelDescuento, porcentajeDelCobro, precioConDescuento } from '../lib/descuentoEfectivo'
 import CampoDescuento from '../componentes/CampoDescuento'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
-import { duenosParaRetiro, personasConocidas, personasParaSueldo, type QueParece } from '../lib/sueldos'
+import {
+  duenosParaRetiro,
+  nombreDelTipoDePago,
+  personasConocidas,
+  personasParaSueldo,
+  tipoQueSugiere,
+  type QueParece,
+  type TipoDePagoSueldo,
+} from '../lib/sueldos'
+import CampoQueEsElPago from '../componentes/CampoQueEsElPago'
 import { FIJOS_POR_DEFECTO } from '../lib/borrarGasto'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
 import { loQueEstaSinGuardar, useCambiosSinGuardar, useSinGuardar } from '../lib/sinGuardar'
@@ -1640,6 +1649,12 @@ function PanelEgresos({
   // Para la pregunta al cargar: también los dueños sin cuenta.
   const conocidas = personasConocidas(usuarios ?? [])
   const [persona, setPersona] = useState('')
+  // Qué es un pago de sueldo (COD-061): lo que se eligió, o lo que propone la descripción.
+  const [queEsElegido, setQueEsElegido] = useState<TipoDePagoSueldo | null>(null)
+  const queEsPropuesto = tipoQueSugiere(concepto)
+  const queEs = queEsElegido ?? queEsPropuesto ?? 'sueldo'
+  // El concepto que se pone solo si no se escribe ninguno.
+  const sueldoDe = (nombre: string) => `${queEs === 'sueldo' ? 'Sueldo' : nombreDelTipoDePago(queEs)} de ${nombre}`
   useSinGuardar('un egreso de caja', concepto.trim() !== '' || monto.trim() !== '')
   const paraElegir = categoria === 'SUELDOS' ? personas : categoria === 'RETIRO SOCIOS' ? duenos : []
 
@@ -1675,16 +1690,18 @@ function PanelEgresos({
           cuenta,
           concepto:
             concepto.trim() ||
-            (!deQuien ? '' : categoria === 'SUELDOS' ? `Sueldo de ${deQuien.nombre}` : `Retiro de ${deQuien.nombre}`),
+            (!deQuien ? '' : categoria === 'SUELDOS' ? sueldoDe(deQuien.nombre) : `Retiro de ${deQuien.nombre}`),
           monto: valor!,
           categoria,
           persona: deQuien?.id ?? null,
+          tipoSueldo: queEs,
         }),
       )
       setConcepto('')
       setMonto('')
       setCategoria('OTROS')
       setPersona('')
+      setQueEsElegido(null)
       setFalta('')
       return
     }
@@ -1701,7 +1718,7 @@ function PanelEgresos({
     const porDefecto = !deQuien
       ? 'Egreso'
       : categoria === 'SUELDOS'
-        ? `Sueldo de ${deQuien.nombre}`
+        ? sueldoDe(deQuien.nombre)
         : `Retiro de ${deQuien.nombre}`
     await db.movimientos.add({
       id: nuevoId(),
@@ -1716,11 +1733,14 @@ function PanelEgresos({
       // con que caja: un sueldo pagado de la caja del turno es fijo igual.
       esVariable: tipo === 'EGRESO_CAJA' && !CATEGORIAS_FIJAS.includes(categoria),
       ...(deQuien ? { persona: deQuien.id } : {}),
+      // Qué es, en un pago de sueldo: sin nada, sueldo (COD-061).
+      ...(tipo === 'EGRESO_CAJA' && categoria === 'SUELDOS' && queEs !== 'sueldo' ? { tipoSueldo: queEs } : {}),
     })
     setConcepto('')
     setMonto('')
     setCategoria('OTROS')
     setPersona('')
+    setQueEsElegido(null)
   }
 
   return (
@@ -1840,6 +1860,15 @@ function PanelEgresos({
                 ))}
               </select>
             </div>
+          )}
+
+          {esGasto && categoria === 'SUELDOS' && (
+            <CampoQueEsElPago
+              id="que-es-egreso"
+              valor={queEs}
+              propuesto={queEsElegido === null && queEsPropuesto !== null}
+              onCambiar={setQueEsElegido}
+            />
           )}
 
           {falta && <div className="aviso aviso-error">{falta}</div>}

@@ -12,6 +12,7 @@ import {
   apodosLimpios,
   comoSeCalcula,
   conAcuerdo,
+  cuentaParaElSueldo,
   deudaAHoy,
   duenosParaRetiro,
   estadoDelSaldo,
@@ -19,6 +20,9 @@ import {
   mesDelPago,
   mesQueNombra,
   motivoDelMesDelPago,
+  motivoDelTipoDePago,
+  nombreDelTipoDePago,
+  pareceAguinaldo,
   parecenRetiro,
   parecenSueldo,
   personasParaSueldo,
@@ -27,6 +31,9 @@ import {
   resumenDeRetiros,
   resumenDeSueldos,
   textoDeConfirmacionSueldo,
+  tipoDelPago,
+  tipoQueSugiere,
+  TIPOS_DE_PAGO_SUELDO,
   type AcuerdoSueldo,
   type CadaCuanto,
   type FichaSueldo,
@@ -34,6 +41,7 @@ import {
   type PersonaConSueldo,
   type RenglonRetiro,
   type RenglonSueldo,
+  type TipoDePagoSueldo,
 } from '../lib/sueldos'
 import { nubeConfigurada } from '../sync/config'
 import { ETIQUETA_ROL, estaAlMando, puedeDefinirSueldos, puedeTocarUsuarioConRol, soloMira, tieneMiSueldo } from '../sync/permisos'
@@ -206,10 +214,12 @@ export default function Sueldos() {
   }
 
   async function pasarASueldo(m: Gasto, id: string, sabiaDeQuien: boolean) {
+    // Si dice «aguinaldo» o «adelanto», pasa como eso (COD-061).
+    const queEs = tipoQueSugiere(m.concepto)
     await tocarPago(
       m,
-      { categoria: 'SUELDOS', esVariable: false, persona: id },
-      `«${m.concepto}» pasó a sueldos, a nombre de ${nombreDe(id)}.`,
+      { categoria: 'SUELDOS', esVariable: false, persona: id, ...(queEs ? { tipoSueldo: queEs } : {}) },
+      `«${m.concepto}» pasó a sueldos${queEs ? `, como ${nombreDelTipoDePago(queEs).toLowerCase()}` : ''}, a nombre de ${nombreDe(id)}.`,
     )
     if (!sabiaDeQuien) ofrecerApodo(m.concepto, id)
   }
@@ -311,6 +321,12 @@ export default function Sueldos() {
               <span className="fila-etiqueta">Falta pagar</span>
               <span className="fila-valor">{fichas ? plata(resumen.falta) : '—'}</span>
             </div>
+            {resumen.extras > 0 && (
+              <div className="fila">
+                <span className="fila-etiqueta">Aguinaldo y extras, aparte</span>
+                <span className="fila-valor">{plata(resumen.extras)}</span>
+              </div>
+            )}
             <p className="silencio" style={{ marginBottom: 0 }}>
               A quien cobra por semana le corresponde, en cada mes, su monto por los sábados que tiene
               el mes: cuatro o cinco. Cada pago cuenta para el mes de su fecha, salvo que se le diga
@@ -347,6 +363,16 @@ export default function Sueldos() {
                   { periodoSueldo: nuevo === m.fecha.slice(0, 7) ? null : nuevo },
                   `El pago de ${plata(m.monto)} ahora cuenta como sueldo de ${mesLindo(nuevo)}.`,
                   motivo,
+                )
+              }
+              onCambiarTipo={(m, tipo) =>
+                void tocarPago(
+                  m,
+                  { tipoSueldo: tipo === 'sueldo' ? null : tipo },
+                  cuentaParaElSueldo({ tipoSueldo: tipo })
+                    ? `El pago de ${plata(m.monto)} ahora cuenta como ${nombreDelTipoDePago(tipo).toLowerCase()}, para lo acordado.`
+                    : `El pago de ${plata(m.monto)} ahora es ${nombreDelTipoDePago(tipo).toLowerCase()}: va aparte y no baja lo que se le debe.`,
+                  motivoDelTipoDePago(tipo),
                 )
               }
               puedeCorregir={estaAlMando(sesion.perfil) && !soloMira(sesion.perfil)}
@@ -636,6 +662,7 @@ function TarjetaPersona({
   onGuardar,
   onQuitar,
   onMoverDeMes,
+  onCambiarTipo,
   puedeCorregir = false,
 }: {
   renglon: RenglonSueldo
@@ -650,10 +677,14 @@ function TarjetaPersona({
   onGuardar: (monto: number, desde: string, cada: CadaCuanto) => void
   onQuitar: (m: Gasto) => void
   onMoverDeMes: (m: Gasto, mes: string, motivo?: string) => void
-  /** «¿Es de noviembre?»: solo quien está al mando (COD-056). */
+  /** Qué es el pago: sueldo, adelanto, aguinaldo u otro extra (COD-061). */
+  onCambiarTipo: (m: Gasto, tipo: TipoDePagoSueldo) => void
+  /** «¿Es de noviembre?», «¿Es aguinaldo?» y qué es cada pago: solo quien está al mando (COD-056, COD-061). */
   puedeCorregir?: boolean
 }) {
-  const { persona, acordado, detalle, pagado, pagos } = renglon
+  const { persona, acordado, detalle, pagado, pagos, extras } = renglon
+  const delSueldo = pagos.filter(cuentaParaElSueldo)
+  const extrasDelMes = pagos.reduce((s, m) => s + (cuentaParaElSueldo(m) ? 0 : m.monto), 0)
   const estado = estadoDelSaldo(renglon)
   // En el mes en curso, lo que falta se parte en «a hoy» y «de los sábados que vienen» (COD-056).
   const partido = mes === mesActualISO() && ficha && acordado !== null ? acordadoAHoy(ficha.acuerdos, mes, hoyISO()) : null
@@ -715,10 +746,16 @@ function TarjetaPersona({
       )}
       <div className="fila">
         <span className="fila-etiqueta">
-          Cobró en el mes{pagos.length > 0 ? ` (${pagos.length} ${pagos.length === 1 ? 'pago' : 'pagos'})` : ''}
+          Cobró en el mes{delSueldo.length > 0 ? ` (${delSueldo.length} ${delSueldo.length === 1 ? 'pago' : 'pagos'})` : ''}
         </span>
         <span className="fila-valor">{plata(pagado)}</span>
       </div>
+      {extrasDelMes > 0 && (
+        <div className="fila">
+          <span className="fila-etiqueta">Aguinaldo y extras del mes, aparte</span>
+          <span className="fila-valor">{plata(extrasDelMes)}</span>
+        </div>
+      )}
       {seLeyo && (
         <div className="fila destacada">
           <span className="fila-etiqueta">{estado.etiqueta}</span>
@@ -733,6 +770,20 @@ function TarjetaPersona({
               ? `A hoy cobró de más ${plata(pagado - partido.aHoy)}`
               : 'A hoy, al día'}{' '}
           · de los sábados que vienen: {plata(partido.quedan)}
+        </p>
+      )}
+
+      {(extras.aguinaldo > 0 || extras.extras > 0) && (
+        <p className="item-sub" aria-label={`Aguinaldo y extras de ${persona.nombre}`} style={{ margin: '2px 0 6px' }}>
+          {conMayuscula(
+            [
+              extras.aguinaldo > 0 ? `aguinaldo pagado en ${extras.anio}: ${plata(extras.aguinaldo)}` : null,
+              extras.extras > 0 ? `otros extras en ${extras.anio}: ${plata(extras.extras)}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )}
+          . No bajan lo que se le debe del sueldo.
         </p>
       )}
 
@@ -807,7 +858,46 @@ function TarjetaPersona({
                 <div className="item-sub">
                   {fechaLinda(m.fecha)}
                   {m.cuenta ? <> · <NombreDeCuenta id={m.cuenta} /></> : ''}
+                  {tipoDelPago(m) !== 'sueldo' &&
+                    ` · ${nombreDelTipoDePago(tipoDelPago(m))}${cuentaParaElSueldo(m) ? '' : ': va aparte'}`}
                 </div>
+                {puedeCorregir && (
+                  <div className="item-sub">
+                    <label style={{ fontSize: '0.78rem' }}>
+                      Qué es{' '}
+                      <select
+                        aria-label={`Qué es ${m.concepto}`}
+                        value={tipoDelPago(m)}
+                        onChange={(e) => onCambiarTipo(m, e.target.value as TipoDePagoSueldo)}
+                        style={{ padding: '2px 6px', fontSize: '0.78rem', width: 'auto' }}
+                      >
+                        {TIPOS_DE_PAGO_SUELDO.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {/* Dice «aguinaldo» y cuenta como sueldo: un toque lo pasa, nada automático (COD-061). */}
+                    {pareceAguinaldo(m) && (
+                      <button
+                        className="boton-chico"
+                        style={{ marginLeft: 6 }}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `«${m.concepto}» dice aguinaldo y hoy cuenta como sueldo: baja lo que se le debe. ¿Es aguinaldo?\n\nPasa a ir aparte, sin restar de lo acordado, y queda en el historial con el motivo «${motivoDelTipoDePago('aguinaldo')}».`,
+                            )
+                          ) {
+                            onCambiarTipo(m, 'aguinaldo')
+                          }
+                        }}
+                      >
+                        ¿Es aguinaldo?
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="item-sub">
                   <label style={{ fontSize: '0.78rem' }}>
                     Corresponde a{' '}

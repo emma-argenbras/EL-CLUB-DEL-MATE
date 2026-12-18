@@ -4347,6 +4347,49 @@ Probado:
 - Con el motor mandando el número como antes, la misma prueba da 9 al volver, y 8 en vez de 5:
   se pierden ventas.
 
+## El aguinaldo y los extras van aparte del sueldo (18/12)
+
+Pedido COD-061, de Sandra. Sueldos tomaba cualquier gasto SUELDOS con la persona como pago del
+sueldo del mes: un aguinaldo cargado así bajaba lo que se le debía de las semanas, y «Lo que se debe
+a hoy» lo restaba.
+
+- **Un campo nuevo en el gasto, `tipoSueldo`** (`src/db/db.ts`): sueldo, adelanto, aguinaldo u
+  otro extra. Sin nada es sueldo, así que lo cargado antes no cambia. Queda en el historial («qué
+  es»).
+- **Qué cuenta contra lo acordado:** el sueldo y el adelanto, porque el adelanto es sueldo cobrado
+  antes de tiempo. El aguinaldo y los extras, no. Lo dicen `cuentaParaElSueldo` y `tipoDelPago`
+  (`src/lib/sueldos.ts`). Un valor que la app no conoce cuenta como sueldo.
+  - `resumenDeSueldos`, `miSueldoDelMes` y `deudaAHoy` suman solo esos. Los pagos del mes se siguen
+    viendo todos, y el aguinaldo dice «va aparte».
+  - El aguinaldo y los extras del año van en su renglón, por persona (`extrasDelAnio`): «Aguinaldo
+    pagado en 2026 · otros extras». En el total del mes, «Aguinaldo y extras, aparte».
+- **Al cargar** un gasto SUELDOS, en Gastos o en la Caja (también con transferencia), aparece «¿Qué
+  es?». Si la descripción dice «aguinaldo» o «SAC», viene en Aguinaldo (`tipoQueSugiere`); se
+  cambia igual. Lo arma `CampoQueEsElPago`.
+- **En un gasto ya cargado**, quien está al mando (no quien solo mira) lo cambia en Sueldos con
+  «Qué es». Si el pago dice «aguinaldo» y cuenta como sueldo, aparece «¿Es aguinaldo?»
+  (`pareceAguinaldo`), que pregunta antes. Toca un solo gasto y queda en el historial con el motivo
+  «Es aguinaldo: no cuenta para lo acordado». Nada es automático.
+- Un gasto que «¿Esto es un sueldo?» pasa a sueldos y dice «aguinaldo» o «adelanto», pasa como eso.
+- **Reportes no cambia:** todo sigue siendo gasto fijo de sueldos.
+- No hay reglas nuevas ni datos tocados. Los tres «GABI AGUINALDO» iguales del 27/06 (posibles
+  copias de la importación) quedan como están, como pidió Sandra.
+
+Probado:
+- 5 pruebas nuevas en `src/lib/sueldos.test.ts` y una en `pagoPorTransferencia.test.ts`, y cómo se
+  lee en el historial en `historialLegible.test.ts`. Se rompió de 13 maneras a propósito y las 13
+  se pusieron en rojo.
+- En el navegador, `pruebas/e2e/aguinaldo-sueldos.cjs`, con un aguinaldo cargado como sueldo:
+  - la encargada ve «¿Es aguinaldo?»; al confirmar, el servidor lo tiene como aguinaldo y el
+    historial tiene el motivo;
+  - lo que se le debe sube lo que restaba el aguinaldo, y la tarjeta lo muestra aparte;
+  - un gasto nuevo que dice «SAC» viene en Aguinaldo y llega así al servidor;
+  - en la Caja, la empleada retira del cajón algo que dice «aguinaldo»: viene en Aguinaldo y llega
+    así; uno que no dice nada queda como sueldo, sin el campo;
+  - «Mi sueldo» de la empleada lo muestra aparte, con lo cobrado en el año.
+
+  Con el botón escondido a propósito, la prueba falla en ese paso.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -5481,6 +5524,9 @@ sigue.
 - [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
       Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
       se cargue, la Caja cobra como siempre.
+- [ ] **Marcar el aguinaldo de Gabriela del 18/12** (COD-061): si quedó cargado como sueldo, quien
+      está al mando, en Gastos → «Ver sueldos», toca «¿Es aguinaldo?» en ese pago. Hasta entonces
+      baja lo que se le debe de las semanas.
 - [ ] **Mirar los «¿Es de …?» de los pagos de sueldo** (COD-056): quien está al mando, en Gastos
       → «Ver sueldos», confirma en cada pago que la app pregunta si el adelanto es del mes que
       nombra. Hasta entonces, el mes por mes de «Lo que se debe a hoy» lo muestra en el mes de la
