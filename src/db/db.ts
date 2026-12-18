@@ -1271,6 +1271,8 @@ class BaseECDM extends Dexie {
         // De quien es un pago de sueldo y a que mes corresponde (19/11).
         'persona',
         'periodoSueldo',
+        // A qué turno va: que un pase de ventas y egresos se pueda deshacer (17/12, COD-052).
+        'jornadaId',
       ],
       proveedores: [
         'nombre',

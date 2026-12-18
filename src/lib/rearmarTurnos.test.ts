@@ -11,7 +11,13 @@ import {
   horaQueSirve,
   jornadaRearmada,
   MOTIVO_REARMADO,
+  motivoDeCopias,
+  motivoDeDeshacer,
   motivoDelPase,
+  parecenCopias,
+  pasesHechos,
+  preguntaDeCopias,
+  preguntaDeDeshacer,
   preguntaDelPase,
   textoDeConfirmacion,
   turnosParaRearmar,
@@ -546,5 +552,69 @@ describe('ventas cargadas otro día (1/12, COD-020)', () => {
     const del03 = turnosParaRearmar(caso).filter((t) => t.fecha === '2026-11-03')
     expect(del03.map((t) => `${t.id} ${t.turno}`)).toEqual(['id-03m M', 'id-03t T'])
     expect(del03[1].engancha?.igual).toBe(false)
+  })
+})
+
+describe('el pase avisa si las ventas parecen copias, y se puede deshacer (17/12, COD-052)', () => {
+  it('copias: mismo producto, cantidad y precio, aunque cambie la hora; cada una empareja con una sola', () => {
+    const origen = [venta('o1', 'colgado', '2026-10-20', 900, 'EFECTIVO', '17:36'), venta('o2', 'colgado', '2026-10-20', 2600, 'EFECTIVO', '17:36')]
+    const destino = [venta('d1', 'srv', '2026-10-20', 900, 'EFECTIVO', '20:15'), venta('d2', 'srv', '2026-10-20', 2600, 'EFECTIVO', '20:15')]
+    expect(parecenCopias(origen, destino).map((v) => v.id)).toEqual(['o1', 'o2'])
+    // Otro precio, otra cantidad u otro producto: no es copia.
+    expect(parecenCopias(origen, [{ ...destino[0], precioUnitario: 950 }])).toEqual([])
+    expect(parecenCopias(origen, [{ ...destino[0], cantidad: 2 }])).toEqual([])
+    expect(parecenCopias(origen, [{ ...destino[0], codigo: 'OTRO' }])).toEqual([])
+    // Dos iguales que no llegaron y una en el servidor: una copia, no dos.
+    expect(parecenCopias([origen[0], { ...origen[0], id: 'o3' }], [destino[0]]).map((v) => v.id)).toEqual(['o1'])
+  })
+
+  it('la lista dice cuántas parecen copias del turno del servidor, y la pregunta del pase lo avisa primero', () => {
+    const caso = elCaso()
+    caso.jornadas.push(jornada('otro', '2026-11-04', 'T', CIERRA_04M, CIERRA_04T))
+    caso.ventas.push(venta('copia', 'otro', '2026-11-04', 3000, 'EFECTIVO', '20:30'))
+    const t04 = turnosParaRearmar(caso).find((t) => t.id === 'id-04t')!
+    expect(t04.copias).toBe(1)
+    expect(preguntaDelPase(t04, { estado: 'cerrado' })).toMatch(/^OJO: esta venta ya parece estar en ese turno .*Son copias: no pasarlas/)
+    // Sin la copia en el servidor, no avisa.
+    const sinCopia = elCaso()
+    sinCopia.jornadas.push(jornada('otro', '2026-11-04', 'T', CIERRA_04M, CIERRA_04T))
+    const limpio = turnosParaRearmar(sinCopia).find((t) => t.id === 'id-04t')!
+    expect(limpio.copias).toBe(0)
+    expect(preguntaDelPase(limpio, { estado: 'cerrado' })).not.toMatch(/OJO/)
+  })
+
+  it('«son copias» no pasa ni borra nada, y dice que en Reportes siguen contando', () => {
+    const t = { fecha: '2026-10-20', turno: 'T' as const, ventas: 2 }
+    expect(motivoDeCopias(t)).toBe('Ventas del turno que no llegó (20/10 tarde) que ya estaban en el turno del servidor: son copias, no se pasan')
+    expect(preguntaDeCopias(t)).toMatch(/No se pasa ni se borra nada/)
+    expect(preguntaDeCopias(t)).toMatch(/Reportes/)
+  })
+
+  it('los pases hechos salen del historial, con lo que sigue en el turno del servidor', () => {
+    const motivo = motivoDelPase({ fecha: '2026-10-20', turno: 'T' })
+    const pase = (clave: string, tabla: 'ventas' | 'movimientos', extra: Partial<EntradaHistorial> = {}) =>
+      renglon(clave, 'edito', a('2026-12-17', '21:50'), { tabla, campo: 'jornadaId', valorAnterior: 'colgado', valorNuevo: 'srv', motivo, quien: 'dueno@prueba.test', ...extra })
+    const historial = [
+      pase('o1', 'ventas'),
+      pase('o2', 'ventas'),
+      pase('e1', 'movimientos'),
+      // Otro cambio de turno que no es un pase: no cuenta.
+      pase('x1', 'ventas', { motivo: 'Venta pasada al otro turno' }),
+    ]
+    const dondeEstan = (o2: string) => ({
+      ventas: new Map<string, string>([['o1', 'srv'], ['o2', o2], ['x1', 'srv']]),
+      movimientos: new Map<string, string>([['e1', 'srv']]),
+    })
+    const [p] = pasesHechos(historial, dondeEstan('srv'))
+    expect(p).toMatchObject({ origen: 'colgado', destino: 'srv', motivo, quien: 'dueno@prueba.test', ventas: ['o1', 'o2'], movimientos: ['e1'] })
+    // Una que alguien ya movió a otro lado no se vuelve.
+    expect(pasesHechos(historial, dondeEstan('otro-turno'))[0].ventas).toEqual(['o1'])
+    // Deshecho del todo (nada sigue en el turno del servidor): ya no aparece.
+    expect(pasesHechos(historial, { ventas: new Map([['o1', 'colgado'], ['o2', 'colgado']]), movimientos: new Map([['e1', 'colgado']]) })).toEqual([])
+    expect(motivoDeDeshacer(p)).toBe('Se deshace el pase: ventas del turno que no llegó (20/10 tarde) pasadas al turno que ya está en el servidor')
+    const pregunta = preguntaDeDeshacer(p, { estado: 'cerrado' })
+    expect(pregunta).toMatch(/^Vas a deshacer el pase: 2 ventas y 1 egreso vuelven/)
+    expect(pregunta).toMatch(/sigue cerrado, con su hora de cierre/)
+    expect(pregunta).toMatch(/No se reabre nada/)
   })
 })

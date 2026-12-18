@@ -5,7 +5,7 @@ import { borrarJornada, resumenJornada } from '../db/borrarJornada'
 import { contarOperaciones } from '../db/cambioProducto'
 import { claveFechaHora, fechaLinda, hoyISO, plata } from '../lib/formato'
 import { useSesion } from '../sync/useSesion'
-import TurnosQueNoLlegaron from './TurnosQueNoLlegaron'
+import TurnosQueNoLlegaron, { PasesHechos } from './TurnosQueNoLlegaron'
 import { copiasDeMas, esDeLaImportacion, turnosRepetidos } from '../lib/turnosRepetidos'
 import LimpiezaImportacion from '../componentes/LimpiezaImportacion'
 import CerrarTurnosViejos from '../componentes/CerrarTurnosViejos'
@@ -157,6 +157,7 @@ export default function TurnosDelDia() {
       <h2>Turnos del día</h2>
 
       <TurnosQueNoLlegaron />
+      <PasesHechos />
 
       {/* La limpieza de las copias de la importacion (COD-027): solo un dueño, y solo si hay. */}
       {puedeLimpiar && hayDeLaImportacion && (

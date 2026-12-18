@@ -111,6 +111,12 @@ export interface TurnoParaRearmar {
    * ventas no se rearman en otro turno, se pasan a ese (17/12, COD-049).
    */
   turnoDelServidor?: string | null
+  /**
+   * Cuántas de sus ventas ya parecen estar en ese turno del servidor: mismo
+   * producto, cantidad y precio (la hora puede ser otra). Pasa cuando
+   * alguien volvió a cargarlas a mano (17/12, COD-052).
+   */
+  copias?: number
 }
 
 const COMO_DICE_EL_HISTORIAL = /^Turno del (\d{4}-\d{2}-\d{2}) a la (mañana|tarde)$/
@@ -440,6 +446,10 @@ export function turnosParaRearmar(datos: DatosParaRearmar): TurnoParaRearmar[] {
     if (repetido) {
       t.problema = `Ya hay un turno del ${elTurno(t.fecha, t.turno)} en el servidor: sus ventas habría que pasarlas a ese, no armar otro.`
       t.turnoDelServidor = repetido.id
+      t.copias = parecenCopias(
+        faltan.get(t.id)?.ventas ?? [],
+        datos.ventas.filter((v) => v.jornadaId === repetido.id),
+      ).length
       continue
     }
     const pos = cadena.findIndex((e) => e.rearmado === t)
@@ -539,9 +549,45 @@ export function motivoDelPase(t: Pick<TurnoParaRearmar, 'fecha' | 'turno'>): str
   return `Ventas del turno que no llegó (${elTurno(t.fecha, t.turno)}) pasadas al turno que ya está en el servidor`
 }
 
+/**
+ * Las ventas de `origen` que ya parecen estar en `destino`: mismo producto,
+ * cantidad y precio, la hora puede ser otra (17/12, COD-052). Cada una de
+ * destino empareja con una sola de origen: dos iguales en origen y una en
+ * destino son una copia, no dos.
+ */
+export function parecenCopias(origen: Venta[], destino: Venta[]): Venta[] {
+  const clave = (v: Venta) => `${v.codigo}|${v.cantidad}|${v.precioUnitario}`
+  const quedan = new Map<string, number>()
+  for (const v of destino) quedan.set(clave(v), (quedan.get(clave(v)) ?? 0) + 1)
+  const copias: Venta[] = []
+  for (const v of origen) {
+    const n = quedan.get(clave(v)) ?? 0
+    if (n === 0) continue
+    quedan.set(clave(v), n - 1)
+    copias.push(v)
+  }
+  return copias
+}
+
+/** Lo que queda en la constancia cuando un dueño dice que son copias (COD-052). */
+export function motivoDeCopias(t: Pick<TurnoParaRearmar, 'fecha' | 'turno'>): string {
+  return `Ventas del turno que no llegó (${elTurno(t.fecha, t.turno)}) que ya estaban en el turno del servidor: son copias, no se pasan`
+}
+
+/** La pregunta antes de marcarlas como copias. */
+export function preguntaDeCopias(t: Pick<TurnoParaRearmar, 'fecha' | 'turno' | 'ventas'>): string {
+  const cuantas = t.ventas === 1 ? 'la venta' : `las ${t.ventas} ventas`
+  return (
+    `Vas a dejar constancia de que ${cuantas} del turno del ${elTurno(t.fecha, t.turno)} que no llegó ya estaban en el turno del servidor: son copias.\n\n` +
+    `No se pasa ni se borra nada: el turno sale de esta lista y el del servidor queda como está. ` +
+    `Las ventas sin turno siguen contando en Reportes por su fecha: si son copias, ese mes las cuenta dos veces, y sacarlas de ahí es borrarlas, que es aparte.\n\n` +
+    `Queda el motivo «${motivoDeCopias(t)}». ¿Son copias?`
+  )
+}
+
 /** La pregunta antes de pasarlas: cuántas, a qué turno, y qué cambia en su cierre. */
 export function preguntaDelPase(
-  t: Pick<TurnoParaRearmar, 'fecha' | 'turno' | 'ventas' | 'totalVendido' | 'efectivo' | 'egresos'>,
+  t: Pick<TurnoParaRearmar, 'fecha' | 'turno' | 'ventas' | 'totalVendido' | 'efectivo' | 'egresos' | 'copias'>,
   destino: { estado: string } | null,
 ): string {
   const cuantas = t.ventas === 1 ? '1 venta' : `${t.ventas} ventas`
@@ -550,9 +596,82 @@ export function preguntaDelPase(
     destino?.estado === 'cerrado'
       ? `Ese turno ya está cerrado: lo que tendría que haber dado sube ${plata(t.efectivo)} (lo cobrado en efectivo en estas ventas), así que su diferencia de caja se vuelve a calcular. Si esa plata ya estaba en el cajón cuando se contó, la diferencia mejora.`
       : 'Ese turno sigue abierto: su efectivo esperado suma lo de estas ventas.'
+  const ojo = t.copias
+    ? `OJO: ${t.copias === t.ventas ? (t.ventas === 1 ? 'esta venta ya parece estar' : `estas ${t.ventas} ventas ya parecen estar`) : `${t.copias} de estas ventas ya parecen estar`} en ese turno (mismo producto, cantidad y precio). Puede que sean copias: si lo son, no las pases, tocá «Son copias: no pasarlas».\n\n`
+    : ''
   return (
+    ojo +
     `Vas a pasar ${cuantas} por ${plata(t.totalVendido)}${egresos} al turno del ${elTurno(t.fecha, t.turno)} que ya está en el servidor.\n\n` +
     `${cierre}\n\nNo se crea ningún turno nuevo. Queda en el historial con el motivo «${motivoDelPase(t)}». ¿Pasarlas?`
   )
 }
 
+
+/** Un pase hecho (COD-049), armado del historial, para poder deshacerlo (COD-052). */
+export interface PaseHecho {
+  /** El turno que no llegó. */
+  origen: string
+  /** El turno del servidor al que se pasaron. */
+  destino: string
+  motivo: string
+  cuando: number
+  quien: string | null
+  /** Las que siguen en el turno del servidor: las que se pueden volver. */
+  ventas: string[]
+  movimientos: string[]
+}
+
+const ES_UN_PASE = /^Ventas del turno que no llegó \(.+\) pasadas al turno que ya está en el servidor$/
+
+/**
+ * Los pases hechos que todavía se pueden deshacer: los renglones del
+ * historial con el motivo del pase, agrupados por turno de origen y de
+ * destino, con lo que todavía está en el de destino (`dondeEstan`: el turno
+ * de cada venta y movimiento hoy). Uno ya deshecho no aparece, porque sus
+ * ventas ya no están ahí.
+ */
+export function pasesHechos(
+  historial: EntradaHistorial[],
+  dondeEstan: { ventas: Map<string, string | null | undefined>; movimientos: Map<string, string | null | undefined> },
+): PaseHecho[] {
+  const pases = new Map<string, PaseHecho>()
+  for (const h of historial) {
+    if (h.campo !== 'jornadaId' || (h.tabla !== 'ventas' && h.tabla !== 'movimientos')) continue
+    if (!h.motivo || !ES_UN_PASE.test(h.motivo)) continue
+    const origen = String(h.valorAnterior ?? '')
+    const destino = String(h.valorNuevo ?? '')
+    if (!origen || !destino) continue
+    const k = `${origen}|${destino}`
+    const p = pases.get(k) ?? { origen, destino, motivo: h.motivo, cuando: h.cuando, quien: h.quien ?? null, ventas: [], movimientos: [] }
+    p.cuando = Math.max(p.cuando, h.cuando)
+    const hoyEsta = h.tabla === 'ventas' ? dondeEstan.ventas.get(h.clave) : dondeEstan.movimientos.get(h.clave)
+    const lista = h.tabla === 'ventas' ? p.ventas : p.movimientos
+    if (hoyEsta === destino && !lista.includes(h.clave)) lista.push(h.clave)
+    pases.set(k, p)
+  }
+  return [...pases.values()]
+    .filter((p) => p.ventas.length + p.movimientos.length > 0)
+    .map((p) => ({ ...p, ventas: p.ventas.sort(), movimientos: p.movimientos.sort() }))
+    .sort((a, b) => b.cuando - a.cuando)
+}
+
+/** El motivo del historial al deshacer un pase. */
+export function motivoDeDeshacer(p: Pick<PaseHecho, 'motivo'>): string {
+  return `Se deshace el pase: ${p.motivo.charAt(0).toLowerCase()}${p.motivo.slice(1)}`
+}
+
+/** La pregunta antes de deshacerlo: cuántas, y qué cambia. */
+export function preguntaDeDeshacer(p: Pick<PaseHecho, 'motivo' | 'ventas' | 'movimientos'>, destino: { estado: string } | null): string {
+  const cuantas = p.ventas.length === 1 ? '1 venta' : `${p.ventas.length} ventas`
+  const egresos = p.movimientos.length > 0 ? ` y ${p.movimientos.length === 1 ? '1 egreso' : `${p.movimientos.length} egresos`}` : ''
+  const cierre =
+    destino?.estado === 'cerrado'
+      ? 'Ese turno sigue cerrado, con su hora de cierre: deja de contarlas y su diferencia se vuelve a calcular.'
+      : 'Ese turno deja de contarlas.'
+  return (
+    `Vas a deshacer el pase: ${cuantas}${egresos} vuelven al turno que no llegó, como estaban antes.\n\n${cierre} No se reabre nada.\n\n` +
+    `Vuelven a aparecer en «Turnos que no llegaron al servidor»: si son copias, ahí está «Son copias: no pasarlas». ` +
+    `Las ventas sin turno siguen contando en Reportes por su fecha.\n\n` +
+    `Queda en el historial con el motivo «${motivoDeDeshacer(p)}». ¿Deshacer el pase?`
+  )
+}

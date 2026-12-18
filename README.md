@@ -3942,6 +3942,58 @@ escuchas.
 - Son reglas: van con la excepción. Se arman en la rama, con pruebas de reglas por rol, y se pegan
   junto con las de COD-037 si Emmanuel da el OK en Code.
 
+## El pase de ventas avisa si son copias, y se puede deshacer (17/12)
+
+Pedido COD-052. El 17/12 a la noche se corrió el pase de COD-049 sobre el turno del 20/10 a la
+tarde, con el OK de Emmanuel. Pero el turno del servidor ya tenía esas dos mismas ventas: Gabriela
+había rearmado el turno esa noche y las había vuelto a cargar. Después del pase, el turno quedó con
+las ventas dobles y la caja marcó un faltante. Para corregirlo, Claude reabrió y volvió a cerrar el
+turno.
+
+- **Avisa si parecen copias.** `parecenCopias` (`src/lib/rearmarTurnos.ts`) compara las ventas del
+  turno que no llegó con las del turno del servidor: mismo producto, cantidad y precio; la hora
+  puede ser otra. Cada una del servidor empareja con una sola. `turnosParaRearmar` guarda cuántas
+  en `copias`.
+  - La tarjeta lo dice en rojo: «Estas N ventas ya parecen estar en ese turno… Si son copias, no
+    las pases».
+  - La pregunta del pase empieza con «OJO».
+- **«Son copias: no pasarlas»** (`marcarComoCopias`, solo un dueño): no pasa ni borra nada.
+  - Deja la constancia del turno en `borrados` con su motivo, como un turno borrado a propósito, y
+    con eso sale de la lista.
+  - No cambia las reglas: `borrados` ya se escribe así.
+- **Deshacer un pase.** En Turnos del día, abajo, «Ventas pasadas al turno del servidor» (solo un
+  dueño) arma los pases hechos con el historial (`pasesHechos`, `leerPasesHechos`).
+  - «Deshacer este pase» (`deshacerPase`) vuelve al turno que no llegó lo que se pasó y sigue en el
+    del servidor, con el motivo «Se deshace el pase: …» en el historial.
+  - No reabre el turno ni toca su hora de cierre: el turno deja de contarlas y su diferencia se
+    vuelve a calcular. Lo que alguien ya movió a otro lado no se toca.
+  - Después vuelven a la lista, con el aviso, y ahí va «Son copias».
+- **El historial anota el turno de cada egreso** (`jornadaId` en los campos de `movimientos`):
+  hasta ahora solo el de las ventas, y sin eso no se podía deshacer el pase de un egreso.
+- **Lo que no arregla, y queda para decidir:** las ventas de un turno que no llegó **igual cuentan
+  en Reportes**, que suma por fecha y no mira el turno. Si son copias, ese mes las cuenta dos veces,
+  antes y después del pase. Sacarlas de ahí es borrarlas, y eso es una decisión aparte (borrados: OK
+  de Emmanuel en Code). No con `borrarVenta`: devuelve el stock, y por una venta de octubre eso
+  movería el stock de hoy.
+
+Probado:
+- 6 pruebas nuevas. Se rompieron las funciones de 9 maneras a propósito y las 9 se pusieron en
+  rojo:
+  - la hora cuenta para ser copia;
+  - sin precio;
+  - empareja más de una vez;
+  - la pregunta no avisa;
+  - deshace lo que se movió a otro lado (en la lista y en la base);
+  - cualquier cambio de turno es un pase;
+  - «son copias» sin constancia;
+  - egresos sin historial.
+- En el navegador, `pruebas/e2e/copias-del-pase.cjs`:
+  - la tarjeta avisa y la pregunta del pase empieza con «OJO»;
+  - pasadas igual, aparecen en «Ventas pasadas al turno del servidor» sin salir de la pantalla;
+  - deshacer las vuelve, y el turno del servidor queda cerrado con su misma hora;
+  - vuelven a la lista con el aviso, y «Son copias» deja la constancia sin tocar ninguna venta;
+  - con el conteo de copias roto, la prueba muestra «(no avisa)».
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -5066,9 +5118,13 @@ sigue.
       Emmanuel del 11/12, publicada): la corre el asistente con el usuario dueño, en Turnos del día →
       «Limpiar los turnos repetidos de la importación», mirando la lista antes del botón y la
       confirmación del servidor al final. Los que no son iguales quedan para mirarlos a mano.
-- [ ] **Pasar las 2 ventas del turno del 20/10 tarde al que está en el servidor** (COD-049): con
-      el OK de Emmanuel en Code, el asistente con el usuario dueño, en Turnos del día. Antes del
-      20/12: después, la lista ya no lo muestra (mira 60 días).
+- [ ] **Deshacer el pase del 20/10 tarde** (COD-052): el pase se corrió el 17/12 y eran copias.
+      Si Sandra confirma que son copias, con el OK de Emmanuel en Code: un dueño, en Turnos del
+      día, «Deshacer este pase» y después «Son copias: no pasarlas». El segundo paso, antes del
+      20/12: después, la lista ya no lo muestra (mira 60 días). Quedan dos cosas para decidir:
+      - la hora de cierre de ese turno cambió al reabrirlo el 17/12, y tiene el motivo de la
+        diferencia de entonces;
+      - las 2 ventas copiadas siguen contando en el Reportes de octubre, y sacarlas es borrarlas.
 - [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
       Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
       se cargue, la Caja cobra como siempre.
