@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, engancharAutor, historialAlDia } from '../db/db'
 import { guardarCuentas } from '../db/cuentas'
 import {
+  cuentasConImpuesto,
   cuentasDelNegocio,
   cuentasParaElegir,
   dondeAcredita,
@@ -83,5 +84,20 @@ describe('guardar las cuentas', () => {
     await historialAlDia()
     expect((await db.historial.where('[tabla+clave]').equals(['configuracion', ID_CUENTAS]).toArray()).map((h) => h.campo)).toContain('lista')
     await expect(guardarCuentas([...lista, nueva('x', 'Caja grande')], {})).rejects.toThrow(/dos cuentas/)
+  })
+
+  it('el impuesto a los débitos y créditos se marca por cuenta, se guarda y se lee; el efectivo nunca (COD-047)', async () => {
+    const lista = cuentasDelNegocio(undefined).map((c) =>
+      c.id === 'banco' || c.id === 'cajaGrande' ? { ...c, impuestoDebitosCreditos: true } : c,
+    )
+    await guardarCuentas([...lista, nueva('macro', 'Banco Macro', { impuestoDebitosCreditos: true })], {})
+    const guardada = await db.configuracion.get(ID_CUENTAS)
+    expect(guardada?.lista?.find((c) => c.id === 'banco')).toMatchObject({ impuestoDebitosCreditos: true })
+    // En una de efectivo no se guarda, aunque llegue marcada.
+    expect(guardada?.lista?.find((c) => c.id === 'cajaGrande')).not.toHaveProperty('impuestoDebitosCreditos')
+    expect(guardada?.lista?.find((c) => c.id === 'mercadoPago')).not.toHaveProperty('impuestoDebitosCreditos')
+    const leidas = cuentasDelNegocio(guardada)
+    expect([...cuentasConImpuesto(leidas)].sort()).toEqual(['banco', 'macro'])
+    expect(cuentasConImpuesto([nueva('x', 'Efectivo raro', { tipo: 'efectivo', impuestoDebitosCreditos: true })]).size).toBe(0)
   })
 })
