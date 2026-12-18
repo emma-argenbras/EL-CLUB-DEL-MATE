@@ -17,6 +17,7 @@ import { SECCIONES_CONFIGURABLES } from '../db/db'
 import { seccionesVisibles } from '../sync/sesion'
 import { useSesion } from '../sync/useSesion'
 import { soloMira, veLosNumeros } from '../sync/permisos'
+import { useOpcionesDelMes } from '../lib/useOpcionesDelMes'
 
 
 function semaforo(puntaje: number): { emoji: string; texto: string; clase: string } {
@@ -52,9 +53,10 @@ export default function Panel() {
     () => db.movimientos.where('fecha').between(`${mes}-00`, `${mes}-32`).toArray(),
     [mes],
   )
+  const opciones = useOpcionesDelMes()
   const resumen = useMemo(
-    () => resumirMes(ventas ?? [], movimientos ?? []),
-    [ventas, movimientos],
+    () => resumirMes(ventas ?? [], movimientos ?? [], opciones),
+    [ventas, movimientos, opciones],
   )
 
   const porPlazo = useMemo(() => agruparPorPlazo(hallazgos), [hallazgos])

@@ -2,13 +2,15 @@ import {
   type Arqueo,
   type Jornada,
   type Movimiento,
+  type MedioPago,
   type Producto,
   type Venta,
   MEDIOS_BANCO,
   cobrosDe,
   esRecargo,
 } from '../db/db'
-import { costoDeLaVenta, restaEnElResultado } from './bolsa'
+import { costoDeLaVenta, porQueNoResta, restaEnElResultado } from './bolsa'
+import { cuentaDelCobro } from './cuentaDelCobro'
 import { hoyISO } from './formato'
 import { precioDeLiquidacion } from './liquidacion'
 
@@ -167,8 +169,24 @@ export interface ResumenMes {
   margenContribucionPorcentual: number
   gastosVariables: number
   gastosFijos: number
-  /** Margen de contribucion menos gastos fijos: el resultado del mes. */
+  /**
+   * Lo que se quedó la procesadora de las tarjetas, con el % que guardó
+   * cada cobro (18/12, COD-047). Resta después del margen.
+   */
+  comisionesTarjeta: number
+  /** Los cobros con tarjeta sin el % cargado: no restan, y el resultado sale más alto. */
+  cobrosSinComision: number
+  montoSinComision: number
+  /** El impuesto a los débitos y créditos de lo que entró en las cuentas que lo pagan (COD-047). */
+  impuestoDebitosCreditos: number
+  /** Margen de contribucion menos comisiones, impuesto y gastos fijos: el resultado del mes. */
   resultado: number
+  /** Lo pagado a proveedores en el mes: no resta, la mercaderia ya resto al venderse (COD-034). */
+  pagosProveedores: number
+  /** Lo que se llevaron los dueños: va abajo del resultado, no es un gasto (COD-034). */
+  retirosDuenos: number
+  /** El resultado menos los retiros de los dueños. */
+  despuesDeRetiros: number
   ventasSinCosto: number
   montoSinCosto: number
   diasConVentas: number
@@ -178,7 +196,21 @@ export interface ResumenMes {
   diferenciaCambios: number
 }
 
-export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenMes {
+/**
+ * La tasa general del impuesto a los débitos y créditos bancarios (ley
+ * 25.413), sobre lo que entra en la cuenta. Es la de la ley, no un número
+ * del negocio; en Ajustes se marca qué cuentas lo pagan (COD-047).
+ */
+export const IMPUESTO_DEBITOS_CREDITOS_PCT = 0.6
+
+export interface OpcionesDelMes {
+  /** Dónde acredita cada medio, para los cobros que no guardaron su cuenta. */
+  acreditaEn?: Partial<Record<MedioPago, string>>
+  /** Las cuentas que pagan el impuesto a los débitos y créditos. */
+  cuentasConImpuesto?: ReadonlySet<string>
+}
+
+export function resumirMes(ventas: Venta[], movimientos: Movimiento[], opciones: OpcionesDelMes = {}): ResumenMes {
   let ventasEfectivo = 0
   let ventasBanco = 0
   let unidades = 0
@@ -186,6 +218,10 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenM
   let ventasSinCosto = 0
   let montoSinCosto = 0
   const dias = new Set<string>()
+  let comisionesTarjeta = 0
+  let cobrosSinComision = 0
+  let montoSinComision = 0
+  let impuestoDebitosCreditos = 0
   let ventasSueltas = 0
   const cambios = new Set<string>()
   let diferenciaCambios = 0
@@ -207,6 +243,20 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenM
     for (const c of cobrosDe(v)) {
       if (c.medio === 'EFECTIVO') ventasEfectivo += c.monto
       else ventasBanco += c.monto
+      // Lo que se queda la procesadora, con el % de ese cobro (COD-047).
+      if (c.medio === 'DEBITO' || c.medio === 'CREDITO') {
+        if (c.comisionPct === null || c.comisionPct === undefined) {
+          if (c.monto !== 0) {
+            cobrosSinComision += 1
+            montoSinComision += c.monto
+          }
+        } else {
+          comisionesTarjeta += Math.round((c.monto * c.comisionPct) / 100)
+        }
+      }
+      if (c.medio !== 'EFECTIVO' && opciones.cuentasConImpuesto?.has(cuentaDelCobro(c, opciones.acreditaEn ?? {}))) {
+        impuestoDebitosCreditos += Math.round((c.monto * IMPUESTO_DEBITOS_CREDITOS_PCT) / 100)
+      }
     }
     if (!esRecargo(v)) unidades += v.cantidad
     dias.add(v.fecha)
@@ -220,11 +270,15 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenM
     }
   }
 
-  // Las compras de bolsas de regalo no restan: cada bolsa ya restó al
-  // venderse, como costo de la venta.
-  const gastos = movimientos.filter(
-    (m) => (m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA') && restaEnElResultado(m),
-  )
+  // Las compras de bolsas y los pagos a proveedores no restan: lo que
+  // compraron ya restó al venderse, como costo de la venta. Los retiros de
+  // los dueños van aparte (ver porQueNoResta).
+  const egresos = movimientos.filter((m) => m.tipo === 'GASTO_CAJA_GRANDE' || m.tipo === 'EGRESO_CAJA')
+  const gastos = egresos.filter(restaEnElResultado)
+  const sumaDe = (que: ReturnType<typeof porQueNoResta>) =>
+    egresos.filter((m) => porQueNoResta(m) === que).reduce((suma, m) => suma + m.monto, 0)
+  const pagosProveedores = sumaDe('mercaderia')
+  const retirosDuenos = sumaDe('retiro')
   const gastosVariables = gastos
     .filter((m) => m.esVariable)
     .reduce((suma, m) => suma + m.monto, 0)
@@ -247,7 +301,14 @@ export function resumirMes(ventas: Venta[], movimientos: Movimiento[]): ResumenM
       ventasTotales > 0 ? (margenContribucion / ventasTotales) * 100 : 0,
     gastosVariables,
     gastosFijos,
-    resultado: margenContribucion - gastosFijos,
+    comisionesTarjeta,
+    cobrosSinComision,
+    montoSinComision: Math.round(montoSinComision * 100) / 100,
+    impuestoDebitosCreditos,
+    resultado: margenContribucion - comisionesTarjeta - impuestoDebitosCreditos - gastosFijos,
+    pagosProveedores,
+    retirosDuenos,
+    despuesDeRetiros: margenContribucion - comisionesTarjeta - impuestoDebitosCreditos - gastosFijos - retirosDuenos,
     ventasSinCosto,
     montoSinCosto,
     diasConVentas: dias.size,
@@ -539,6 +600,7 @@ export function resumirAnio(
   ventas: Venta[],
   movimientos: Movimiento[],
   hoy: string = hoyISO(),
+  opciones: OpcionesDelMes = {},
 ): ResumenAnual {
   const ventasPorMes = new Map<string, Venta[]>()
   const movimientosPorMes = new Map<string, Movimiento[]>()
@@ -562,7 +624,7 @@ export function resumirAnio(
   const meses: ResumenDeUnMes[] = conActividad.map((mes) => ({
     mes,
     enCurso: mes === mesActual,
-    ...resumirMes(ventasPorMes.get(mes) ?? [], movimientosPorMes.get(mes) ?? []),
+    ...resumirMes(ventasPorMes.get(mes) ?? [], movimientosPorMes.get(mes) ?? [], opciones),
   }))
 
   // El mes que todavia esta corriendo no se compara con los cerrados:
@@ -574,7 +636,7 @@ export function resumirAnio(
   return {
     anio,
     meses,
-    total: resumirMes(ventas, movimientos),
+    total: resumirMes(ventas, movimientos, opciones),
     mejorMes: ordenadosPorVenta[0] ?? null,
     peorMes: ordenadosPorVenta.length > 1 ? ordenadosPorVenta[ordenadosPorVenta.length - 1] : null,
     promedioMensual: conVentas.length

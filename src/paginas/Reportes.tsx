@@ -11,6 +11,7 @@ import { descontadoEn } from '../lib/descuentoEfectivo'
 import { soloMira } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import { costoDeLaVenta } from '../lib/bolsa'
+import { useOpcionesDelMes } from '../lib/useOpcionesDelMes'
 
 export default function Reportes() {
   const navegar = useNavigate()
@@ -30,10 +31,20 @@ export default function Reportes() {
     [mes],
   )
 
+  const opciones = useOpcionesDelMes()
   const resumen = useMemo(
-    () => resumirMes(ventas ?? [], movimientos ?? []),
-    [ventas, movimientos],
+    () => resumirMes(ventas ?? [], movimientos ?? [], opciones),
+    [ventas, movimientos, opciones],
   )
+  // Lo que resta después del margen, en palabras (COD-047).
+  const loQueCubre = [
+    resumen.comisionesTarjeta > 0 ? 'las comisiones de tarjeta' : null,
+    resumen.impuestoDebitosCreditos > 0 ? 'el impuesto' : null,
+    'los gastos fijos',
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .replace(/, ([^,]*)$/, ' y $1')
   const desglose = useMemo(() => desglosarGastos(movimientos ?? []), [movimientos])
   // Lo que se descontó por pago en efectivo (COD-050): ya está restado de lo vendido.
   const descontado = useMemo(() => descontadoEn(ventas ?? []), [ventas])
@@ -226,6 +237,18 @@ export default function Reportes() {
                 {plata(resumen.margenContribucion)}
               </span>
             </div>
+            {(resumen.comisionesTarjeta > 0 || resumen.cobrosSinComision > 0) && (
+              <div className="fila" aria-label="Comisiones de tarjeta">
+                <span className="fila-etiqueta">− Comisiones de tarjeta (lo que se queda la procesadora)</span>
+                <span className="fila-valor negativo">−{plata(resumen.comisionesTarjeta)}</span>
+              </div>
+            )}
+            {resumen.impuestoDebitosCreditos > 0 && (
+              <div className="fila" aria-label="Impuesto a los débitos y créditos">
+                <span className="fila-etiqueta">− Impuesto a los débitos y créditos</span>
+                <span className="fila-valor negativo">−{plata(resumen.impuestoDebitosCreditos)}</span>
+              </div>
+            )}
             <div className="fila">
               <span className="fila-etiqueta">− Gastos fijos</span>
               <span className="fila-valor negativo">−{plata(resumen.gastosFijos)}</span>
@@ -240,10 +263,47 @@ export default function Reportes() {
             </div>
             <p className="silencio" style={{ marginTop: 10 }}>
               {resumen.resultado >= 0
-                ? 'El mes dio a favor: el margen alcanzó para cubrir los gastos fijos.'
-                : `El mes dio en contra: faltaron ${plata(Math.abs(resumen.resultado))} para cubrir los gastos fijos.`}
+                ? `El mes dio a favor: el margen alcanzó para cubrir ${loQueCubre}.`
+                : `El mes dio en contra: faltaron ${plata(Math.abs(resumen.resultado))} para cubrir ${loQueCubre}.`}
             </p>
+            {resumen.retirosDuenos > 0 && (
+              <div aria-label="Retiros de los dueños">
+                <div className="fila">
+                  <span className="fila-etiqueta">− Retiros de los dueños</span>
+                  <span className="fila-valor negativo">−{plata(resumen.retirosDuenos)}</span>
+                </div>
+                <div className="fila destacada">
+                  <span className="fila-etiqueta">Lo que queda después de los retiros</span>
+                  <span className={resumen.despuesDeRetiros >= 0 ? 'fila-valor positivo' : 'fila-valor negativo'}>
+                    {plata(resumen.despuesDeRetiros)}
+                  </span>
+                </div>
+                <p className="silencio" style={{ marginTop: 6 }}>
+                  Los retiros no son un gasto del negocio: es plata que se llevan los dueños. Por eso van abajo del
+                  resultado y no lo cambian.
+                </p>
+              </div>
+            )}
+            {resumen.pagosProveedores > 0 && (
+              <p className="silencio" aria-label="Pagos a proveedores" style={{ marginTop: 6 }}>
+                Pagos a proveedores del mes: {plata(resumen.pagosProveedores)}. No restan acá: la mercadería ya resta como
+                costo de lo vendido, y restar también el pago la contaba dos veces. Se siguen viendo en Gastos y en la
+                cuenta corriente de cada proveedor. Si alguno no es mercadería (un servicio, un flete aparte), pasalo a su
+                categoría en Gastos para que reste.
+              </p>
+            )}
           </div>
+
+          {resumen.cobrosSinComision > 0 && (
+            <div className="aviso aviso-ojo" aria-label="Cobros sin comisión">
+              <strong>{resumen.cobrosSinComision}</strong>{' '}
+              {resumen.cobrosSinComision === 1 ? 'cobro con tarjeta' : 'cobros con tarjeta'} por{' '}
+              <strong>{plata(resumen.montoSinComision)}</strong>{' '}
+              {resumen.cobrosSinComision === 1 ? 'no tiene' : 'no tienen'} la comisión de la procesadora cargada: no
+              restan nada, así que el resultado sale más alto que el real. Cargá el % de cada plan en Ajustes → Tarjetas
+              y planes; vale para los cobros de ahí en adelante.
+            </div>
+          )}
 
           {/* ---- De que estan hechos esos dos totales de gastos ---- */}
           <DesgloseGastos desglose={desglose} />
@@ -254,8 +314,8 @@ export default function Reportes() {
               <strong>{resumen.ventasSinCosto}</strong>{' '}
               {resumen.ventasSinCosto === 1 ? 'venta' : 'ventas'} por{' '}
               <strong>{plata(resumen.montoSinCosto)}</strong> no tienen precio de compra cargado.
-              Ese monto entra completo como margen, así que el número real es más bajo. Cargá el
-              costo en Productos para que la cuenta cierre.
+              Ese monto entra completo como margen, así que el margen y el resultado reales son más
+              bajos. Cargá el costo en Productos para que la cuenta cierre.
             </div>
           )}
 

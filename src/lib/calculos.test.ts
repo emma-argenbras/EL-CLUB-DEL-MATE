@@ -14,6 +14,7 @@ import {
   resumirJornada,
   precioAtrasado,
   precioDesactualizado,
+  IMPUESTO_DEBITOS_CREDITOS_PCT,
   resumirAnio,
   resumirMes,
   sinStock,
@@ -282,16 +283,16 @@ describe('desglosarGastos', () => {
     const d = desglosarGastos([
       movimiento({ id: 'a', categoria: 'ALQUILER', monto: 1150000, esVariable: false }),
       movimiento({ id: 'b', categoria: 'SERVICIOS', monto: 64000, esVariable: false }),
-      movimiento({ id: 'c', categoria: 'PROVEEDORES', monto: 200000, esVariable: true }),
-      movimiento({ id: 'd', categoria: 'PROVEEDORES', monto: 100000, esVariable: true }),
+      movimiento({ id: 'c', categoria: 'OTROS', monto: 200000, esVariable: true }),
+      movimiento({ id: 'd', categoria: 'OTROS', monto: 100000, esVariable: true }),
     ])
 
     expect(d.fijos.total).toBe(1214000)
     expect(d.variables.total).toBe(300000)
     expect(d.total).toBe(1514000)
-    // Las dos compras al mismo proveedor quedan juntas en una categoria.
+    // Los dos gastos de la misma categoria quedan juntos.
     expect(d.variables.categorias).toHaveLength(1)
-    expect(d.variables.categorias[0].categoria).toBe('PROVEEDORES')
+    expect(d.variables.categorias[0].categoria).toBe('OTROS')
     expect(d.variables.categorias[0].movimientos).toHaveLength(2)
   })
 
@@ -675,5 +676,88 @@ describe('un ticket pagado con dos medios (06/11)', () => {
     )
     expect(r.banco).toBe(46000)
     expect(r.unidades).toBe(1)
+  })
+})
+
+describe('el resultado del mes: proveedores, retiros, comisiones e impuesto (18/12, COD-034 y COD-047)', () => {
+  // Montos inventados.
+  const ventaCon = (id: string, total: number, pagos: Venta['pagos']) =>
+    venta({ id, total, precioUnitario: total, costoUnitario: 0, medioPago: pagos![0].medio, pagos })
+
+  it('los pagos a proveedores no restan: la mercadería ya restó al venderse; se informan aparte', () => {
+    const r = resumirMes(
+      [venta({ total: 10000, precioUnitario: 10000, costoUnitario: 4000 })],
+      [
+        movimiento({ id: 'p', categoria: 'PROVEEDORES', monto: 3000, esVariable: true }),
+        movimiento({ id: 'o', categoria: 'OTROS', monto: 500, esVariable: true }),
+      ],
+    )
+    expect(r.costoMercaderia).toBe(4000)
+    expect(r.gastosVariables).toBe(500)
+    expect(r.margenContribucion).toBe(5500)
+    expect(r.pagosProveedores).toBe(3000)
+    expect(desglosarGastos([movimiento({ id: 'p', categoria: 'PROVEEDORES', monto: 3000 })]).total).toBe(0)
+  })
+
+  it('los retiros de los dueños no son gasto: van abajo del resultado', () => {
+    const r = resumirMes(
+      [venta({ total: 10000, precioUnitario: 10000, costoUnitario: 4000 })],
+      [
+        movimiento({ id: 'f', tipo: 'GASTO_CAJA_GRANDE', categoria: 'ALQUILER', monto: 2000, esVariable: false }),
+        movimiento({ id: 'r', tipo: 'GASTO_CAJA_GRANDE', categoria: 'RETIRO SOCIOS', monto: 1500, esVariable: false }),
+      ],
+    )
+    expect(r.gastosFijos).toBe(2000)
+    expect(r.resultado).toBe(4000)
+    expect(r.retirosDuenos).toBe(1500)
+    expect(r.despuesDeRetiros).toBe(2500)
+  })
+
+  it('las comisiones de tarjeta restan después del margen, con el % de cada cobro; los que no lo tienen, se cuentan', () => {
+    const r = resumirMes(
+      [
+        ventaCon('a', 10000, [{ medio: 'CREDITO', monto: 10000, comisionPct: 10 }]),
+        ventaCon('b', 2000, [{ medio: 'DEBITO', monto: 2000, comisionPct: 1.5 }]),
+        ventaCon('c', 3000, [{ medio: 'CREDITO', monto: 3000 }]),
+        ventaCon('d', 5000, [{ medio: 'EFECTIVO', monto: 5000 }]),
+        ventaCon('e', 1000, [{ medio: 'QR', monto: 1000 }]),
+      ],
+      [],
+    )
+    expect(r.margenContribucion).toBe(21000)
+    expect(r.comisionesTarjeta).toBe(1000 + 30)
+    expect(r.cobrosSinComision).toBe(1)
+    expect(r.montoSinComision).toBe(3000)
+    expect(r.resultado).toBe(21000 - 1030)
+  })
+
+  it('un cobro mixto: la comisión va solo sobre la parte con tarjeta', () => {
+    const r = resumirMes([ventaCon('m', 4000, [{ medio: 'EFECTIVO', monto: 1000 }, { medio: 'CREDITO', monto: 3000, comisionPct: 10 }])], [])
+    expect(r.comisionesTarjeta).toBe(300)
+  })
+
+  it('el impuesto a los débitos y créditos: solo lo que entra en las cuentas marcadas, nunca el efectivo', () => {
+    const ventas = [
+      ventaCon('q', 10000, [{ medio: 'QR', monto: 10000, cuenta: 'banco' }]),
+      ventaCon('t', 20000, [{ medio: 'TRANSFERENCIA', monto: 20000, cuenta: 'mercadoPago' }]),
+      // Sin cuenta guardada: la de Ajustes para ese medio.
+      ventaCon('c', 5000, [{ medio: 'CREDITO', monto: 5000, comisionPct: 0 }]),
+      ventaCon('e', 7000, [{ medio: 'EFECTIVO', monto: 7000 }]),
+    ]
+    const sin = resumirMes(ventas, [])
+    expect(sin.impuestoDebitosCreditos).toBe(0)
+    // Aunque el efectivo apuntara a una cuenta marcada, no paga: no entra en ningún banco.
+    const con = resumirMes(ventas, [], { acreditaEn: { CREDITO: 'banco', EFECTIVO: 'banco' }, cuentasConImpuesto: new Set(['banco']) })
+    expect(IMPUESTO_DEBITOS_CREDITOS_PCT).toBe(0.6)
+    expect(con.impuestoDebitosCreditos).toBe(60 + 30)
+    expect(con.resultado).toBe(sin.resultado - 90)
+  })
+
+  it('el año pasa las mismas opciones a cada mes', () => {
+    const a = resumirAnio('2026', [ventaCon('q', 10000, [{ medio: 'QR', monto: 10000, cuenta: 'banco' }])], [], '2026-12-18', {
+      cuentasConImpuesto: new Set(['banco']),
+    })
+    expect(a.meses[0].impuestoDebitosCreditos).toBe(60)
+    expect(a.total.impuestoDebitosCreditos).toBe(60)
   })
 })

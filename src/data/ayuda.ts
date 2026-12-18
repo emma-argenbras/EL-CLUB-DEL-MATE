@@ -1094,7 +1094,7 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Gastos',
     pregunta: '¿Qué diferencia hay entre un gasto fijo y uno variable?',
     respuesta:
-      'Un gasto fijo se paga todos los meses más o menos igual, vendas mucho o poco (alquiler, sueldos, contador). Un gasto variable depende de cuánto se vende (comisiones de tarjeta, flete, packaging). Esta diferencia importa para el reporte: los variables se restan del margen de contribución, los fijos se restan después, para llegar al resultado final del mes.',
+      'Un gasto fijo se paga todos los meses más o menos igual, vendas mucho o poco (alquiler, sueldos, contador). Un gasto variable depende de cuánto se vende (flete, packaging). Esta diferencia importa para el reporte: los variables se restan del margen de contribución, los fijos se restan después, para llegar al resultado final del mes.\n\nLas comisiones de tarjeta no se cargan como gasto: Reportes las calcula con el % de cada cobro. Los pagos a proveedores y los retiros de los dueños se cargan, pero no restan en el resultado (ver «¿Qué resta en el resultado del mes y qué no?»).',
     palabrasClave: ['margen de contribucion', 'resultado del mes'],
     requiereSeccion: 'gastos',
   },
@@ -1133,6 +1133,16 @@ export const AYUDA: EntradaAyuda[] = [
     pregunta: '¿Qué es el margen de contribución?',
     respuesta:
       'Es lo que queda de las ventas después de restar el costo de la mercadería vendida y los gastos variables. Ese número tiene que alcanzar para cubrir los gastos fijos (alquiler, sueldos) — si sobra, el mes dio a favor; si no alcanza, dio en contra. Se ve completo en Reportes, con el detalle de cómo se arma.',
+    requiereSeccion: 'reportes',
+  },
+  {
+    id: 'resultado-del-mes',
+    categoria: 'Reportes',
+    pregunta: '¿Qué resta en el resultado del mes y qué no?',
+    respuesta:
+      'Desde el 18/12, Reportes arma el resultado así: ventas, menos el costo de la mercadería vendida, menos los gastos variables, da el margen de contribución. Al margen se le restan las comisiones de tarjeta, el impuesto a los débitos y créditos y los gastos fijos, y eso da el resultado del mes.\n\n• Los pagos a proveedores (categoría PROVEEDORES) no restan. La mercadería ya resta como costo de lo que se vende: si también restara el pago, se contaría dos veces. Se siguen viendo en Gastos y en la cuenta corriente del proveedor. Si un gasto de PROVEEDORES no es mercadería (un servicio, un flete aparte), pasalo a su categoría para que reste.\n\n• Los retiros de los dueños (RETIRO SOCIOS) no son un gasto del negocio. Van abajo del resultado: «Retiros de los dueños» y «Lo que queda después de los retiros».\n\n• Las comisiones de tarjeta salen del % que tenía el plan cuando se cobró. Los cobros sin % cargado no restan, y Reportes avisa cuántos son: ahí el resultado sale más alto que el real. El % se carga en Ajustes → Tarjetas y planes.\n\n• El impuesto a los débitos y créditos se resta solo de lo que entra en las cuentas marcadas en Ajustes → Cuentas del negocio. Si ya lo cargás como gasto en IMPUESTOS, no marques la cuenta, para no contarlo dos veces.\n\n• Las ventas sin costo cargado no restan nada: mientras haya, el margen y el resultado salen más altos que los reales. Reportes dice cuántas son.',
+    palabrasClave: ['resultado del mes', 'proveedores', 'retiros', 'retiro socios', 'comisiones', 'comision de tarjeta', 'impuesto al cheque', 'debitos y creditos', 'cuenta dos veces'],
+    soloOwner: true,
     requiereSeccion: 'reportes',
   },
   {

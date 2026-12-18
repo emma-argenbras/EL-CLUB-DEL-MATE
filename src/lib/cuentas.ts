@@ -32,6 +32,11 @@ export interface CuentaDelNegocio {
   /** De quién es la cuenta (para la factura de lo que acredita ahí). */
   titular: string | null
   activa: boolean
+  /**
+   * Si paga el impuesto a los débitos y créditos sobre lo que entra
+   * (18/12, COD-047): Reportes lo resta del resultado.
+   */
+  impuestoDebitosCreditos?: boolean
 }
 
 /** Las cuatro de siempre, con los ids que tiene guardados cada movimiento. */
@@ -65,7 +70,13 @@ export function cuentasDelNegocio(config: Pick<Configuracion, 'lista'> | null | 
     const g = guardadas.get(base.id)
     if (!g) return { ...base }
     if (CUENTAS_FIJAS.has(base.id)) return { ...base, titular: g.titular ?? null }
-    return { ...base, nombre: g.nombre.trim() || base.nombre, titular: g.titular ?? null, activa: g.activa !== false }
+    return {
+      ...base,
+      nombre: g.nombre.trim() || base.nombre,
+      titular: g.titular ?? null,
+      activa: g.activa !== false,
+      ...(g.impuestoDebitosCreditos === true ? { impuestoDebitosCreditos: true } : {}),
+    }
   })
   const nuevas = [...guardadas.values()]
     .filter((c) => !CUENTAS_DE_SIEMPRE.some((b) => b.id === c.id))
@@ -76,6 +87,11 @@ export function cuentasDelNegocio(config: Pick<Configuracion, 'lista'> | null | 
 function esCuenta(c: unknown): c is CuentaDelNegocio {
   const x = c as CuentaDelNegocio | null
   return !!x && typeof x.id === 'string' && x.id !== '' && typeof x.nombre === 'string'
+}
+
+/** Las cuentas que pagan el impuesto a los débitos y créditos (COD-047). */
+export function cuentasConImpuesto(cuentas: CuentaDelNegocio[]): Set<string> {
+  return new Set(cuentas.filter((c) => c.tipo !== 'efectivo' && c.impuestoDebitosCreditos === true).map((c) => c.id))
 }
 
 /** El nombre que se ve de una cuenta; el id tal cual si no se la conoce. */
