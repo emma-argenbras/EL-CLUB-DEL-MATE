@@ -4,6 +4,7 @@ import { db, esRecargo } from '../db/db'
 import { desglosarGastos, resumirAnio } from '../lib/calculos'
 import { mesLindo, numero, plata, porcentaje } from '../lib/formato'
 import DesgloseGastos from './DesgloseGastos'
+import ElResultado, { AvisoDeComisiones } from './ElResultado'
 import { hoyISO } from '../lib/formato'
 import { useOpcionesDelMes } from '../lib/useOpcionesDelMes'
 
@@ -71,35 +72,10 @@ export default function ReporteAnual({ anio }: { anio: string }) {
           <span className="fila-etiqueta">Ventas del año</span>
           <span className="fila-valor">{plata(total.ventasTotales)}</span>
         </div>
-        <div className="fila">
-          <span className="fila-etiqueta">− Costo de la mercadería vendida</span>
-          <span className="fila-valor negativo">−{plata(total.costoMercaderia)}</span>
-        </div>
-        <div className="fila">
-          <span className="fila-etiqueta">− Gastos variables</span>
-          <span className="fila-valor negativo">−{plata(total.gastosVariables)}</span>
-        </div>
-        <div className="fila destacada">
-          <span className="fila-etiqueta">Margen de contribución</span>
-          <span
-            className={
-              total.margenContribucion >= 0 ? 'fila-valor positivo' : 'fila-valor negativo'
-            }
-          >
-            {plata(total.margenContribucion)} · {porcentaje(total.margenContribucionPorcentual)}
-          </span>
-        </div>
-        <div className="fila">
-          <span className="fila-etiqueta">− Gastos fijos</span>
-          <span className="fila-valor negativo">−{plata(total.gastosFijos)}</span>
-        </div>
-        <div className="fila destacada">
-          <span className="fila-etiqueta">Resultado del año</span>
-          <span className={total.resultado >= 0 ? 'fila-valor positivo' : 'fila-valor negativo'}>
-            {plata(total.resultado)}
-          </span>
-        </div>
+        <ElResultado resumen={total} periodo="año" />
       </div>
+
+      <AvisoDeComisiones resumen={total} periodo="año" />
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">El año de un vistazo</p>

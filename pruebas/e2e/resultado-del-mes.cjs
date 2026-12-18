@@ -16,7 +16,10 @@ const fecha = A.dia(0)
   await A.sembrar('ventas', [
     venta('a', 10000, 4000, [{ medio: 'EFECTIVO', monto: 10000 }]),
     venta('b', 5000, 2000, [{ medio: 'CREDITO', monto: 5000, comisionPct: 10 }]),
-    venta('c', 3000, 1000, [{ medio: 'CREDITO', monto: 3000 }]),
+    // Un cobro viejo, sin el % guardado: se estima con el de hoy de su plan (COD-058).
+    venta('c', 3000, 1000, [{ medio: 'CREDITO', monto: 3000, tarjeta: 'Consumax', plan: '1 pago', cuotas: 1 }]),
+    // Uno de antes de los planes: dos tarjetas con distinto %, no se sabe cuál.
+    venta('f', 1000, 300, [{ medio: 'CREDITO', monto: 1000 }]),
     venta('d', 2000, 500, [{ medio: 'QR', monto: 2000, cuenta: 'banco' }]),
   ])
   const gasto = (id, categoria, monto, esVariable) => ({ id, fecha, tipo: 'GASTO_CAJA_GRANDE', concepto: categoria, monto, categoria, jornadaId: null, esVariable })
@@ -26,6 +29,10 @@ const fecha = A.dia(0)
     gasto('g3', 'ALQUILER', 2000, false),
     gasto('g4', 'RETIRO SOCIOS', 1500, false),
   ])
+  await A.sembrar('configuracion', [{ id: 'tarjetas', planes: [
+    { id: 'consumax-1', tarjeta: 'Consumax', nombre: '1 pago', medio: 'CREDITO', cuotas: 1, recargoPct: 0, comisionPct: 10 },
+    { id: 'otra-1', tarjeta: 'Otra', nombre: '1 pago', medio: 'CREDITO', cuotas: 1, recargoPct: 0, comisionPct: 7 },
+  ] }])
   await A.sembrar('configuracion', [{ id: 'cuentas', lista: [{ id: 'banco', nombre: 'Banco Santander', tipo: 'banco', titular: null, activa: true, impuestoDebitosCreditos: true }], acreditaEn: {} }])
 
   const b = await chromium.launch()
@@ -35,10 +42,22 @@ const fecha = A.dia(0)
   const arma = e.locator('.tarjeta', { hasText: 'Cómo se arma' })
   console.log('cómo se arma:', await A.texto(arma))
   console.log('sin comisión:', await e.locator('[aria-label="Cobros sin comisión"]').innerText().catch(() => '(no avisa)'))
+  console.log('estimadas:', await e.locator('[aria-label="Comisiones estimadas"]').innerText().catch(() => '(no avisa)'))
+  const renglonesDe = async (tarjeta) =>
+    (await tarjeta.locator('.fila').allInnerTexts()).map((t) => t.replace(/\n/g, ' ').replace(/ · .*%$/, '')).filter((t) => !/^(Ventas|De eso)/.test(t))
+  const delMes = await renglonesDe(arma)
   await arma.screenshot({ path: `${CAP}/resultado-del-mes.png` })
   // textContent, no innerText: los títulos van en mayúsculas por CSS.
   const pagina = await e.locator('body').evaluate((n) => n.textContent)
   console.log('el desglose de gastos nombra PROVEEDORES:', pagina.includes('PROVEEDORES'), '· RETIRO SOCIOS:', pagina.includes('RETIRO SOCIOS'), '· ALQUILER:', pagina.includes('ALQUILER'))
+
+  // Por año: los mismos renglones (COD-057).
+  await e.locator('button', { hasText: 'Por año' }).click(); await e.waitForTimeout(2500)
+  const delAnio = await renglonesDe(e.locator('.tarjeta', { hasText: 'Cómo se arma el año' }))
+  console.log('por año igual que por mes:', JSON.stringify(delAnio.map((t) => t.replace('del año', 'del mes'))) === JSON.stringify(delMes) ? 'sí' : `NO\n  mes: ${delMes.join(' | ')}\n  año: ${delAnio.join(' | ')}`)
+  const filaDe = async (mes) => (await e.locator('tr', { hasText: mes }).first().innerText().catch(() => '')).replace(/\t/g, ' | ')
+  console.log('tabla mes por mes:', await filaDe('Diciembre'))
+  await e.locator('.tarjeta', { hasText: 'Cómo se arma el año' }).screenshot({ path: `${CAP}/resultado-del-anio.png` })
 
   await e.goto(A.URL + '#/gastos'); await e.waitForTimeout(2500)
   console.log('gastos:', await A.texto(e.locator('.tarjeta').filter({ hasText: 'Total de gastos' }).first()))
