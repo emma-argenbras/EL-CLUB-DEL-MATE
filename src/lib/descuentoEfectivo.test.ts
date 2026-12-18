@@ -10,6 +10,7 @@ import {
   descontadoEn,
   descuentoDeLaConfiguracion,
   descuentoDelCobro,
+  porcentajeDelCobro,
   precioConDescuento,
 } from './descuentoEfectivo'
 
@@ -121,5 +122,44 @@ describe('el descuento en Ajustes (COD-050)', () => {
     await expect(guardarDescuentoEfectivo(100, ['EFECTIVO'])).rejects.toThrow(/entre 0 y 99/)
     await expect(guardarDescuentoEfectivo(-5, ['EFECTIVO'])).rejects.toThrow(/entre 0 y 99/)
     await expect(guardarDescuentoEfectivo(10, [])).rejects.toThrow(/al menos un medio/)
+  })
+})
+
+describe('el % de cada cobro, y sin descuento en un producto (COD-051)', () => {
+  it('sin tocar, viene el de Ajustes; se puede bajar, o poner 0 o vacío para cobrar sin descuento', () => {
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], null, false)).toEqual({ pct: 10, porque: null, problema: null })
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '5', false)).toEqual({ pct: 5, porque: null, problema: null })
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '7,5', false).pct).toBe(7.5)
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '10', false).pct).toBe(10)
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '0', false)).toEqual({ pct: 0, porque: 'sacado', problema: null })
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], ' ', false)).toEqual({ pct: 0, porque: 'sacado', problema: null })
+  })
+
+  it('pasar el de Ajustes, solo quien está al mando; un número imposible no se cobra', () => {
+    const empleada = porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '15', false)
+    expect(empleada.pct).toBe(0)
+    expect(empleada.problema).toMatch(/hasta 10 %/)
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], '15', true)).toEqual({ pct: 15, porque: null, problema: null })
+    for (const malo of ['abc', '-5', '100', '120']) {
+      expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO'], malo, true).problema).toMatch(/entre 0 y 99/)
+    }
+  })
+
+  it('con otro medio o pago mixto no hay descuento, escriba lo que escriba', () => {
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['DEBITO'], '5', true)).toEqual({ pct: 0, porque: 'otro-medio', problema: null })
+    expect(porcentajeDelCobro(SOLO_EFECTIVO, ['EFECTIVO', 'CREDITO'], '5', true)).toEqual({ pct: 0, porque: 'mixto', problema: null })
+  })
+
+  it('un producto sin descuento queda a precio de lista y sin los campos; los demás, con el %', () => {
+    const lista = [renglon(prod('A', 2000), 2), renglon(prod('B', 1500), 1)]
+    const cobrados = conDescuento(lista, 10, [true, false])
+    expect(totalesDelTicket(cobrados, []).subtotal).toBe(3600 + 1500)
+    expect(cobrados[1]).toEqual(lista[1])
+    expect(cobrados[1]).not.toHaveProperty('descuentoPct')
+    const filas = armarTicket(JORNADA, cobrados, [{ medio: 'EFECTIVO', monto: 5100, planId: null, cuenta: null }], '10:00', ids(2))
+    expect(filas.map((f) => [f.total, f.precioSinDescuento, f.descuentoPct])).toEqual([
+      [3600, 2000, 10],
+      [1500, undefined, undefined],
+    ])
   })
 })

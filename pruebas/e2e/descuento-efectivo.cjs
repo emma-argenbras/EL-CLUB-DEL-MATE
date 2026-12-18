@@ -1,7 +1,7 @@
 // COD-050 (17/12): el descuento por pago en efectivo. Sandra lo carga en
 // Ajustes; en la compu, un ticket en efectivo lo aplica solo y se ve el
 // precio de lista, el descuento y el total; «sin descuento» lo saca; con
-// pago mixto no hay y lo dice. En el celular, la venta suelta en efectivo
+// pago mixto no hay y lo dice. (Desde COD-051, «sin descuento» es poner 0.) En el celular, la venta suelta en efectivo
 // lo aplica y con débito no. Lo guardado lleva el precio sin descuento y el
 // %, el efectivo esperado cuadra y Reportes dice cuánto se descontó. La
 // empleada no ve Ajustes. Precios y porcentaje inventados.
@@ -47,7 +47,7 @@ const hoy = A.dia(0)
 
   // 3) El mismo ticket, «sin descuento».
   await sumar('M2')
-  await s.locator('label', { hasText: 'Sin descuento en este cobro' }).locator('input').check(); await s.waitForTimeout(300)
+  await s.locator('#descuento-ticket').fill('0'); await s.waitForTimeout(300)
   console.log('sin descuento:', await A.texto(totales))
   await s.locator('.caja-cobro button.boton-principal').click()
   await esperar(s, async () => (await A.listar('ventas')).length >= 3)
@@ -67,13 +67,13 @@ const hoy = A.dia(0)
   await g.goto(A.URL + '#/caja'); await g.waitForTimeout(2500)
   const buscarG = g.locator('input[placeholder="Código o nombre del producto…"]').first()
   await buscarG.fill('M2'); await g.waitForTimeout(400); await buscarG.press('Enter'); await g.waitForTimeout(600)
-  console.log('celular, efectivo:', await A.texto(g.locator('[aria-label="Descuento del cobro"]')), '· botón:', await g.locator('button.boton-principal', { hasText: 'Agregar' }).innerText())
+  console.log('celular, efectivo:', await A.texto(g.locator('[aria-label="Descuento de la venta"]')), '· botón:', await g.locator('button.boton-principal', { hasText: 'Agregar' }).innerText())
   await g.screenshot({ path: `${CAP}/descuento-celular.png`, fullPage: true })
   await g.locator('button.boton-principal', { hasText: 'Agregar' }).click()
   await esperar(g, async () => (await A.listar('ventas')).length >= 5)
   await buscarG.fill('M2'); await g.waitForTimeout(400); await buscarG.press('Enter'); await g.waitForTimeout(600)
   await g.locator('#medio').selectOption('DEBITO'); await g.waitForTimeout(300)
-  console.log('celular, débito: descuento a la vista:', await g.locator('[aria-label="Descuento del cobro"]').count(), '· botón:', await g.locator('button.boton-principal', { hasText: 'Agregar' }).innerText())
+  console.log('celular, débito: descuento a la vista:', await g.locator('[aria-label="Descuento de la venta"]').count(), '· botón:', await g.locator('button.boton-principal', { hasText: 'Agregar' }).innerText())
   await g.locator('button.boton-principal', { hasText: 'Agregar' }).click()
   await esperar(g, async () => (await A.listar('ventas')).length >= 6)
   await g.waitForTimeout(1500)
