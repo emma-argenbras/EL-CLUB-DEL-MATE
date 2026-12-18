@@ -1,4 +1,4 @@
-import { conMotivo, db, type Borrado } from './db'
+import { conMotivo, db, moverStock, type Borrado } from './db'
 
 /**
  * Borrar una venta suelta: la del renglón de Caja, o la que se deshace
@@ -44,10 +44,7 @@ export async function borrarVenta(id: string, motivo: string, quien: string | nu
       await db.borrados.put(constancia)
       await db.ventas.delete(id)
 
-      const producto = await db.productos.get(venta.codigo)
-      if (producto && producto.stock !== null && producto.stock !== undefined) {
-        await db.productos.update(venta.codigo, { stock: producto.stock + venta.cantidad })
-      }
+      await moverStock(venta.codigo, venta.cantidad)
       return true
     }),
   )

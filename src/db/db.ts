@@ -897,12 +897,20 @@ export type AccionCambio = 'guardar' | 'actualizar' | 'borrar'
  * de que db.ts dependa de el. Asi la base de datos funciona sola, sin
  * Firebase, y el motor se activa solamente si esta vinculado.
  */
-let alCambiar: ((tabla: NombreTabla, accion: AccionCambio, clave: string, doc: unknown) => void) | null =
-  null
+/**
+ * Lo que el motor necesita saber además del documento: si el stock de un
+ * producto cambió por una diferencia (una venta, un ingreso) y no por un
+ * número escrito a mano (18/12, COD-054, ver moverStock).
+ */
+export interface ExtraDelCambio {
+  stockDiferencia?: number
+}
 
-export function engancharSync(
-  callback: (tabla: NombreTabla, accion: AccionCambio, clave: string, doc: unknown) => void,
-): void {
+type AlCambiar = (tabla: NombreTabla, accion: AccionCambio, clave: string, doc: unknown, extra?: ExtraDelCambio) => void
+
+let alCambiar: AlCambiar | null = null
+
+export function engancharSync(callback: AlCambiar): void {
   alCambiar = callback
 }
 
@@ -997,6 +1005,58 @@ function esCambioRemoto(transaccion: Transaction | null | undefined): boolean {
     if (transaccionesRemotas.has(t)) return true
   }
   return false
+}
+
+/**
+ * Las diferencias de stock anotadas en cada transacción, por código
+ * (18/12, COD-054). Las anota moverStock justo antes de escribir, y las
+ * toma (y borra) el gancho de la base al ver ese cambio de stock.
+ */
+const diferenciasDeStock = new WeakMap<Transaction, Map<string, number>>()
+
+function tomarDiferenciaDeStock(transaccion: Transaction | null | undefined, codigo: string): number | undefined {
+  for (let t = transaccion; t; t = t.parent) {
+    const marcadas = diferenciasDeStock.get(t)
+    if (marcadas?.has(codigo)) {
+      const diferencia = marcadas.get(codigo)
+      marcadas.delete(codigo)
+      return diferencia
+    }
+  }
+  return undefined
+}
+
+/**
+ * Mueve el stock de un producto en una diferencia: una venta lo baja, un
+ * ingreso lo sube, borrar una venta lo devuelve (18/12, COD-054).
+ *
+ * Lee el stock de la base en el momento, adentro de la transacción, y no
+ * el que tenía el producto cuando se eligió en la pantalla. Y deja anotada
+ * la diferencia: el motor la manda al servidor como diferencia
+ * (`increment`), no como el número final. Así dos aparatos que venden lo
+ * mismo, o uno que estuvo sin conexión, no se pisan: el servidor suma las
+ * dos. Lo que se escribe a mano (el stock contado, en Productos) sigue
+ * yendo como número.
+ *
+ * Un producto que no lleva stock (null) no se toca. Devuelve el stock
+ * nuevo, o null si no lleva.
+ */
+export async function moverStock(codigo: string, diferencia: number): Promise<number | null> {
+  const mover = async (): Promise<number | null> => {
+    const producto = await db.productos.get(codigo)
+    if (!producto || producto.stock === null || producto.stock === undefined) return null
+    if (diferencia === 0) return producto.stock
+    const nuevo = producto.stock + diferencia
+    const transaccion = Dexie.currentTransaction
+    if (transaccion) {
+      const marcadas = diferenciasDeStock.get(transaccion) ?? new Map<string, number>()
+      marcadas.set(codigo, diferencia)
+      diferenciasDeStock.set(transaccion, marcadas)
+    }
+    await db.productos.update(codigo, { stock: nuevo })
+    return nuevo
+  }
+  return Dexie.currentTransaction ? mover() : db.transaction('rw', db.productos, mover)
 }
 
 class BaseECDM extends Dexie {
@@ -1530,6 +1590,12 @@ class BaseECDM extends Dexie {
         }
 
         const avisarSync = !remoto && Boolean(alCambiar)
+        // El stock movido por una diferencia (COD-054): se manda como
+        // diferencia, para que dos aparatos que venden lo mismo no se pisen.
+        const stockDiferencia =
+          nombre === 'productos' && !remoto && 'stock' in (mods as Record<string, unknown>)
+            ? tomarDiferenciaDeStock(transaccion, String(clave))
+            : undefined
         if (avisarSync || entradasHistorial.length > 0) {
           // Solo lo que cambio (ver AccionCambio). Una clave con punto es
           // una ruta adentro de un objeto (Dexie lo permite); el servidor
@@ -1539,7 +1605,15 @@ class BaseECDM extends Dexie {
           const enviar = parcial ? combinados : { ...obj, ...combinados }
           this.onsuccess = () => {
             anotarEnHistorial(entradasHistorial)
-            if (avisarSync) alCambiar!(nombre, parcial ? 'actualizar' : 'guardar', String(clave), enviar)
+            if (avisarSync) {
+              alCambiar!(
+                nombre,
+                parcial ? 'actualizar' : 'guardar',
+                String(clave),
+                enviar,
+                parcial && stockDiferencia !== undefined ? { stockDiferencia } : undefined,
+              )
+            }
           }
         }
         return combinados

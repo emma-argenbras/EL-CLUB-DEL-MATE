@@ -804,6 +804,15 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'productos',
   },
   {
+    id: 'stock-dos-aparatos',
+    categoria: 'Productos',
+    pregunta: 'Si vendemos el mismo producto en la compu y en el celular, ¿el stock queda bien?',
+    respuesta:
+      'Sí, desde el 18/12. Cada venta, cambio, ingreso de mercadería o venta borrada le dice al servidor cuánto se movió («uno menos», «cinco más») y no el número final. El servidor suma todo lo que le llega, aunque llegue tarde: si un celular estuvo sin internet y vende, cuando vuelve se descuenta igual, sin pisar lo que vendió la compu mientras tanto.\n\nLo que se escribe a mano en el producto (el stock contado) sí va como número: es el que vale desde ese momento.\n\nAntes, dos aparatos que vendían lo mismo se pisaban y se perdía un descuento.',
+    palabrasClave: ['stock', 'dos aparatos', 'celular y compu', 'sin internet', 'stock mal', 'no descuenta'],
+    requiereSeccion: 'productos',
+  },
+  {
     id: 'sin-stock',
     categoria: 'Productos',
     pregunta: 'Un producto dice "SIN STOCK", ¿qué significa y qué hago?',

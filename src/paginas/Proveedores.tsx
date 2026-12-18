@@ -25,7 +25,7 @@ import {
   textoDeConfirmacionAumento,
   textoDelAumentoHecho,
 } from '../lib/aumentoCostos'
-import { FORMAS_DE_COMPRA, tipoSegunCuenta, type CuentaDePago } from '../db/db'
+import { FORMAS_DE_COMPRA, moverStock, tipoSegunCuenta, type CuentaDePago } from '../db/db'
 import { useCuentas } from '../lib/useCuentas'
 import { cuentasParaElPago, problemaDelPago, queDescuenta } from '../lib/pagoProveedor'
 import { deshacerPase } from '../db/pagosComoGasto'
@@ -849,11 +849,8 @@ function CuentaCorriente({
 
     await db.transaction('rw', db.movimientosProveedor, db.productos, async () => {
       await db.movimientosProveedor.delete(m.id)
-      for (const it of items) {
-        const producto = await db.productos.get(it.codigo)
-        if (!producto || producto.stock == null) continue
-        await db.productos.update(it.codigo, { stock: producto.stock - it.cantidad })
-      }
+      // Como diferencia (COD-054); un producto sin stock no se toca.
+      for (const it of items) await moverStock(it.codigo, -it.cantidad)
     })
   }
 

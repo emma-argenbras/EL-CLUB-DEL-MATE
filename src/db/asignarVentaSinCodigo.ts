@@ -1,4 +1,4 @@
-import { conMotivo, db } from './db'
+import { conMotivo, db, moverStock } from './db'
 
 /**
  * Resolver una venta sin código: decir qué producto era.
@@ -43,9 +43,7 @@ export async function asignarVentaSinCodigo(
         descripcion: producto.descripcion,
         costoUnitario: producto.precioCompra ?? null,
       })
-      if (producto.stock !== null && producto.stock !== undefined) {
-        await db.productos.update(producto.codigo, { stock: producto.stock - actual.cantidad })
-      }
+      await moverStock(producto.codigo, -actual.cantidad)
       return { estado: 'asignada' } as const
     }),
   )
