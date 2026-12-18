@@ -1,11 +1,32 @@
 import { useEffect, useState } from 'react'
-import { leerTurnosParaRearmar, pasarAlTurnoDelServidor, rearmarTurnos } from '../db/rearmarTurnos'
+import {
+  deshacerPase,
+  leerPasesHechos,
+  leerTurnosParaRearmar,
+  marcarComoCopias,
+  pasarAlTurnoDelServidor,
+  rearmarTurnos,
+} from '../db/rearmarTurnos'
 import { db } from '../db/db'
 import { useSesion } from '../sync/useSesion'
 import { esDueno, soloMira } from '../sync/permisos'
 import { totalArqueo } from '../lib/calculos'
-import { fechaLinda, hoyISO, plata } from '../lib/formato'
-import { MOTIVO_REARMADO, motivoDelPase, nombreDelTurno, preguntaDelPase, saleDe, textoDeConfirmacion, type TurnoParaRearmar } from '../lib/rearmarTurnos'
+import { fechaLinda, fechaLocalISO, hoyISO, plata } from '../lib/formato'
+import {
+  MOTIVO_REARMADO,
+  horaDelMomento,
+  motivoDeCopias,
+  motivoDeDeshacer,
+  motivoDelPase,
+  nombreDelTurno,
+  preguntaDeCopias,
+  preguntaDeDeshacer,
+  preguntaDelPase,
+  saleDe,
+  textoDeConfirmacion,
+  type PaseHecho,
+  type TurnoParaRearmar,
+} from '../lib/rearmarTurnos'
 
 /**
  * Los turnos que tienen ventas pero no están en el servidor, con todo lo
@@ -19,6 +40,9 @@ import { MOTIVO_REARMADO, motivoDelPase, nombreDelTurno, preguntaDelPase, saleDe
  * Desde el 30/11 (COD-003) se le pregunta al servidor, una vez al abrir la
  * pantalla: no a este aparato, que puede tener copias viejas.
  */
+/** Avisa a «Pases hechos» que vuelva a mirar (COD-052). */
+const HUBO_UN_PASE = 'ecdm:hubo-un-pase'
+
 export default function TurnosQueNoLlegaron() {
   const [turnos, setTurnos] = useState<TurnoParaRearmar[] | null>(null)
   const [noSePudoMirar, setNoSePudoMirar] = useState<string | null>(null)
@@ -57,10 +81,28 @@ export default function TurnosQueNoLlegaron() {
     try {
       const r = await pasarAlTurnoDelServidor(t)
       setTurnos(turnos.filter((x) => x.id !== t.id))
+      // Que aparezca abajo, en «Ventas pasadas al turno del servidor», para poder deshacerlo.
+      window.dispatchEvent(new Event(HUBO_UN_PASE))
       setMensaje({
         ok: true,
         texto: `Listo: ${r.ventas === 1 ? 'pasó 1 venta' : `pasaron ${r.ventas} ventas`}${r.movimientos > 0 ? ` y ${r.movimientos} ${r.movimientos === 1 ? 'egreso' : 'egresos'}` : ''} al turno que ya estaba en el servidor. Queda en el historial con el motivo «${motivoDelPase(t)}».`,
       })
+    } catch (e) {
+      setMensaje({ ok: false, texto: `No se pudo: ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setTrabajando(false)
+    }
+  }
+
+  async function sonCopias(t: TurnoParaRearmar) {
+    if (!turnos || !t.turnoDelServidor) return
+    if (!confirm(preguntaDeCopias(t))) return
+    setTrabajando(true)
+    setMensaje(null)
+    try {
+      await marcarComoCopias(t, sesion.email ?? null)
+      setTurnos(turnos.filter((x) => x.id !== t.id))
+      setMensaje({ ok: true, texto: `Listo: no se pasó nada y el turno salió de la lista. Queda la constancia «${motivoDeCopias(t)}».` })
     } catch (e) {
       setMensaje({ ok: false, texto: `No se pudo: ${e instanceof Error ? e.message : String(e)}` })
     } finally {
@@ -110,6 +152,7 @@ export default function TurnosQueNoLlegaron() {
                 key={t.id}
                 t={t}
                 onPasar={puedePasar && t.turnoDelServidor ? () => void pasar(t) : undefined}
+                onCopias={puedePasar && t.turnoDelServidor ? () => void sonCopias(t) : undefined}
                 trabajando={trabajando}
               />
             ))}
@@ -132,7 +175,17 @@ export default function TurnosQueNoLlegaron() {
   )
 }
 
-function Renglon({ t, onPasar, trabajando }: { t: TurnoParaRearmar; onPasar?: () => void; trabajando?: boolean }) {
+function Renglon({
+  t,
+  onPasar,
+  onCopias,
+  trabajando,
+}: {
+  t: TurnoParaRearmar
+  onPasar?: () => void
+  onCopias?: () => void
+  trabajando?: boolean
+}) {
   return (
     <li className="item" style={{ display: 'block' }}>
       <div className="item-titulo">
@@ -154,10 +207,36 @@ function Renglon({ t, onPasar, trabajando }: { t: TurnoParaRearmar; onPasar?: ()
           <div className="aviso aviso-error" style={{ marginTop: 6 }}>
             {t.problema} Este no se rearma.
           </div>
-          {onPasar && (
-            <button className="boton-chico" style={{ marginTop: 6 }} disabled={trabajando} onClick={onPasar}>
-              Pasar {t.ventas === 1 ? 'esta venta' : `estas ${t.ventas} ventas`} al turno que ya está en el servidor
-            </button>
+          {(t.copias ?? 0) > 0 && (
+            <div className="aviso aviso-error" role="alert" aria-label="Parecen copias" style={{ marginTop: 6 }}>
+              <strong>
+                {t.copias === t.ventas
+                  ? t.ventas === 1
+                    ? 'Esta venta ya parece estar en ese turno'
+                    : `Estas ${t.ventas} ventas ya parecen estar en ese turno`
+                  : `${t.copias} de estas ventas ya parecen estar en ese turno`}
+              </strong>{' '}
+              (mismo producto, cantidad y precio; la hora puede ser otra): puede que sean copias. Si son copias, no las pases.
+            </div>
+          )}
+          {(onPasar || onCopias) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+              {onCopias && (t.copias ?? 0) > 0 && (
+                <button className="boton-chico" disabled={trabajando} onClick={onCopias}>
+                  Son copias: no pasarlas
+                </button>
+              )}
+              {onPasar && (
+                <button className="boton-chico" disabled={trabajando} onClick={onPasar}>
+                  Pasar {t.ventas === 1 ? 'esta venta' : `estas ${t.ventas} ventas`} al turno que ya está en el servidor
+                </button>
+              )}
+              {onCopias && !(t.copias ?? 0) && (
+                <button className="boton-chico" disabled={trabajando} onClick={onCopias}>
+                  Son copias: no pasarlas
+                </button>
+              )}
+            </div>
           )}
         </>
       ) : (
@@ -195,5 +274,84 @@ function Renglon({ t, onPasar, trabajando }: { t: TurnoParaRearmar; onPasar?: ()
         </>
       )}
     </li>
+  )
+}
+
+/**
+ * Los pases hechos que se pueden deshacer (17/12, COD-052): el 17/12 se
+ * pasaron al turno del 20/10 tarde dos ventas que ya estaban ahí, cargadas
+ * de nuevo esa noche. Deshacerlo vuelve las ventas al turno que no llegó,
+ * sin reabrir el del servidor ni tocar su hora de cierre. Solo un dueño.
+ */
+export function PasesHechos() {
+  const sesion = useSesion()
+  const puede = esDueno(sesion.perfil) && !soloMira(sesion.perfil)
+  const [pases, setPases] = useState<PaseHecho[] | null>(null)
+  const [trabajando, setTrabajando] = useState(false)
+  const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
+
+  useEffect(() => {
+    if (!puede) return
+    let vigente = true
+    const mirar = () => void leerPasesHechos().then((p) => vigente && setPases(p))
+    mirar()
+    window.addEventListener(HUBO_UN_PASE, mirar)
+    return () => {
+      vigente = false
+      window.removeEventListener(HUBO_UN_PASE, mirar)
+    }
+  }, [puede])
+
+  if (!puede || !pases || (pases.length === 0 && !mensaje)) return null
+
+  async function deshacer(p: PaseHecho) {
+    if (!pases) return
+    const destino = (await db.jornadas.get(p.destino)) ?? null
+    if (!confirm(preguntaDeDeshacer(p, destino))) return
+    setTrabajando(true)
+    setMensaje(null)
+    try {
+      const r = await deshacerPase(p)
+      setPases(pases.filter((x) => x !== p))
+      setMensaje({
+        ok: true,
+        texto: `Listo: ${r.ventas === 1 ? 'volvió 1 venta' : `volvieron ${r.ventas} ventas`}${r.movimientos > 0 ? ` y ${r.movimientos} ${r.movimientos === 1 ? 'egreso' : 'egresos'}` : ''} al turno que no llegó. Queda en el historial con el motivo «${motivoDeDeshacer(p)}». Vuelven a aparecer arriba, en «Turnos que no llegaron al servidor», la próxima vez que se abra esta pantalla.`,
+      })
+    } catch (e) {
+      setMensaje({ ok: false, texto: `No se pudo: ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setTrabajando(false)
+    }
+  }
+
+  return (
+    <section className="tarjeta" aria-label="Pases de ventas hechos">
+      <p className="tarjeta-titulo">Ventas pasadas al turno del servidor</p>
+      {mensaje && <div className={mensaje.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{mensaje.texto}</div>}
+      {pases.length > 0 && (
+        <>
+          <p className="silencio" style={{ marginTop: 0 }}>
+            Si un pase estuvo mal (por ejemplo, eran copias de ventas que ya estaban en ese turno), se deshace acá: las
+            ventas vuelven a como estaban, sin reabrir el turno ni cambiar su hora de cierre.
+          </p>
+          <ul className="lista">
+            {pases.map((p) => (
+              <li key={`${p.origen}|${p.destino}`} className="item" style={{ display: 'block' }}>
+                <div className="item-titulo">{p.motivo.replace(/ pasadas al turno que ya está en el servidor$/, '')}</div>
+                <div className="item-sub">
+                  {p.ventas.length === 1 ? '1 venta' : `${p.ventas.length} ventas`}
+                  {p.movimientos.length > 0 ? ` y ${p.movimientos.length === 1 ? '1 egreso' : `${p.movimientos.length} egresos`}` : ''}{' '}
+                  pasadas el {fechaLinda(fechaLocalISO(new Date(p.cuando))).slice(0, 5)} a las {horaDelMomento(p.cuando)}
+                  {p.quien ? ` por ${p.quien}` : ''}.
+                </div>
+                <button className="boton-chico" style={{ marginTop: 6 }} disabled={trabajando} onClick={() => void deshacer(p)}>
+                  Deshacer este pase
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   )
 }

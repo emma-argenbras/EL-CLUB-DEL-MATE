@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, engancharAutor, historialAlDia, type Arqueo, type EntradaHistorial, type Jornada, type Venta } from './db'
-import { leerTurnosParaRearmar, pasarAlTurnoDelServidor, rearmarTurnos } from './rearmarTurnos'
-import { MOTIVO_REARMADO, motivoDelPase } from '../lib/rearmarTurnos'
+import { deshacerPase, leerPasesHechos, leerTurnosParaRearmar, marcarComoCopias, pasarAlTurnoDelServidor, rearmarTurnos } from './rearmarTurnos'
+import { MOTIVO_REARMADO, motivoDeCopias, motivoDeDeshacer, motivoDelPase } from '../lib/rearmarTurnos'
 
 // Montos inventados. Falta el turno de la mañana del 03/11; está el de
 // la tarde del 02/11, que cerró con 30.000.
@@ -125,5 +125,49 @@ describe('pasar las ventas al turno que ya está en el servidor (COD-049)', () =
     expect((await db.ventas.get('v1'))?.jornadaId).toBe('colgado')
     await expect(pasarAlTurnoDelServidor({ id: 'colgado', fecha: '2026-10-20', turno: 'T', turnoDelServidor: null })).rejects.toThrow(/no tiene uno igual/)
   })
-})
 
+  it('«son copias»: deja la constancia del turno, sale de la lista y no toca ninguna venta (COD-052)', async () => {
+    await db.jornadas.put(turnoDelServidor)
+    await db.ventas.bulkPut([venta('v1', 'colgado', 1500), venta('copia', 'j-servidor', 1500)])
+    const antes = await db.ventas.toArray()
+    const t = { id: 'colgado', fecha: '2026-10-20', turno: 'T' as const, turnoDelServidor: 'j-servidor' }
+    await marcarComoCopias(t, 'dueno@prueba.test')
+    expect(await db.borrados.get('jornadas/colgado')).toMatchObject({ tabla: 'jornadas', clave: 'colgado', quien: 'dueno@prueba.test', motivo: motivoDeCopias(t) })
+    expect(await db.ventas.toArray()).toEqual(antes)
+    expect((await leerTurnosParaRearmar()).map((x) => x.id)).not.toContain('colgado')
+    await expect(marcarComoCopias({ ...t, turnoDelServidor: null }, null)).rejects.toThrow(/no tiene uno igual/)
+  })
+
+  it('deshacer un pase: lo pasado vuelve al turno que no llegó, sin tocar el turno del servidor (COD-052)', async () => {
+    await db.jornadas.put(turnoDelServidor)
+    await db.ventas.bulkPut([venta('v1', 'colgado', 1500), venta('v2', 'colgado', 500), venta('otra', 'j-servidor', 700)])
+    await db.movimientos.put({ id: 'm1', fecha: '2026-10-20', tipo: 'EGRESO_CAJA', concepto: 'LIMPIEZA', monto: 100, categoria: 'OTROS', jornadaId: 'colgado', esVariable: true } as never)
+    const t = { id: 'colgado', fecha: '2026-10-20', turno: 'T' as const, turnoDelServidor: 'j-servidor' }
+    await pasarAlTurnoDelServidor(t)
+    await historialAlDia()
+    const turnoAntes = await db.jornadas.get('j-servidor')
+
+    const [p] = await leerPasesHechos()
+    expect(p).toMatchObject({ origen: 'colgado', destino: 'j-servidor', motivo: motivoDelPase(t), ventas: ['v1', 'v2'], movimientos: ['m1'] })
+    // Con la pantalla abierta, alguien movió una a otro turno: esa no se toca.
+    await db.ventas.update('v2', { jornadaId: 'otro-turno' })
+    await historialAlDia()
+    expect(await deshacerPase(p)).toEqual({ ventas: 1, movimientos: 1 })
+    expect((await db.ventas.toArray()).map((v) => [v.id, v.jornadaId]).sort()).toEqual([
+      ['otra', 'j-servidor'],
+      ['v1', 'colgado'],
+      ['v2', 'otro-turno'],
+    ])
+    expect((await db.movimientos.get('m1'))?.jornadaId).toBe('colgado')
+    // El turno del servidor, igual: no se reabre ni cambia su hora de cierre.
+    expect(await db.jornadas.get('j-servidor')).toEqual(turnoAntes)
+    await historialAlDia()
+    const vuelta = await db.historial.filter((h) => h.campo === 'jornadaId' && h.motivo === motivoDeDeshacer(p)).toArray()
+    expect(vuelta.map((h) => [h.tabla, h.clave, h.valorAnterior, h.valorNuevo]).sort()).toEqual([
+      ['movimientos', 'm1', 'j-servidor', 'colgado'],
+      ['ventas', 'v1', 'j-servidor', 'colgado'],
+    ])
+    // Deshecho, ya no se ofrece.
+    expect(await leerPasesHechos()).toEqual([])
+  })
+})

@@ -1,6 +1,10 @@
-import { conMotivo, db } from './db'
+import { conMotivo, db, type Borrado } from './db'
 import {
   esTurnoCompleto,
+  motivoDeCopias,
+  motivoDeDeshacer,
+  pasesHechos,
+  type PaseHecho,
   jornadaRearmada,
   MOTIVO_REARMADO,
   turnosParaRearmar,
@@ -105,3 +109,67 @@ export async function pasarAlTurnoDelServidor(
   )
 }
 
+
+/**
+ * «Son copias: no pasarlas» (17/12, COD-052): las ventas del turno que no
+ * llegó ya estaban en el turno del servidor, porque alguien las volvió a
+ * cargar. No se pasa ni se borra nada: queda la constancia del turno en
+ * `borrados`, con el motivo, y con eso sale de la lista (como un turno
+ * borrado a propósito, que no se ofrece para rearmar).
+ */
+export async function marcarComoCopias(
+  t: Pick<TurnoParaRearmar, 'id' | 'fecha' | 'turno' | 'turnoDelServidor'>,
+  quien: string | null,
+): Promise<void> {
+  if (!t.turnoDelServidor) throw new Error('Este turno no tiene uno igual en el servidor.')
+  const constancia: Borrado = {
+    id: `jornadas/${t.id}`,
+    tabla: 'jornadas',
+    clave: t.id,
+    cuando: Date.now(),
+    quien,
+    motivo: motivoDeCopias(t),
+  }
+  await db.borrados.put(constancia)
+}
+
+/** Los pases que se pueden deshacer, leídos de este aparato (COD-052). */
+export async function leerPasesHechos(): Promise<PaseHecho[]> {
+  const historial = await db.historial.where('tabla').anyOf(['ventas', 'movimientos']).filter((h) => h.campo === 'jornadaId').toArray()
+  if (historial.length === 0) return []
+  const ids = (tabla: string) => [...new Set(historial.filter((h) => h.tabla === tabla).map((h) => h.clave))]
+  const [ventas, movimientos] = await Promise.all([db.ventas.bulkGet(ids('ventas')), db.movimientos.bulkGet(ids('movimientos'))])
+  return pasesHechos(historial, {
+    ventas: new Map(ventas.filter((v) => v !== undefined).map((v) => [v.id, v.jornadaId])),
+    movimientos: new Map(movimientos.filter((m) => m !== undefined).map((m) => [m.id, m.jornadaId])),
+  })
+}
+
+/**
+ * Deshacer un pase (17/12, COD-052): lo que se pasó y sigue en el turno del
+ * servidor vuelve al turno que no llegó, con su motivo en el historial. No
+ * se reabre el turno ni se toca su hora de cierre: deja de contarlas y su
+ * diferencia se vuelve a calcular. Lo que alguien ya movió a otro lado no
+ * se toca.
+ */
+export async function deshacerPase(p: PaseHecho): Promise<{ ventas: number; movimientos: number }> {
+  return conMotivo(motivoDeDeshacer(p), () =>
+    db.transaction('rw', db.ventas, db.movimientos, async () => {
+      let ventas = 0
+      let movimientos = 0
+      for (const id of p.ventas) {
+        const v = await db.ventas.get(id)
+        if (v?.jornadaId !== p.destino) continue
+        await db.ventas.update(id, { jornadaId: p.origen })
+        ventas++
+      }
+      for (const id of p.movimientos) {
+        const m = await db.movimientos.get(id)
+        if (m?.jornadaId !== p.destino) continue
+        await db.movimientos.update(id, { jornadaId: p.origen })
+        movimientos++
+      }
+      return { ventas, movimientos }
+    }),
+  )
+}
