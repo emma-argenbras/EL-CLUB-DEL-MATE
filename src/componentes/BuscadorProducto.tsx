@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Producto } from '../db/db'
-import { normalizar, plata } from '../lib/formato'
+import { normalizar } from '../lib/formato'
 import { buscarEnCatalogo, prepararCatalogo } from '../lib/buscarProductos'
 import { esComodin, problemaDescripcionSuelta } from '../lib/ventaSinCodigo'
+import PrecioConLiquidacion from './PrecioConLiquidacion'
 
 interface Props {
   onElegir: (producto: Producto) => void
@@ -124,7 +125,7 @@ export default function BuscadorProducto({ onElegir, autoFoco }: Props) {
             >
               <div className="item-titulo">{p.descripcion}</div>
               <div className="item-sub">
-                {p.codigo} · {plata(p.precioVenta)}
+                {p.codigo} · <PrecioConLiquidacion producto={p} />
                 {p.stock !== null && p.stock !== undefined ? ` · stock ${p.stock}` : ''}
               </div>
               {esComodin(p) && (

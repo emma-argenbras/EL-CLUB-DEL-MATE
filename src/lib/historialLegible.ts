@@ -39,12 +39,15 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
   persona: 'de quién es',
   periodoSueldo: 'mes al que corresponde',
   pagos: 'cómo se cobró',
+  precioLiquidacion: 'precio de liquidación',
+  liquidacionHasta: 'liquidación hasta',
 }
 
 /** Los campos que son plata, para mostrarlos con formato de plata. */
 const CAMPOS_DE_PLATA = new Set([
   'precioCompra',
   'precioVenta',
+  'precioLiquidacion',
   'monto',
   'cajaInicial',
   'precioUnitario',

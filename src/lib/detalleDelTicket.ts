@@ -15,6 +15,9 @@ export interface ProductoDelTicket {
   cantidad: number
   precioUnitario: number
   subtotal: number
+  /** Se vendió en liquidación (COD-012), y a cuánto estaba de lista. */
+  liquidacion: boolean
+  precioLista: number | null
 }
 
 export function detalleDelTicket(filas: Venta[]): { productos: ProductoDelTicket[]; recargos: { id: string; descripcion: string; total: number }[] } {
@@ -28,6 +31,8 @@ export function detalleDelTicket(filas: Venta[]): { productos: ProductoDelTicket
         cantidad: f.cantidad,
         precioUnitario: f.precioUnitario,
         subtotal: f.total,
+        liquidacion: f.liquidacion === true,
+        precioLista: f.precioLista ?? null,
       })),
     recargos: filas.filter((f) => f.codigo === CODIGO_RECARGO).map((f) => ({ id: f.id, descripcion: f.descripcion, total: f.total })),
   }

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
 import { db, esRecargo } from '../db/db'
 import { costoDesactualizado, desglosarGastos, resumirMes } from '../lib/calculos'
+import { vendidoEnLiquidacion } from '../lib/liquidacion'
 import { fechaLinda, mesActualISO, mesLindo, plata, porcentaje, numero } from '../lib/formato'
 import DesgloseGastos from '../componentes/DesgloseGastos'
 import ReporteAnual from '../componentes/ReporteAnual'
@@ -47,6 +48,8 @@ export default function Reportes() {
   const desglose = useMemo(() => desglosarGastos(movimientos ?? []), [movimientos])
   // Lo que se descontó por pago en efectivo (COD-050): ya está restado de lo vendido.
   const descontado = useMemo(() => descontadoEn(ventas ?? []), [ventas])
+  // Lo vendido en liquidación (COD-012): para que el margen se entienda.
+  const liquidacion = useMemo(() => vendidoEnLiquidacion(ventas ?? []), [ventas])
 
   const porDia = useMemo(() => {
     const mapa = new Map<string, { venta: number; costo: number }>()
@@ -205,6 +208,17 @@ export default function Reportes() {
               </span>
               <span className="fila-valor">{plata(resumen.ventasTotales)}</span>
             </div>
+            {liquidacion.unidades !== 0 && (
+              <div className="fila" aria-label="Vendido en liquidación">
+                <span className="fila-etiqueta">
+                  De eso, en liquidación ({liquidacion.unidades} {liquidacion.unidades === 1 ? 'unidad' : 'unidades'})
+                  {liquidacion.rebaja > 0 && (
+                    <span className="silencio"> · al precio de lista hubieran sido {plata(liquidacion.rebaja)} más</span>
+                  )}
+                </span>
+                <span className="fila-valor">{plata(liquidacion.total)}</span>
+              </div>
+            )}
             <div className="fila">
               <span className="fila-etiqueta">− Costo de la mercadería vendida</span>
               <span className="fila-valor negativo">−{plata(resumen.costoMercaderia)}</span>
