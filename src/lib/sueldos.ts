@@ -344,7 +344,7 @@ export function textoDeConfirmacionSueldo(
 
 type Gasto = Pick<
   Movimiento,
-  'id' | 'fecha' | 'tipo' | 'concepto' | 'monto' | 'categoria' | 'cuenta' | 'persona' | 'periodoSueldo'
+  'id' | 'fecha' | 'tipo' | 'concepto' | 'monto' | 'categoria' | 'cuenta' | 'persona' | 'periodoSueldo' | 'tipoSueldo'
 >
 
 function esGasto(m: Pick<Movimiento, 'tipo'>): boolean {
@@ -365,6 +365,89 @@ export function mesDelPago(m: Pick<Movimiento, 'fecha' | 'periodoSueldo'>): stri
   return m.periodoSueldo && esMes(m.periodoSueldo) ? m.periodoSueldo : m.fecha.slice(0, 7)
 }
 
+// ---------------------------------------------------------------------
+// Qué es un pago de sueldo (18/12, COD-061)
+// ---------------------------------------------------------------------
+
+/**
+ * Qué es un pago de sueldo. El aguinaldo y los otros extras no cuentan
+ * contra lo acordado: no bajan lo que se le debe de las semanas. El
+ * adelanto sí, porque es sueldo cobrado antes de tiempo.
+ */
+export type TipoDePagoSueldo = 'sueldo' | 'adelanto' | 'aguinaldo' | 'extra'
+
+export const TIPOS_DE_PAGO_SUELDO: { id: TipoDePagoSueldo; nombre: string }[] = [
+  { id: 'sueldo', nombre: 'Sueldo' },
+  { id: 'adelanto', nombre: 'Adelanto' },
+  { id: 'aguinaldo', nombre: 'Aguinaldo' },
+  { id: 'extra', nombre: 'Otro extra' },
+]
+
+/** Qué es el pago. Sin nada (todo lo cargado antes), sueldo. */
+export function tipoDelPago(m: Pick<Movimiento, 'tipoSueldo'>): TipoDePagoSueldo {
+  return TIPOS_DE_PAGO_SUELDO.some((t) => t.id === m.tipoSueldo) ? (m.tipoSueldo as TipoDePagoSueldo) : 'sueldo'
+}
+
+export function nombreDelTipoDePago(tipo: string | null | undefined): string {
+  return TIPOS_DE_PAGO_SUELDO.find((t) => t.id === tipo)?.nombre ?? 'Sueldo'
+}
+
+/** Si el pago cuenta contra lo acordado: el sueldo y el adelanto. */
+export function cuentaParaElSueldo(m: Pick<Movimiento, 'tipoSueldo'>): boolean {
+  const tipo = tipoDelPago(m)
+  return tipo === 'sueldo' || tipo === 'adelanto'
+}
+
+/**
+ * Lo que la descripción hace pensar que es: «aguinaldo» o «SAC»,
+ * aguinaldo; «adelanto», adelanto. null si no dice ninguna de las dos.
+ * Es una propuesta: se elige igual.
+ */
+export function tipoQueSugiere(concepto: string): TipoDePagoSueldo | null {
+  const palabras = enPalabras(concepto ?? '')
+  if (palabras.some((p) => p === 'aguinaldo' || p === 'aguinaldos' || p === 'sac')) return 'aguinaldo'
+  if (palabras.some((p) => p === 'adelanto' || p === 'adelantos')) return 'adelanto'
+  return null
+}
+
+/**
+ * Un pago ya cargado que dice «aguinaldo» pero cuenta como sueldo: el
+ * que la app pregunta con «¿Es aguinaldo?». Nada automático.
+ */
+export function pareceAguinaldo(m: Pick<Movimiento, 'tipo' | 'categoria' | 'concepto' | 'tipoSueldo'>): boolean {
+  return esPagoDeSueldo(m) && cuentaParaElSueldo(m) && tipoQueSugiere(m.concepto) === 'aguinaldo'
+}
+
+/** Lo que queda en el historial al decir qué es un pago. */
+export function motivoDelTipoDePago(tipo: TipoDePagoSueldo): string {
+  return tipo === 'sueldo' || tipo === 'adelanto'
+    ? `Es ${nombreDelTipoDePago(tipo).toLowerCase()}: cuenta para lo acordado`
+    : `Es ${nombreDelTipoDePago(tipo).toLowerCase()}: no cuenta para lo acordado`
+}
+
+/** Lo que cobró aparte del sueldo en un año: el aguinaldo y los otros extras. */
+export interface ExtrasDelAnio {
+  anio: string
+  aguinaldo: number
+  extras: number
+}
+
+/**
+ * El aguinaldo y los extras de una persona en un año (el del mes al que
+ * corresponde cada pago).
+ */
+export function extrasDelAnio(movimientos: Gasto[], idPersona: string, anio: string): ExtrasDelAnio {
+  let aguinaldo = 0
+  let extras = 0
+  for (const m of movimientos) {
+    if (!esPagoDeSueldo(m) || m.persona !== idPersona || mesDelPago(m).slice(0, 4) !== anio) continue
+    const tipo = tipoDelPago(m)
+    if (tipo === 'aguinaldo') aguinaldo += m.monto
+    else if (tipo === 'extra') extras += m.monto
+  }
+  return { anio, aguinaldo, extras }
+}
+
 export interface RenglonSueldo {
   persona: PersonaConSueldo
   /** Lo que le corresponde en el mes. null: todavía no se le definió un sueldo que lo alcance. */
@@ -374,7 +457,10 @@ export interface RenglonSueldo {
   pagado: number
   /** Lo que falta pagar (positivo) o lo que cobró de más (negativo). null sin acuerdo. */
   saldo: number | null
+  /** Todos los pagos del mes: también el aguinaldo y los extras, que no suman en `pagado`. */
   pagos: Gasto[]
+  /** El aguinaldo y los extras del año del mes, aparte (COD-061). */
+  extras: ExtrasDelAnio
 }
 
 export interface ResumenSueldos {
@@ -383,7 +469,10 @@ export interface ResumenSueldos {
   /** Pagos de sueldo del mes que no dicen de quién son. */
   sinAsignar: Gasto[]
   acordado: number
+  /** Lo pagado a cuenta de lo acordado: sin el aguinaldo ni los extras. */
   pagado: number
+  /** El aguinaldo y los otros extras del mes, que van aparte (COD-061). */
+  extras: number
   /** La suma de lo que falta pagar. Lo cobrado de más por uno no tapa lo que falta de otro. */
   falta: number
 }
@@ -433,7 +522,8 @@ export function resumenDeSueldos(
     const pagos = (pagosDe.get(persona.id) ?? []).sort(porFecha)
     const sinNadaQueMostrar = acordado === null && pagos.length === 0
     if (sinNadaQueMostrar && (!persona.activo || esRolDeDueno(persona.rol))) continue
-    const pagado = pagos.reduce((s, m) => s + m.monto, 0)
+    // El aguinaldo y los extras no bajan lo que se le debe (COD-061).
+    const pagado = sumaDelSueldo(pagos)
     renglones.push({
       persona,
       acordado,
@@ -441,18 +531,26 @@ export function resumenDeSueldos(
       pagado,
       saldo: acordado === null ? null : acordado - pagado,
       pagos,
+      extras: extrasDelAnio(movimientos, persona.id, mes.slice(0, 4)),
     })
   }
   renglones.sort((a, b) => a.persona.nombre.localeCompare(b.persona.nombre, 'es'))
 
+  const todos = [...renglones.flatMap((r) => r.pagos), ...sinAsignar]
   return {
     mes,
     renglones,
     sinAsignar: sinAsignar.sort(porFecha),
     acordado: renglones.reduce((s, r) => s + (r.acordado ?? 0), 0),
-    pagado: renglones.reduce((s, r) => s + r.pagado, 0) + sinAsignar.reduce((s, m) => s + m.monto, 0),
+    pagado: sumaDelSueldo(todos),
+    extras: todos.reduce((s, m) => s + (cuentaParaElSueldo(m) ? 0 : m.monto), 0),
     falta: renglones.reduce((s, r) => s + Math.max(0, r.saldo ?? 0), 0),
   }
+}
+
+/** Lo pagado a cuenta de lo acordado: sin el aguinaldo ni los extras. */
+function sumaDelSueldo(pagos: Gasto[]): number {
+  return pagos.reduce((s, m) => s + (cuentaParaElSueldo(m) ? m.monto : 0), 0)
 }
 
 /**
@@ -785,7 +883,10 @@ export interface MiSueldo {
   detalle: LoAcordado | null
   pagado: number
   saldo: number | null
+  /** Todos los pagos del mes: también el aguinaldo y los extras, que no suman en `pagado`. */
   pagos: Gasto[]
+  /** El aguinaldo y los extras del año del mes, aparte (COD-061). */
+  extras: ExtrasDelAnio
 }
 
 /**
@@ -804,8 +905,16 @@ export function miSueldoDelMes(
     .sort(porFecha)
   const detalle = acordadoEnElMes(ficha?.acuerdos ?? [], mes)
   const acordado = detalle ? detalle.monto : null
-  const pagado = pagos.reduce((s, m) => s + m.monto, 0)
-  return { mes, acordado, detalle, pagado, saldo: acordado === null ? null : acordado - pagado, pagos }
+  const pagado = sumaDelSueldo(pagos)
+  return {
+    mes,
+    acordado,
+    detalle,
+    pagado,
+    saldo: acordado === null ? null : acordado - pagado,
+    pagos,
+    extras: extrasDelAnio(movimientos, idPersona, mes.slice(0, 4)),
+  }
 }
 
 /** El saldo dicho a la persona que cobra, no a quien paga. */
@@ -885,7 +994,8 @@ export function deudaAHoy(acuerdos: AcuerdoSueldo[], pagos: Gasto[], hoy: string
   if (desde > hasta) return null
   const pagadoEn = new Map<string, number>()
   for (const p of pagos) {
-    if (!esPagoDeSueldo(p)) continue
+    // El aguinaldo y los extras no bajan lo que se le debe (COD-061).
+    if (!esPagoDeSueldo(p) || !cuentaParaElSueldo(p)) continue
     const mes = mesDelPago(p)
     pagadoEn.set(mes, (pagadoEn.get(mes) ?? 0) + p.monto)
   }

@@ -3,7 +3,17 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Movimiento } from '../db/db'
 import NombreDeCuenta from '../componentes/NombreDeCuenta'
 import { fechaLinda, hoyISO, mesActualISO, mesLindo, plata } from '../lib/formato'
-import { acordadoAHoy, comoSeCalcula, deudaAHoy, estadoDeMiSaldo, miSueldoDelMes, type FichaSueldo } from '../lib/sueldos'
+import {
+  acordadoAHoy,
+  comoSeCalcula,
+  cuentaParaElSueldo,
+  deudaAHoy,
+  estadoDeMiSaldo,
+  miSueldoDelMes,
+  nombreDelTipoDePago,
+  tipoDelPago,
+  type FichaSueldo,
+} from '../lib/sueldos'
 import DeudaAHoy from '../componentes/DeudaAHoy'
 import { nubeConfigurada } from '../sync/config'
 import { useSesion } from '../sync/useSesion'
@@ -79,6 +89,9 @@ export default function MiSueldo() {
   const deuda = leida && ficha && pagos ? deudaAHoy(ficha.acuerdos, pagos, hoyISO()) : null
   const partido = leida && ficha && mio && mes === mesActualISO() && mio.acordado !== null ? acordadoAHoy(ficha.acuerdos, mes, hoyISO()) : null
   const cuenta = mio && leida ? comoSeCalcula(mio.detalle, hoyISO()) : null
+  // El aguinaldo y los extras van aparte: no se descuentan del sueldo (COD-061).
+  const delSueldo = mio ? mio.pagos.filter(cuentaParaElSueldo) : []
+  const extrasDelMes = mio ? mio.pagos.reduce((s, m) => s + (cuentaParaElSueldo(m) ? 0 : m.monto), 0) : 0
 
   return (
     <>
@@ -141,10 +154,16 @@ export default function MiSueldo() {
           <div className="fila">
             <span className="fila-etiqueta">
               Cobraste
-              {mio.pagos.length > 0 ? ` (${mio.pagos.length} ${mio.pagos.length === 1 ? 'pago' : 'pagos'})` : ''}
+              {delSueldo.length > 0 ? ` (${delSueldo.length} ${delSueldo.length === 1 ? 'pago' : 'pagos'})` : ''}
             </span>
             <span className="fila-valor">{plata(mio.pagado)}</span>
           </div>
+          {extrasDelMes > 0 && (
+            <div className="fila">
+              <span className="fila-etiqueta">Aguinaldo y extras del mes, aparte</span>
+              <span className="fila-valor">{plata(extrasDelMes)}</span>
+            </div>
+          )}
           {leida && (
             <div className="fila destacada">
               <span className="fila-etiqueta">{estado.etiqueta}</span>
@@ -159,6 +178,19 @@ export default function MiSueldo() {
                   ? `A hoy cobraste de más ${plata(mio.pagado - partido.aHoy)}`
                   : 'A hoy, al día'}{' '}
               · de los sábados que vienen: {plata(partido.quedan)}
+            </p>
+          )}
+          {(mio.extras.aguinaldo > 0 || mio.extras.extras > 0) && (
+            <p className="item-sub" aria-label="Tu aguinaldo y extras" style={{ margin: '2px 0 6px' }}>
+              {[
+                mio.extras.aguinaldo > 0 ? `Aguinaldo cobrado en ${mio.extras.anio}: ${plata(mio.extras.aguinaldo)}` : null,
+                mio.extras.extras > 0
+                  ? `${mio.extras.aguinaldo > 0 ? 'otros' : 'Otros'} extras en ${mio.extras.anio}: ${plata(mio.extras.extras)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              . No se descuentan de tu sueldo.
             </p>
           )}
           {leida && mio.acordado === null && (
@@ -184,6 +216,8 @@ export default function MiSueldo() {
                       {m.periodoSueldo && m.periodoSueldo !== m.fecha.slice(0, 7)
                         ? ` · cuenta para ${mesLindo(m.periodoSueldo)}`
                         : ''}
+                      {tipoDelPago(m) !== 'sueldo' &&
+                        ` · ${nombreDelTipoDePago(tipoDelPago(m))}${cuentaParaElSueldo(m) ? '' : ': aparte del sueldo'}`}
                     </div>
                   </div>
                   <div className="item-monto">{plata(m.monto)}</div>

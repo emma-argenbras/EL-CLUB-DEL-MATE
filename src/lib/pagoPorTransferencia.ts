@@ -58,6 +58,8 @@ export interface DatosDelPago {
   categoria: CategoriaGasto
   /** De quién es, en un sueldo o un retiro de socios. */
   persona?: string | null
+  /** Qué es, en un pago de sueldo (COD-061). Sin nada, sueldo. */
+  tipoSueldo?: Movimiento['tipoSueldo']
 }
 
 /** Qué falta para poder guardarlo, o null. */
@@ -86,6 +88,9 @@ export function pagoPorTransferencia(datos: DatosDelPago): Movimiento {
     jornadaId: datos.jornada.id,
     esVariable: esVariablePorDefecto(datos.categoria),
     ...(datos.persona ? { persona: datos.persona } : {}),
+    ...(datos.categoria === 'SUELDOS' && datos.tipoSueldo && datos.tipoSueldo !== 'sueldo'
+      ? { tipoSueldo: datos.tipoSueldo }
+      : {}),
   }
 }
 

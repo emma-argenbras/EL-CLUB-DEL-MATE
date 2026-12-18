@@ -9,6 +9,7 @@ import {
   comoFigura,
   comoSeCalcula,
   conAcuerdo,
+  cuentaParaElSueldo,
   deudaAHoy,
   diaLindo,
   duenoSinCuenta,
@@ -22,6 +23,8 @@ import {
   mesDelPago,
   mesQueNombra,
   miSueldoDelMes,
+  motivoDelTipoDePago,
+  pareceAguinaldo,
   parecenRetiro,
   parecenSueldo,
   personasConocidas,
@@ -38,6 +41,7 @@ import {
   sugerenciaAplicada,
   textoDeConfirmacionDuenoSinCuenta,
   textoDeConfirmacionSueldo,
+  tipoQueSugiere,
   type AcuerdoSueldo,
   type FichaSueldo,
   type PersonaConSueldo,
@@ -1050,3 +1054,78 @@ describe('lo que se le debe a cada una a hoy (18/12, COD-056)', () => {
     expect(mesQueNombra({ concepto: 'SEMANA GABI', fecha: '2026-12-02', periodoSueldo: null })).toBeNull()
   })
 })
+
+describe('el aguinaldo y los extras van aparte del sueldo (18/12, COD-061)', () => {
+  // Montos inventados. Diciembre de 2026 tiene sábados 5, 12, 19 y 26.
+  const personas = [persona('gabi', 'Gabriela')]
+  const fichas = [ficha('gabi', 'Gabriela', porSemana('2026-10-01', 100))]
+  const pagos = [
+    pago('2026-12-05', 100, { persona: 'gabi', concepto: 'SEMANA GABI' }),
+    pago('2026-12-10', 50, { persona: 'gabi', concepto: 'adelanto gabi', tipoSueldo: 'adelanto' }),
+    pago('2026-12-18', 500, { persona: 'gabi', concepto: 'AGUINALDO GABI', tipoSueldo: 'aguinaldo' }),
+    pago('2026-12-18', 30, { persona: 'gabi', concepto: 'premio fin de año', tipoSueldo: 'extra' }),
+    // Otro aguinaldo del mismo año, y uno del año anterior.
+    pago('2026-06-27', 450, { persona: 'gabi', concepto: 'GABI AGUINALDO', tipoSueldo: 'aguinaldo' }),
+    pago('2025-12-20', 9999, { persona: 'gabi', concepto: 'GABI AGUINALDO', tipoSueldo: 'aguinaldo' }),
+  ]
+
+  it('qué cuenta para lo acordado: el sueldo y el adelanto; lo cargado antes, sin nada, es sueldo', () => {
+    expect(cuentaParaElSueldo({})).toBe(true)
+    expect(cuentaParaElSueldo({ tipoSueldo: null })).toBe(true)
+    expect(cuentaParaElSueldo({ tipoSueldo: 'sueldo' })).toBe(true)
+    expect(cuentaParaElSueldo({ tipoSueldo: 'adelanto' })).toBe(true)
+    expect(cuentaParaElSueldo({ tipoSueldo: 'aguinaldo' })).toBe(false)
+    expect(cuentaParaElSueldo({ tipoSueldo: 'extra' })).toBe(false)
+    // Un valor que la app no conoce (de una versión que todavía no llegó a este aparato): sueldo.
+    expect(cuentaParaElSueldo({ tipoSueldo: 'otra cosa' as never })).toBe(true)
+  })
+
+  it('el mes: el aguinaldo y los extras no bajan lo que falta; van aparte, con lo del año', () => {
+    const r = resumenDeSueldos(personas, fichas, pagos, '2026-12')
+    const gabi = r.renglones[0]
+    expect(gabi.pagado).toBe(150)
+    expect(gabi.saldo).toBe(400 - 150)
+    // Se ven todos los pagos del mes, también los que van aparte.
+    expect(gabi.pagos).toHaveLength(4)
+    expect(gabi.extras).toEqual({ anio: '2026', aguinaldo: 500 + 450, extras: 30 })
+    expect(r.pagado).toBe(150)
+    expect(r.extras).toBe(530)
+    expect(r.falta).toBe(250)
+  })
+
+  it('lo que se le debe a hoy y «Mi sueldo» tampoco los descuentan', () => {
+    // Octubre (5 sábados) y noviembre (4) sin pagar; diciembre a hoy, 2 sábados menos 150.
+    const d = deudaAHoy(fichas[0].acuerdos, pagos, '2026-12-18')!
+    expect(d.meses).toEqual([
+      { mes: '2026-10', saldo: 500 },
+      { mes: '2026-11', saldo: 400 },
+      { mes: '2026-12', saldo: 200 - 150 },
+    ])
+    expect(d.total).toBe(500 + 400 + 50)
+    const mio = miSueldoDelMes(fichas[0], pagos, 'gabi', '2026-12')
+    expect(mio.pagado).toBe(150)
+    expect(mio.saldo).toBe(250)
+    expect(mio.pagos).toHaveLength(4)
+    expect(mio.extras).toEqual({ anio: '2026', aguinaldo: 950, extras: 30 })
+  })
+
+  it('la descripción lo propone: «aguinaldo» o «SAC», aguinaldo; «adelanto», adelanto', () => {
+    expect(tipoQueSugiere('AGUINALDO GABI')).toBe('aguinaldo')
+    expect(tipoQueSugiere('sac 2do semestre')).toBe('aguinaldo')
+    expect(tipoQueSugiere('Adelanto Sandra')).toBe('adelanto')
+    expect(tipoQueSugiere('SACO DE BOLSAS')).toBeNull()
+    expect(tipoQueSugiere('SEMANA GABI')).toBeNull()
+  })
+
+  it('«¿Es aguinaldo?»: dice aguinaldo y cuenta como sueldo; si ya va aparte, nada', () => {
+    const cargado = pago('2026-12-18', 500, { persona: 'gabi', concepto: 'aguinaldo Gabi' })
+    expect(pareceAguinaldo(cargado)).toBe(true)
+    expect(pareceAguinaldo({ ...cargado, tipoSueldo: 'aguinaldo' })).toBe(false)
+    expect(pareceAguinaldo({ ...cargado, tipoSueldo: 'extra' })).toBe(false)
+    expect(pareceAguinaldo({ ...cargado, categoria: 'OTROS' as const })).toBe(false)
+    expect(pareceAguinaldo({ ...cargado, concepto: 'SEMANA GABI' })).toBe(false)
+    expect(motivoDelTipoDePago('aguinaldo')).toBe('Es aguinaldo: no cuenta para lo acordado')
+    expect(motivoDelTipoDePago('sueldo')).toBe('Es sueldo: cuenta para lo acordado')
+  })
+})
+

@@ -7,10 +7,13 @@ import {
   duenosParaRetiro,
   personasConocidas,
   personasParaSueldo,
+  tipoQueSugiere,
   type PersonaConSueldo,
   type QueParece,
+  type TipoDePagoSueldo,
 } from '../lib/sueldos'
 import SugerenciaDeCarga from '../componentes/SugerenciaDeCarga'
+import CampoQueEsElPago from '../componentes/CampoQueEsElPago'
 import PagosSinCuenta from '../componentes/PagosSinCuenta'
 import { esVariablePorDefecto, permisoParaBorrarGasto } from '../lib/borrarGasto'
 import { useCambiosSinGuardar } from '../lib/sinGuardar'
@@ -444,6 +447,10 @@ function FormularioGasto({
   const [concepto, setConcepto] = useState('')
   const [monto, setMonto] = useState('')
   const [categoria, setCategoria] = useState<CategoriaGasto>('PROVEEDORES')
+  // Qué es un pago de sueldo (COD-061): lo que se eligió, o lo que propone la descripción.
+  const [queEsElegido, setQueEsElegido] = useState<TipoDePagoSueldo | null>(null)
+  const queEsPropuesto = tipoQueSugiere(concepto)
+  const queEs = queEsElegido ?? queEsPropuesto ?? 'sueldo'
   // Arranca como lo pide la categoría que viene elegida: la sugerencia
   // no puede depender de que alguien cambie de categoría.
   const [esVariable, setEsVariable] = useState(esVariablePorDefecto('PROVEEDORES'))
@@ -494,6 +501,8 @@ function FormularioGasto({
       esVariable,
       // De quien es, solo en un pago de sueldo o en un retiro de socios.
       ...(tipo === 'GASTO_CAJA_GRANDE' && paraElegir.some((p) => p.id === persona) ? { persona } : {}),
+      // Qué es, en un pago de sueldo: sin nada, sueldo (COD-061).
+      ...(categoria === 'SUELDOS' && queEs !== 'sueldo' ? { tipoSueldo: queEs } : {}),
     }
     await db.movimientos.add(registro)
     onSalir()
@@ -641,6 +650,15 @@ function FormularioGasto({
                 ))}
               </select>
             </div>
+          )}
+
+          {categoria === 'SUELDOS' && (
+            <CampoQueEsElPago
+              id="g-que-es"
+              valor={queEs}
+              propuesto={queEsElegido === null && queEsPropuesto !== null}
+              onCambiar={setQueEsElegido}
+            />
           )}
 
           <div className="campo">
