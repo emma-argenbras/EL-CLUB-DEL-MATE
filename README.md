@@ -3185,12 +3185,13 @@ Probado: 3 pruebas (rotas a propósito de 4 maneras, las 4 en rojo) y en el nave
 emuladores: una venta nueva queda con «21:20», donde antes ese mismo navegador escribía
 «09:20 p. m.».
 
-## El timbre del asistente: armado en la rama, apagado (30/11)
+## El timbre del asistente: publicado apagado (30/11; en la app desde el 17/12)
 
 Pedido de Emmanuel (Bandeja Code, COD-018): la opción (b) de
-`docs/propuestas/timbre-del-asistente.md`. **Está solo en la rama de trabajo y apagado.** Las
-reglas de la colección nueva y el despliegue de las funciones necesitan el OK de Emmanuel en la
-conversación de Code (quedaron para cuando vuelva).
+`docs/propuestas/timbre-del-asistente.md`. **Está publicado y apagado**: la pantalla no aparece
+hasta el paso 7. El OK de Emmanuel para las reglas y el despliegue es del 7/12, y las reglas
+están en la consola de Firebase desde el 17/12 (COD-055). Faltan los pasos 2 a 6, que se hacen
+con las cuentas de Emmanuel.
 
 - **La pantalla «Asistente»** (`src/paginas/Asistente.tsx`, solo quien está al mando): Sandra
   escribe, ve la respuesta en la misma pantalla (pregunta cada 20 segundos mientras está
@@ -3214,9 +3215,8 @@ conversación de Code (quedaron para cuando vuelva).
   Secret Manager; el id de la tarea no es secreto.
 
 **Paso a paso para Emmanuel**, cuando vuelva y en este orden:
-1. ~~Dar el OK a las reglas en la conversación de Code~~ (hecho el 7/12: están en
-   `firestore.rules` con sus pruebas, ver «Las reglas del 7/12»). Falta que Emmanuel las pegue en
-   la consola de Firebase (Firestore → Reglas).
+1. ~~Dar el OK a las reglas y pegarlas en la consola~~: el OK, el 7/12; las reglas, publicadas
+   en la consola el 17/12 (COD-055).
 2. Crear la tarea del asistente en claude.ai/code (Routines → nueva) con las instrucciones del
    asistente de hoy, más cómo leer y contestar: `GET` y `POST` a la dirección de la función
    `mensajesAsistente`, con `Authorization: Bearer <segunda clave>`.
@@ -3301,7 +3301,8 @@ la empleada sin acceso.
 ## El precio de liquidación (8/12)
 
 Pedido de Emmanuel (Bandeja Code, COD-012), con su OK del 7/12 para la pantalla y para las reglas
-(ver «Las reglas del 7/12»). `src/lib/liquidacion.ts`:
+(ver «Las reglas del 7/12»). Publicado el 17/12, con las reglas ya en la consola de Firebase
+(COD-055). `src/lib/liquidacion.ts`:
 
 - **En la ficha del producto** (Productos → Editar), quien está al mando pone el precio de
   liquidación (`precioLiquidacion`) y, si quiere, hasta qué día vale (`liquidacionHasta`,
@@ -5697,8 +5698,8 @@ lados, como HUGO-LA ENTRERRIANA, los une Sandra a mano desde la misma pantalla.
 - [ ] **Tarjetas a cobrar**: lo vendido con cada tarjeta, cuándo se acredita y cuánto se
       queda la procesadora, para controlar contra la liquidación. Falta que Sandra junte,
       de cada tarjeta, los días de acreditación y el porcentaje que descuentan.
-- [ ] **Precio de liquidación por producto** (COD-012). Hecho (ver «El precio de
-      liquidación»); se publica cuando Emmanuel confirme que pegó las reglas del 7/12.
+- [x] **Precio de liquidación por producto** (COD-012): publicado el 17/12 (ver «El precio de
+      liquidación»).
 - [x] **Ingreso de mercadería** con remito, **prorrateo del flete** en el costo, y las
       compras de cada producto en su ficha (ver «El ingreso de mercadería»).
 - [x] **Pedidos de insumos** (ver «Los pedidos de insumos»).
