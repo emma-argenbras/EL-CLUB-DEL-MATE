@@ -510,10 +510,22 @@ export function costoSospechoso(producto: Producto): CostoSospechoso | null {
   return { veces, segun, ...(cierra ? { costoProbable: costo * 10 } : {}) }
 }
 
-export function precioBajoCosto(producto: Producto): boolean {
+/**
+ * Se vende al costo o por debajo, contando la bolsa de regalo que lleva
+ * cada artículo (18/12, COD-059): desde el 28/11 la bolsa es parte del
+ * costo de cada venta, así que un producto barato puede perder plata
+ * aunque su precio pase el costo del proveedor.
+ */
+export function precioBajoCosto(producto: Producto, bolsa = 0): boolean {
   if (producto.archivado) return false
   if (!producto.precioCompra || !producto.precioVenta) return false
-  return producto.precioVenta <= producto.precioCompra
+  return producto.precioVenta <= producto.precioCompra + bolsa
+}
+
+/** Lo que pierde cada unidad vendida, con la bolsa; 0 si no pierde. */
+export function perdidaPorUnidad(producto: Producto, bolsa = 0): number {
+  if (!precioBajoCosto(producto, bolsa)) return 0
+  return (producto.precioCompra ?? 0) + bolsa - (producto.precioVenta ?? 0)
 }
 
 /**

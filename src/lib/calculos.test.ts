@@ -8,6 +8,7 @@ import {
   esCierreTardio,
   margenPorcentual,
   margenUnitario,
+  perdidaPorUnidad,
   precioBajoCosto,
   precioSugerido,
   redondearPrecio,
@@ -254,6 +255,19 @@ describe('sinStock', () => {
 })
 
 describe('precioBajoCosto', () => {
+  it('cuenta la bolsa de regalo que lleva cada artículo (COD-059)', () => {
+    // Montos inventados: un producto barato que pasa el costo del proveedor pero no con la bolsa.
+    const barato = producto({ precioCompra: 250, precioVenta: 500 })
+    expect(precioBajoCosto(barato)).toBe(false)
+    expect(precioBajoCosto(barato, 300)).toBe(true)
+    expect(perdidaPorUnidad(barato, 300)).toBe(50)
+    // Justo en costo + bolsa también cuenta: no deja nada.
+    expect(precioBajoCosto(barato, 250)).toBe(true)
+    expect(perdidaPorUnidad(barato, 250)).toBe(0)
+    expect(precioBajoCosto(barato, 200)).toBe(false)
+    expect(perdidaPorUnidad(barato, 200)).toBe(0)
+  })
+
   it('avisa cuando el precio de venta no llega a cubrir el costo', () => {
     expect(precioBajoCosto(producto({ precioCompra: 12500, precioVenta: 8750 }))).toBe(true)
   })

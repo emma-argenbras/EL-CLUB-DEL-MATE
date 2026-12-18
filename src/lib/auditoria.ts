@@ -13,6 +13,7 @@ import {
   costoDesactualizado,
   precioAtrasado,
   costoSospechoso,
+  perdidaPorUnidad,
   precioBajoCosto,
   precioDesactualizado,
   resumirJornada,
@@ -410,18 +411,17 @@ function auditarCaja(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
 function auditarProductos(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
   const visibles = datos.productos.filter((p) => !p.archivado)
 
-  const bajoCosto = visibles.filter(precioBajoCosto)
+  // Contando la bolsa de regalo de cada artículo (COD-059).
+  const bolsa = datos.bolsa ?? 0
+  const bajoCosto = visibles.filter((p) => precioBajoCosto(p, bolsa))
   if (bajoCosto.length > 0) {
-    const perdida = bajoCosto.reduce(
-      (suma, p) => suma + ((p.precioCompra ?? 0) - (p.precioVenta ?? 0)),
-      0,
-    )
+    const perdida = bajoCosto.reduce((suma, p) => suma + perdidaPorUnidad(p, bolsa), 0)
     hallazgos.push({
       id: 'productos-bajo-costo',
       modulo: 'productos',
       nivel: 'critico',
       titulo: `${bajoCosto.length} ${plural(bajoCosto.length, 'producto se vende', 'productos se venden')} al costo o por debajo`,
-      detalle: `Cada unidad que sale pierde plata: entre todos son ${plata(perdida)} de pérdida por unidad vendida. Pasa cuando el proveedor aumenta y el precio de venta queda sin actualizar.`,
+      detalle: `Cada unidad que sale pierde plata${bolsa > 0 ? `, contando la bolsa de regalo de ${plata(bolsa)}` : ''}: entre todos son ${plata(perdida)} de pérdida por unidad vendida. Pasa cuando el proveedor aumenta y el precio de venta queda sin actualizar, o con productos baratos que llevan bolsa.`,
       comoSeResuelve: 'Abrí cada uno y poné el precio de venta que sugiere la app según su rentabilidad.',
       ruta: '/productos?bajoCosto=1',
       cantidad: bajoCosto.length,

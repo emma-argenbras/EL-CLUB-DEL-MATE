@@ -4391,6 +4391,32 @@ Probado:
   - Por año con los mismos renglones que Por mes;
   - el resultado de diciembre igual en la tabla del año.
 
+## «Bajo costo» y el margen real cuentan la bolsa (18/12)
+
+Pedido COD-059, de la auditoría del 17/12 a la noche. Desde el 28/11 la bolsa de regalo es parte
+del costo de cada venta (COD-001), pero dos cosas la dejaban afuera:
+
+- **La ficha mezclaba dos cuentas.** El «Margen real» ponía el monto sin la bolsa y el % con la
+  bolsa (un producto barato daba un monto a favor y un % en contra). Ahora los dos salen de la
+  misma cuenta, `precio − (costo + bolsa)`, y dice «con $ X de la bolsa de regalo». En rojo si
+  pierde.
+- **El aviso «se vende al costo o por debajo»** comparaba solo contra el costo del proveedor.
+  `precioBajoCosto(producto, bolsa)` (`src/lib/calculos.ts`) ahora compara contra costo + bolsa (la
+  bolsa vigente, la de Ajustes), y `perdidaPorUnidad` dice cuánto pierde cada unidad.
+  - Lo usan el aviso y el filtro de Productos, el cartel BAJO COSTO de la lista y el aviso del
+    mate 🧉 (auditoría).
+  - El texto dice «contando la bolsa de $ X».
+- Si un producto barato no debería llevar bolsa, es una decisión aparte: no está resuelta acá.
+
+Probado:
+- Pruebas nuevas en `calculos.test.ts` y `auditoria.test.ts`. Se rompió de 5 maneras a propósito
+  y las 5 se pusieron en rojo: sin la bolsa, justo en el costo que no cuenta, la pérdida sin la
+  bolsa, la auditoría sin la bolsa y el texto que no lo dice.
+- En el navegador, `pruebas/e2e/bolsa-bajo-costo.cjs`, con la bolsa cargada:
+  - un producto que pasa el costo pero no costo + bolsa aparece en el aviso («contando la bolsa
+    de $ …»), en el filtro (solo ese) y con BAJO COSTO;
+  - la ficha muestra el margen real en negativo, monto y % de la misma cuenta.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la

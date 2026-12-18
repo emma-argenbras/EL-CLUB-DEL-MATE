@@ -206,7 +206,7 @@ export default function Productos() {
       })
       if (filtro === null) return encontrados.slice(0, 300)
     }
-    if (filtro === 'bajoCosto') return encontrados.filter(precioBajoCosto).slice(0, 100)
+    if (filtro === 'bajoCosto') return encontrados.filter((p) => precioBajoCosto(p, bolsa)).slice(0, 100)
     if (filtro === 'repetidos') {
       // Agrupados: los que comparten descripcion van juntos, que es
       // como se los mira. Sueltos y ordenados por codigo no se ve nada.
@@ -246,7 +246,7 @@ export default function Productos() {
     return {
       desactualizados: todos.filter((p) => costoDesactualizado(p)).length,
       agotados: todos.filter(sinStock).length,
-      bajoCosto: todos.filter(precioBajoCosto).length,
+      bajoCosto: todos.filter((p) => precioBajoCosto(p, bolsa)).length,
       costoSospechoso: todos.filter((p) => costoSospechoso(p)).length,
       repetidos: gruposRepetidos(todos).reduce((s, g) => s + g.productos.length, 0),
       precioAtrasado: todos.filter((p) => precioAtrasado(p, bolsa)).length,
@@ -464,8 +464,8 @@ export default function Productos() {
             onToggle={() => setFiltro(filtro === 'bajoCosto' ? null : 'bajoCosto')}
           >
             <strong>{bajoCosto}</strong>{' '}
-            {bajoCosto === 1 ? 'producto se vende' : 'productos se venden'} al costo o por debajo:
-            cada unidad que sale es plata perdida.
+            {bajoCosto === 1 ? 'producto se vende' : 'productos se venden'} al costo o por debajo
+            {bolsa > 0 ? `, contando la bolsa de ${plata(bolsa)}` : ''}: cada unidad que sale es plata perdida.
           </Alerta>
 
           <Alerta
@@ -623,8 +623,8 @@ export default function Productos() {
                     {p.stock === null || p.stock === undefined
                       ? 'stock sin llevar'
                       : `quedan ${p.stock}`}
-                    {precioBajoCosto(p) && (
-                      <span className="chip chip-alerta" style={{ marginLeft: 6 }}>
+                    {precioBajoCosto(p, bolsa) && (
+                      <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsa)}>
                         BAJO COSTO
                       </span>
                     )}
@@ -712,8 +712,8 @@ export default function Productos() {
                     </div>
                     <div className="item-sub">
                       Margen {margen === null ? '—' : porcentaje(margen)}
-                      {precioBajoCosto(p) && (
-                        <span className="chip chip-alerta" style={{ marginLeft: 6 }}>
+                      {precioBajoCosto(p, bolsa) && (
+                        <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsa)}>
                           BAJO COSTO
                         </span>
                       )}
@@ -1202,10 +1202,14 @@ function FormularioProducto({
         )}
 
         {margen !== null && ventaNum && compraNum && (
-          <div className="fila destacada">
-            <span className="fila-etiqueta">Margen real</span>
-            <span className="fila-valor">
-              {plata(ventaNum - compraNum)} · {porcentaje(margen)}
+          <div className="fila destacada" aria-label="Margen real">
+            <span className="fila-etiqueta">
+              Margen real
+              {bolsa > 0 && <span className="silencio"> (con {plata(bolsa)} de la bolsa de regalo)</span>}
+            </span>
+            {/* El monto y el % de la misma cuenta, con la bolsa (COD-059). */}
+            <span className={ventaNum - compraNum - bolsa > 0 ? 'fila-valor' : 'fila-valor negativo'}>
+              {plata(ventaNum - compraNum - bolsa)} · {porcentaje(margen)}
             </span>
           </div>
         )}
@@ -1755,4 +1759,9 @@ function CambiarElCodigo({
       </button>
     </div>
   )
+}
+
+/** El título del cartel BAJO COSTO: contra qué se compara (COD-059). */
+function bolsaEnElTitulo(bolsa: number): string {
+  return bolsa > 0 ? `Contando la bolsa de regalo de ${plata(bolsa)}` : 'Al costo o por debajo'
 }
