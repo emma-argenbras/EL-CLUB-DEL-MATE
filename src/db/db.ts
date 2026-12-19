@@ -776,9 +776,16 @@ export interface Configuracion {
   acreditaEn?: Partial<Record<MedioPago, string>>
   /** Las tarjetas y sus planes (documento `tarjetas`, COD-007, ver lib/tarjetas.ts). */
   planes?: import('../lib/tarjetas').PlanTarjeta[]
-  /** El descuento por pago en efectivo (documento `descuento-efectivo`, COD-050, ver lib/descuentoEfectivo.ts). */
+  /**
+   * El descuento por medio de pago (documento `descuento-efectivo`, ver
+   * lib/descuentoEfectivo.ts): el % de cada medio, desde el 19/12 (COD-062).
+   */
+  porMedio?: Partial<Record<MedioPago, number | null>>
+  /**
+   * Como era hasta el 19/12 (COD-050): un solo % y a qué medios aplica. Se
+   * sigue escribiendo para los aparatos que todavía no se actualizaron.
+   */
   porcentaje?: number | null
-  /** A qué medios aplica ese descuento. */
   medios?: MedioPago[]
   creadoEn?: number
   actualizadoEn?: number
@@ -1405,7 +1412,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porcentaje', 'medios'],
+      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porMedio', 'porcentaje', 'medios'],
     }
 
     /**
@@ -1445,7 +1452,9 @@ class BaseECDM extends Dexie {
               ? 'Cuentas del negocio'
               : clave === 'tarjetas'
                 ? 'Tarjetas y planes'
-                : clave
+                : clave === 'descuento-efectivo'
+                  ? 'Descuento por medio de pago'
+                  : clave
         default:
           return clave
       }

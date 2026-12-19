@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useUnaVez } from '../lib/unaVez'
-import { nombreDelDescuento, porcentajeDelCobro, precioConDescuento } from '../lib/descuentoEfectivo'
+import { cobroConDescuento, nombreDelDescuento, SIN_ESCRIBIR, textoDelPct, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
 import CampoDescuento from '../componentes/CampoDescuento'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import {
@@ -735,12 +735,19 @@ function PanelVentas({
 
   const cant = leerNumero(cantidad) ?? 0
   const pre = leerNumero(precio) ?? 0
-  // El descuento por pago en efectivo (COD-050): el de Ajustes, salvo que se saque en este cobro.
+  // El descuento por medio de pago (COD-050, COD-062): el del medio, salvo que se saque en este cobro.
   const descuento = useDescuentoEfectivo()
-  // El % de este cobro (COD-051): null = el de Ajustes, que es también el tope.
-  const [textoPct, setTextoPct] = useState<string | null>(null)
-  const delCobro = porcentajeDelCobro(descuento, [medioPago], textoPct, estaAlMando(sesion.perfil))
-  const preCobrado = precioConDescuento(pre, delCobro.pct)
+  // El % de este cobro (COD-051) o el total para redondear (COD-062): sin tocar, el del medio, que es también el tope.
+  const [escritoDescuento, setEscritoDescuento] = useState<EscritoDelDescuento>(SIN_ESCRIBIR)
+  const delCobro = cobroConDescuento(
+    descuento,
+    [medioPago],
+    [{ precioUnitario: pre, cantidad: cant }],
+    undefined,
+    escritoDescuento,
+    estaAlMando(sesion.perfil),
+  )
+  const preCobrado = delCobro.renglones[0].precioUnitario
   const conElDescuento = delCobro.pct > 0 ? { precioSinDescuento: pre, descuentoPct: delCobro.pct } : {}
   const totalDeLista = Math.round(cant * pre * 100) / 100
   const total = Math.round(cant * preCobrado * 100) / 100
@@ -786,7 +793,7 @@ function PanelVentas({
       setCantidad('1')
       setPlanId(planAlElegirMedio(medioPago))
       setCuentaElegida(null)
-      setTextoPct(null)
+      setEscritoDescuento(SIN_ESCRIBIR)
       return
     }
     const id = nuevoId()
@@ -830,7 +837,7 @@ function PanelVentas({
     // La tarjeta se vuelve a elegir en cada venta: que la de recien no
     // quede puesta para el proximo cliente. La cuenta del QR, igual: vuelve
     // a la de Ajustes.
-    setTextoPct(null)
+    setEscritoDescuento(SIN_ESCRIBIR)
     setPlanId(planAlElegirMedio(medioPago))
     setCuentaElegida(null)
   }
@@ -1081,20 +1088,19 @@ function PanelVentas({
                     <div className="item-sub">
                       <span style={{ whiteSpace: 'nowrap' }}>Precio de lista {plata(totalDeLista)}</span> ·{' '}
                       <span style={{ whiteSpace: 'nowrap' }}>
-                        {nombreDelDescuento(descuento)} {delCobro.pct} % −{plata(Math.round((totalDeLista - total) * 100) / 100)}
+                        {nombreDelDescuento([medioPago])} {textoDelPct(delCobro.pct)} % −{plata(Math.round((totalDeLista - total) * 100) / 100)}
                       </span>{' '}
                       · <span style={{ whiteSpace: 'nowrap' }}>Total a cobrar <strong>{plata(total)}</strong></span>
                     </div>
                   )}
-                  {descuento.porcentaje && (
+                  {delCobro.tope > 0 && (
                     <CampoDescuento
                       id="descuento-venta"
-                      nombre={nombreDelDescuento(descuento)}
-                      tope={descuento.porcentaje}
-                      texto={textoPct}
-                      onCambiar={setTextoPct}
+                      nombre={nombreDelDescuento([medioPago])}
+                      cobro={delCobro}
+                      escrito={escritoDescuento}
+                      onCambiar={setEscritoDescuento}
                       alMando={estaAlMando(sesion.perfil)}
-                      problema={delCobro.problema}
                     />
                   )}
                 </div>

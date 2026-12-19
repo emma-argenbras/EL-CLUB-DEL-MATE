@@ -1,44 +1,71 @@
+import CampoPlata from './CampoPlata'
+import { plata } from '../lib/formato'
+import { textoDelPct, type CobroConDescuento, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
+
 /**
- * El porcentaje de descuento de un cobro (18/12, COD-051). Viene el de
- * Ajustes, que también es el tope: quien cobra lo puede bajar, o poner 0
- * para cobrar sin descuento; pasarlo, solo quien está al mando. La cuenta
- * está en lib/descuentoEfectivo.ts (porcentajeDelCobro).
+ * El descuento de un cobro (18/12, COD-051; el total para redondear desde
+ * el 19/12, COD-062). Viene el % del medio, que también es el tope: quien
+ * cobra lo puede bajar, o poner 0 para cobrar sin descuento, o escribir el
+ * total que cobra («por cuestiones de cambio redondeamos») y la app saca
+ * el % exacto; pasar el tope, solo quien está al mando. La cuenta está en
+ * lib/descuentoEfectivo.ts (cobroConDescuento).
  */
 export default function CampoDescuento({
   id,
   nombre,
-  tope,
-  texto,
+  cobro,
+  escrito,
   onCambiar,
   alMando,
-  problema,
+  queEs = 'el total a cobrar',
 }: {
   id: string
   /** «Descuento efectivo». */
   nombre: string
-  /** El de Ajustes. */
-  tope: number
-  /** Lo escrito; null si no se tocó (vale el de Ajustes). */
-  texto: string | null
-  onCambiar: (texto: string) => void
+  cobro: Pick<CobroConDescuento<unknown>, 'tope' | 'pct' | 'redondeadoA' | 'conElTope' | 'deLista' | 'problema'>
+  escrito: EscritoDelDescuento
+  onCambiar: (escrito: EscritoDelDescuento) => void
   alMando: boolean
-  problema: string | null
+  /** Qué se escribe en el segundo campo: en un cambio, la diferencia. */
+  queEs?: string
 }) {
+  const { tope, redondeadoA } = cobro
+  const pctEnElCampo = redondeadoA !== null ? textoDelPct(cobro.pct) : (escrito.pct ?? textoDelPct(tope))
   return (
     <div className="campo" aria-label="Descuento del cobro" style={{ margin: '8px 0' }}>
-      <label htmlFor={id}>{nombre} (%)</label>
-      <input
-        id={id}
-        inputMode="decimal"
-        style={{ maxWidth: 120 }}
-        value={texto ?? String(tope)}
-        onChange={(e) => onCambiar(e.target.value)}
-      />
-      <div className="item-sub">
-        Viene el de Ajustes ({tope} %). Se puede bajar, o poner 0 para cobrar sin descuento
-        {alMando ? '.' : `; más de ${tope} %, solo quien está al mando.`}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+        <div>
+          <label htmlFor={id}>{nombre} (%)</label>
+          <input
+            id={id}
+            inputMode="decimal"
+            style={{ maxWidth: 120 }}
+            value={pctEnElCampo}
+            onChange={(e) => onCambiar({ pct: e.target.value, total: null })}
+          />
+        </div>
+        <div>
+          <label htmlFor={`${id}-total`}>O {queEs}, para redondear</label>
+          <CampoPlata
+            id={`${id}-total`}
+            style={{ maxWidth: 160 }}
+            value={escrito.total ?? ''}
+            placeholder={plata(cobro.conElTope)}
+            onChange={(texto) => onCambiar({ pct: null, total: texto })}
+          />
+        </div>
       </div>
-      {problema && <div className="item-sub negativo">{problema}</div>}
+      {redondeadoA !== null && (
+        <div className="item-sub" aria-label="Redondeado">
+          <strong>Redondeado a {plata(redondeadoA)}</strong>: {textoDelPct(cobro.pct)} % de descuento.
+        </div>
+      )}
+      <div className="item-sub">
+        Viene el del medio ({textoDelPct(tope)} %). Se puede bajar, o poner 0 para cobrar sin descuento, o escribir{' '}
+        {queEs} para redondear: entre {plata(cobro.conElTope)} y {plata(cobro.deLista)}
+        {alMando ? '; menos también, porque estás al mando.' : '; menos, solo quien está al mando.'}
+      </div>
+      {cobro.problema && <div className="item-sub negativo">{cobro.problema}</div>}
     </div>
   )
 }

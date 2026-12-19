@@ -21,7 +21,7 @@ import {
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
 import CampoPlata from './CampoPlata'
-import { conDescuento, nombreDelDescuento, porcentajeDelCobro } from '../lib/descuentoEfectivo'
+import { cobroConDescuento, listaDeMedios, mediosConDescuento, nombreDelDescuento, SIN_ESCRIBIR, textoDelPct, vaElMasChico, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
 import CampoDescuento from './CampoDescuento'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando } from '../sync/permisos'
@@ -141,10 +141,10 @@ export default function FormularioTicket({
     },
   ])
   const [pagaCon, setPagaCon] = useState('')
-  // El descuento por pago en efectivo (COD-050): el de Ajustes, y la casilla para sacarlo en este cobro.
+  // El descuento por medio de pago (COD-050, COD-062): el del medio, y la casilla para sacarlo en este cobro.
   const descuento = useDescuentoEfectivo()
-  // El % de este cobro (COD-051): null = el de Ajustes. Y los renglones que van sin descuento.
-  const [textoPct, setTextoPct] = useState<string | null>(null)
+  // El % de este cobro (COD-051) o el total para redondear (COD-062): sin tocar, el del medio. Y los renglones que van sin descuento.
+  const [escrito, setEscrito] = useState<EscritoDelDescuento>(SIN_ESCRIBIR)
   const [sinDescuentoEn, setSinDescuentoEn] = useState<Set<number>>(new Set())
   const alMando = estaAlMando(useSesion().perfil)
   const [error, setError] = useState('')
@@ -164,12 +164,16 @@ export default function FormularioTicket({
     }
   })
   // Lo que se cobra: con el descuento si todo se paga con medios que lo tienen (COD-050).
-  const delCobro = porcentajeDelCobro(descuento, pagos.map((p) => p.medio), textoPct, alMando)
-  const renglones: RenglonTicket[] = conDescuento(
+  const medios = pagos.map((p) => p.medio)
+  const delCobro = cobroConDescuento(
+    descuento,
+    medios,
     renglonesDeLista,
-    delCobro.pct,
     lineas.map((l) => !sinDescuentoEn.has(l.clave)),
+    escrito,
+    alMando,
   )
+  const renglones: RenglonTicket[] = delCobro.renglones
   const subtotalDeLista = totalesDelTicket(renglonesDeLista, []).subtotal
   const subtotal = totalesDelTicket(renglones, []).subtotal
   const descontado = Math.round((subtotalDeLista - subtotal) * 100) / 100
@@ -435,7 +439,8 @@ export default function FormularioTicket({
             {descontado > 0 && (
               <div>
                 <span>
-                  {nombreDelDescuento(descuento)} {delCobro.pct} %
+                  {nombreDelDescuento(medios)} {textoDelPct(delCobro.pct)} %
+                  {delCobro.redondeadoA !== null && ' (redondeado)'}
                 </span>
                 <span style={{ whiteSpace: 'nowrap' }}>−{plata(descontado)}</span>
               </div>
@@ -451,21 +456,25 @@ export default function FormularioTicket({
               <span>{plata(totales.total)}</span>
             </div>
           </div>
-          {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && descuento.porcentaje && (
+          {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && delCobro.tope > 0 && (
             <CampoDescuento
               id="descuento-ticket"
-              nombre={nombreDelDescuento(descuento)}
-              tope={descuento.porcentaje}
-              texto={textoPct}
-              onCambiar={setTextoPct}
+              nombre={nombreDelDescuento(medios)}
+              cobro={{ ...delCobro, problema: null }}
+              escrito={escrito}
+              onCambiar={setEscrito}
               alMando={alMando}
-              problema={null}
             />
+          )}
+          {delCobro.pct > 0 && vaElMasChico(descuento, medios) && (
+            <p className="silencio" style={{ margin: '6px 0' }}>
+              Con pago mixto va el descuento más chico de los medios: {textoDelPct(delCobro.tope)} %.
+            </p>
           )}
           {delCobro.porque === 'mixto' && (
             <p className="silencio" style={{ margin: '6px 0' }}>
-              Con pago mixto no hay {nombreDelDescuento(descuento).toLowerCase()}: va solo si todo se paga en{' '}
-              {descuento.medios.map((m) => m.toLowerCase()).join(' o ')}.
+              Con pago mixto no hay descuento: va solo si todo se paga con medios que lo tienen (
+              {listaDeMedios(mediosConDescuento(descuento))}).
             </p>
           )}
           {problema && <p className="item-sub negativo">{problema}</p>}
@@ -622,7 +631,7 @@ function RenglonDelTicket({
             aria-label={`Con descuento: ${producto.descripcion}`}
           />
           <span className="item-sub" style={{ margin: 0 }}>
-            Con descuento ({descuento.pct} %)
+            Con descuento ({textoDelPct(descuento.pct)} %)
           </span>
         </label>
       )}
