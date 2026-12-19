@@ -1,7 +1,7 @@
 import { db } from './db'
 import { costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
-import type { MedioPago } from './db'
-import { descuentoDeLaConfiguracion, ID_DESCUENTO_EFECTIVO, type DescuentoPorMedio } from '../lib/descuentoEfectivo'
+import { MEDIOS_PAGO, type MedioPago } from './db'
+import { descuentoDeLaConfiguracion, ID_DESCUENTO_EFECTIVO, NOMBRE_DEL_MEDIO, type DescuentoPorMedio } from '../lib/descuentoEfectivo'
 
 /** El costo de la bolsa de regalo que rige hoy; 0 si no está cargado. */
 export async function leerCostoDeBolsa(): Promise<number> {
@@ -28,31 +28,53 @@ export async function guardarCostoDeBolsa(monto: number | null, hoy: string): Pr
   })
 }
 
-/** El descuento por pago en efectivo que rige hoy (COD-050). */
+/** El descuento por medio de pago que rige hoy (COD-050, COD-062). */
 export async function leerDescuentoEfectivo(): Promise<DescuentoPorMedio> {
   return descuentoDeLaConfiguracion(await db.configuracion.get(ID_DESCUENTO_EFECTIVO))
 }
 
 /**
- * Guarda el descuento por pago en efectivo (17/12, COD-050). Lo cambia quien
- * está al mando, desde Ajustes; queda en el historial con el de antes y el
- * nuevo. Rige para lo que se cobre desde ahora: lo ya cobrado no cambia.
+ * Guarda el descuento de cada medio de pago (17/12, COD-050; uno por medio
+ * desde el 19/12, COD-062). Lo cambia quien está al mando, desde Ajustes;
+ * queda en el historial con el de antes y el nuevo. Rige para lo que se
+ * cobre desde ahora: lo ya cobrado no cambia. Un medio vacío o en 0, sin
+ * descuento.
+ *
+ * Además escribe `porcentaje` y `medios` como hasta el 19/12, para que un
+ * aparato que todavía no se actualizó no cobre de más ni de menos: el %
+ * del efectivo (o el del primer medio que tenga) y los medios que tienen
+ * justo ese. Los otros, en ese aparato, van sin descuento hasta que se
+ * actualice.
  */
-export async function guardarDescuentoEfectivo(porcentaje: number | null, medios: MedioPago[]): Promise<void> {
-  const pct = porcentaje === null || porcentaje === 0 ? null : porcentaje
-  if (pct !== null && (!Number.isFinite(pct) || pct < 0 || pct >= 100)) {
-    throw new Error('El descuento tiene que ser un porcentaje entre 0 y 99.')
+export async function guardarDescuentoPorMedio(porMedio: Partial<Record<MedioPago, number | null>>): Promise<void> {
+  const limpio: Partial<Record<MedioPago, number | null>> = {}
+  for (const m of MEDIOS_PAGO) {
+    const p = porMedio[m]
+    if (p === undefined || p === null || p === 0) {
+      limpio[m] = null
+      continue
+    }
+    if (!Number.isFinite(p) || p < 0 || p >= 100) {
+      throw new Error(`El descuento de ${NOMBRE_DEL_MEDIO[m]} tiene que ser un porcentaje entre 0 y 99.`)
+    }
+    limpio[m] = p
   }
-  if (pct !== null && medios.length === 0) throw new Error('Elegí al menos un medio de pago.')
-  const lista = medios.length > 0 ? medios : (['EFECTIVO'] as MedioPago[])
+  const conPct = MEDIOS_PAGO.filter((m) => limpio[m] != null)
+  // El primero que tenga: efectivo, si tiene (es el primero de MEDIOS_PAGO).
+  const comoAntes = conPct.length > 0 ? limpio[conPct[0]]! : null
+  const porcentaje = comoAntes
+  const medios: MedioPago[] = comoAntes === null ? ['EFECTIVO'] : conPct.filter((m) => limpio[m] === comoAntes)
   await db.transaction('rw', db.configuracion, async () => {
     const actual = await db.configuracion.get(ID_DESCUENTO_EFECTIVO)
     if (!actual) {
-      await db.configuracion.add({ id: ID_DESCUENTO_EFECTIVO, porcentaje: pct, medios: lista })
+      await db.configuracion.add({ id: ID_DESCUENTO_EFECTIVO, porMedio: limpio, porcentaje, medios })
       return
     }
-    const igual = (actual.porcentaje ?? null) === pct && JSON.stringify(actual.medios ?? []) === JSON.stringify(lista)
+    const igual =
+      JSON.stringify(actual.porMedio ?? null) === JSON.stringify(limpio) &&
+      (actual.porcentaje ?? null) === porcentaje &&
+      JSON.stringify(actual.medios ?? []) === JSON.stringify(medios)
     if (igual) return
-    await db.configuracion.update(ID_DESCUENTO_EFECTIVO, { porcentaje: pct, medios: lista })
+    await db.configuracion.update(ID_DESCUENTO_EFECTIVO, { porMedio: limpio, porcentaje, medios })
   })
 }

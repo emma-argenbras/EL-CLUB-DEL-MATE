@@ -1,6 +1,7 @@
 import type { EntradaHistorial } from '../db/db'
 import { mesLindo, plata } from './formato'
 import { nombreDelTipoDePago } from './sueldos'
+import { descuentoDeLaConfiguracion, mediosConDescuento, NOMBRE_DEL_MEDIO, textoDelPct } from './descuentoEfectivo'
 
 /*
  * Como se lee el historial en pantalla. Lo usan la pantalla del historial y
@@ -9,6 +10,7 @@ import { nombreDelTipoDePago } from './sueldos'
 
 /** Nombres de campo como los lee una persona, no como se llaman en el código. */
 export const ETIQUETA_CAMPO: Record<string, string> = {
+  porMedio: 'descuento de cada medio',
   descripcion: 'nombre',
   precioCompra: 'costo',
   fechaCompra: 'fecha del costo',
@@ -79,6 +81,12 @@ export function comoSeLee(
   if (campo === 'periodoSueldo' && typeof valor === 'string') return mesLindo(valor)
   if (typeof valor === 'boolean') return valor ? 'sí' : 'no'
   if (typeof valor === 'number' && campo && CAMPOS_DE_PLATA.has(campo)) return plata(valor)
+  // El descuento de cada medio (COD-062): «efectivo 20 % · débito 10 %».
+  if (campo === 'porMedio' && typeof valor === 'object') {
+    const d = descuentoDeLaConfiguracion({ id: '', porMedio: valor as Record<string, number | null> })
+    const medios = mediosConDescuento(d)
+    return medios.length === 0 ? 'sin descuento' : medios.map((m) => `${NOMBRE_DEL_MEDIO[m]} ${textoDelPct(d.porMedio[m]!)} %`).join(' · ')
+  }
   if (typeof valor === 'object') return '(cambió)'
   return String(valor)
 }

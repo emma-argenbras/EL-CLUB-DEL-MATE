@@ -3767,7 +3767,8 @@ mano, renglón por renglón.
 
 - **Ajustes → «Descuento por pago en efectivo»**, para quien está al mando: el porcentaje y a qué
   medios aplica (de entrada, solo EFECTIVO). Vacío o 0, no hay descuento. **El número no está en el
-  código**: va en `configuracion/descuento-efectivo`. Guardarlo queda en el historial.
+  código**: va en `configuracion/descuento-efectivo`. Guardarlo queda en el historial. (Desde el
+  19/12, un % por medio: ver «Un descuento por medio de pago, y el total redondeado».)
 - **Caja**: el ticket (compu y celular), la venta de un producto del celular y el cambio de producto
   aplican solo el descuento al elegir el medio (`descuentoDelCobro`, en
   `src/lib/descuentoEfectivo.ts`). Se ve «Precio de lista · Descuento efectivo N % −$ · Total a
@@ -4389,6 +4390,50 @@ Probado:
   - «Mi sueldo» de la empleada lo muestra aparte, con lo cobrado en el año.
 
   Con el botón escondido a propósito, la prueba falla en ese paso.
+
+## Un descuento por medio de pago, y el total redondeado (19/12)
+
+Pedido de Sandra, urgente (Bandeja Code, COD-062), con el OK de Emmanuel del 17/12 y el 18/12 en el
+Cowork. Dos cosas: «con débito no toma el 10 % de descuento» (en el local hacen un descuento para
+efectivo y otro para débito y transferencia, y la app tenía un solo % para los medios tildados), y
+«por cuestiones de cambio redondeamos los precios» (con un % entero no se llega al número redondo).
+
+- **Ajustes → «Descuento por medio de pago»**: un % por medio (efectivo, débito, crédito,
+  transferencia, QR). Vacío o 0, sin descuento. **Los números no están en el código**: van en
+  `configuracion/descuento-efectivo`, en el campo nuevo `porMedio`. Cada uno es el que viene en el
+  cobro y el tope para quien no está al mando, como en COD-051.
+- **Lo de antes migra solo, sin escribir nada:** un documento con el formato de antes (`porcentaje`
+  y `medios`) se lee como ese % en cada medio tildado (`descuentoDeLaConfiguracion`). Al guardar se
+  escriben los dos formatos: `porMedio` y, para un aparato que todavía no se actualizó, `porcentaje`
+  y `medios` con el % del efectivo y los medios que tienen justo ese (`guardarDescuentoPorMedio`).
+  Ese aparato cobra bien el efectivo y deja los otros sin descuento hasta actualizarse.
+- **El total, redondeado:** en el ticket de la compu, en la venta de un producto del celular y en
+  el cambio, al lado del % está «O el total a cobrar, para redondear» (en el cambio, la diferencia).
+  La app saca el % exacto, con decimales, y lo guarda en cada renglón como siempre
+  (`cobroConDescuento`, `conTotal`, `cambioConDescuento`). Se ve «Redondeado a $ …». Tiene que
+  quedar entre lo que da con el tope del medio y el precio de lista; menos, solo quien está al mando.
+  Lo cobrado da justo lo escrito: se reparte en pesos enteros entre los renglones que llevan
+  descuento, de a un peso a los que más perdieron al redondear. Si un renglón de varias unidades no
+  se puede repartir en pesos (3 unidades por un total que no se divide por 3), su precio por unidad
+  lleva centavos y el renglón da justo.
+- **Pago mixto:** si todos los medios del cobro tienen descuento, va el más chico, sobre todo el
+  cobro, y la pantalla lo dice. Si uno no tiene, no hay descuento, como antes. No se reparte por
+  medio porque el total cambiaría según cuánto se pone en cada uno, y es fácil cobrar mal.
+- **El nombre en pantalla** dice el medio: «Descuento efectivo», «Descuento débito»; con varios,
+  «Descuento por medio de pago».
+- **Reportes:** «Descuento por medio de pago», con lo descontado de cada medio (`descontadoEn`). Un
+  renglón pagado con varios medios reparte lo suyo según lo que se pagó con cada uno.
+- **Historial:** el cambio se lee «efectivo 20 % · débito 10 %» (con los números que se carguen).
+
+No toca reglas: `configuracion` y `ventas` van por la regla general.
+
+Probado: pruebas nuevas con números inventados, rotas a propósito de 16 maneras y las 16 en rojo.
+En el navegador, `pruebas/e2e/descuento-por-medio.cjs`: Ajustes muestra lo de antes sin escribir,
+se carga débito y transferencia y el servidor guarda los dos formatos. Después, un ticket con
+débito redondeado y una venta suelta de la empleada, que no puede bajar del tope y sí redondear
+dentro: las dos quedan guardadas justas. También el pago mixto con el más chico, un cambio con la
+diferencia escrita y Reportes por medio. Con el campo del total roto a propósito, la prueba falla.
+Las de COD-050 y COD-051 siguen pasando.
 
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
@@ -5521,9 +5566,9 @@ sigue.
       - la hora de cierre de ese turno cambió al reabrirlo el 17/12, y tiene el motivo de la
         diferencia de entonces;
       - las 2 ventas copiadas siguen contando en el Reportes de octubre, y sacarlas es borrarlas.
-- [ ] **Cargar el descuento por pago en efectivo** (COD-050, publicado el 17/12): Sandra, en
-      Ajustes → «Descuento por pago en efectivo», con el porcentaje que decidió Emmanuel. Hasta que
-      se cargue, la Caja cobra como siempre.
+- [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
+      «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
+      (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
 - [ ] **Marcar el aguinaldo de Gabriela del 18/12** (COD-061): si quedó cargado como sueldo, quien
       está al mando, en Gastos → «Ver sueldos», toca «¿Es aguinaldo?» en ese pago. Hasta entonces
       baja lo que se le debe de las semanas.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { conDescuento, nombreDelDescuento, porcentajeDelCobro } from '../lib/descuentoEfectivo'
+import { cambioConDescuento, nombreDelDescuento, SIN_ESCRIBIR, textoDelPct, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { estaAlMando } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
@@ -51,14 +51,15 @@ export default function FormularioCambio({
   // sea sobre la diferencia, si se paga o se devuelve con un medio que lo
   // tiene. Si lo que vuelve se había pagado con tarjeta, «sin descuento».
   const descuento = useDescuentoEfectivo()
-  // El % se puede bajar o poner en 0; pasarlo, solo al mando (COD-051).
-  const [textoPct, setTextoPct] = useState<string | null>(null)
+  // El % se puede bajar o poner en 0; pasarlo, solo al mando (COD-051). O
+  // escribir la diferencia redondeada, y el % sale de la cuenta (COD-062).
+  const [escrito, setEscrito] = useState<EscritoDelDescuento>(SIN_ESCRIBIR)
   const alMando = estaAlMando(useSesion().perfil)
-  const delCobro = diferenciaDeLista
-    ? porcentajeDelCobro(descuento, [medio], textoPct, alMando)
-    : { pct: 0, porque: null, problema: null }
-  const [vuelveCobrado, llevaCobrado] =
-    ladoVuelve && ladoLleva && !problema ? conDescuento([ladoVuelve, ladoLleva], delCobro.pct) : [ladoVuelve, ladoLleva]
+  const delCobro =
+    ladoVuelve && ladoLleva && !problema
+      ? cambioConDescuento(descuento, medio, ladoVuelve, ladoLleva, escrito, alMando)
+      : null
+  const [vuelveCobrado, llevaCobrado] = delCobro ? delCobro.renglones : [ladoVuelve, ladoLleva]
   const diferencia = problema ? null : diferenciaCambio(vuelveCobrado!, llevaCobrado!)
 
   function elegir(
@@ -151,25 +152,25 @@ export default function FormularioCambio({
               </option>
             ))}
           </select>
-          {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && diferenciaDeLista !== null && (
+          {delCobro && (delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && diferenciaDeLista !== null && (
             <div aria-label="Descuento del cambio" style={{ marginTop: 6 }}>
               {delCobro.pct > 0 && (
                 <div className="item-sub">
                   <span style={{ whiteSpace: 'nowrap' }}>Diferencia de lista {plata(Math.abs(diferenciaDeLista))}</span> ·{' '}
                   <span style={{ whiteSpace: 'nowrap' }}>
-                    {nombreDelDescuento(descuento)} {delCobro.pct} % −{plata(Math.abs(diferenciaDeLista) - Math.abs(diferencia ?? 0))}
+                    {nombreDelDescuento([medio])} {textoDelPct(delCobro.pct)} % −{plata(Math.abs(diferenciaDeLista) - Math.abs(diferencia ?? 0))}
                   </span>
                 </div>
               )}
-              {descuento.porcentaje && (
+              {delCobro.tope > 0 && (
                 <CampoDescuento
                   id="descuento-cambio"
-                  nombre={nombreDelDescuento(descuento)}
-                  tope={descuento.porcentaje}
-                  texto={textoPct}
-                  onCambiar={setTextoPct}
+                  nombre={nombreDelDescuento([medio])}
+                  cobro={delCobro}
+                  escrito={escrito}
+                  onCambiar={setEscrito}
                   alMando={alMando}
-                  problema={delCobro.problema}
+                  queEs={diferencia !== null && diferencia < 0 ? 'lo que se devuelve' : 'la diferencia'}
                 />
               )}
             </div>
@@ -188,7 +189,7 @@ export default function FormularioCambio({
         <button
           className="boton-principal"
           onClick={() => void registrar()}
-          disabled={guardando || problema !== null || delCobro.problema !== null}
+          disabled={guardando || problema !== null || (delCobro?.problema ?? null) !== null}
         >
           {guardando ? 'Guardando…' : 'Registrar cambio'}
         </button>

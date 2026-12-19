@@ -46,7 +46,8 @@ import { nubeConfigurada } from '../sync/config'
 import { useEstadoNube } from '../sync/useEstadoNube'
 import { obtenerEstadoNube } from '../sync/estado'
 import { pideSegundaConfirmacion, preguntaDeBorrarElAparato } from '../lib/borrarAparato'
-import { guardarDescuentoEfectivo } from '../db/configuracion'
+import { guardarDescuentoPorMedio } from '../db/configuracion'
+import { NOMBRE_DEL_MEDIO, textoDelPct } from '../lib/descuentoEfectivo'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { MEDIOS_PAGO as TODOS_LOS_MEDIOS, type MedioPago as MedioDePago } from '../db/db'
 import { estaAlMando } from '../sync/permisos'
@@ -535,35 +536,40 @@ function TarjetaBolsa() {
 }
 
 /**
- * El descuento por pago en efectivo (17/12, COD-050): el porcentaje y a qué
- * medios aplica. Lo cambia quien está al mando; en la Caja se aplica solo y
- * no se puede poner otro (solo sacarlo en un cobro). Ver lib/descuentoEfectivo.ts.
+ * El descuento por medio de pago (17/12, COD-050; uno por medio desde el
+ * 19/12, COD-062): el % de cada medio. Lo cambia quien está al mando; en
+ * la Caja se aplica solo al elegir el medio. Ver lib/descuentoEfectivo.ts.
  */
 function TarjetaDescuentoEfectivo() {
   const actual = useDescuentoEfectivo()
-  const [texto, setTexto] = useState<string | null>(null)
-  const [medios, setMedios] = useState<MedioDePago[] | null>(null)
+  const [textos, setTextos] = useState<Partial<Record<MedioDePago, string>>>({})
   const [estado, setEstado] = useState<{ ok: boolean; texto: string } | null>(null)
-  const valor = texto ?? (actual.porcentaje ? String(actual.porcentaje) : '')
-  const elegidos = medios ?? actual.medios
-  const escrito = valor.trim() === '' ? null : Number(valor.replace(',', '.'))
-  const cambio =
-    (texto !== null && (escrito ?? null) !== (actual.porcentaje ?? null)) ||
-    (medios !== null && JSON.stringify(medios) !== JSON.stringify(actual.medios))
+  const comoEsta = (m: MedioDePago) => (actual.porMedio[m] ? textoDelPct(actual.porMedio[m]!) : '')
+  const valor = (m: MedioDePago) => textos[m] ?? comoEsta(m)
+  const leido = (m: MedioDePago): number | null => {
+    const t = valor(m).trim()
+    return t === '' ? null : Number(t.replace(',', '.'))
+  }
+  const cambio = TODOS_LOS_MEDIOS.some((m) => textos[m] !== undefined && textos[m]!.trim() !== comoEsta(m))
 
   async function guardar() {
-    if (escrito !== null && (!Number.isFinite(escrito) || escrito < 0 || escrito >= 100)) {
-      return setEstado({ ok: false, texto: 'El descuento tiene que ser un porcentaje entre 0 y 99.' })
+    const porMedio: Partial<Record<MedioDePago, number | null>> = {}
+    for (const m of TODOS_LOS_MEDIOS) {
+      const p = leido(m)
+      if (p !== null && (!Number.isFinite(p) || p < 0 || p >= 100)) {
+        return setEstado({ ok: false, texto: `El descuento de ${NOMBRE_DEL_MEDIO[m]} tiene que ser un porcentaje entre 0 y 99.` })
+      }
+      porMedio[m] = p
     }
     try {
-      await guardarDescuentoEfectivo(escrito, elegidos)
-      setTexto(null)
-      setMedios(null)
+      await guardarDescuentoPorMedio(porMedio)
+      setTextos({})
+      const con = TODOS_LOS_MEDIOS.filter((m) => porMedio[m])
       setEstado({
         ok: true,
         texto:
-          escrito && escrito > 0
-            ? `Listo: desde ahora, lo que se cobra con ${elegidos.map((m) => m.toLowerCase()).join(' o ')} tiene ${escrito} % de descuento. Lo ya cobrado no cambia.`
+          con.length > 0
+            ? `Listo: desde ahora, ${con.map((m) => `${NOMBRE_DEL_MEDIO[m]} ${textoDelPct(porMedio[m]!)} %`).join(', ')}; los demás medios, sin descuento. Lo ya cobrado no cambia.`
             : 'Listo: desde ahora no hay descuento por medio de pago.',
       })
     } catch (e) {
@@ -572,44 +578,30 @@ function TarjetaDescuentoEfectivo() {
   }
 
   return (
-    <div className="tarjeta" aria-label="Descuento por pago en efectivo">
-      <p className="tarjeta-titulo">Descuento por pago en efectivo</p>
+    <div className="tarjeta" aria-label="Descuento por medio de pago">
+      <p className="tarjeta-titulo">Descuento por medio de pago</p>
       <p className="silencio" style={{ marginTop: 0 }}>
-        El precio de lista cubre las cuotas; quien paga en efectivo tiene este descuento. En la Caja se aplica solo al
-        elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. Este porcentaje es el que viene y
-        también el tope: quien cobra lo puede bajar en un cobro, o ponerlo en 0, y sacárselo a un producto del ticket;
-        pasarlo, solo quien está al mando. Con pago mixto no hay descuento. Vacío o 0: sin descuento.
-      </p>
-      <div className="campo" style={{ maxWidth: 200 }}>
-        <label htmlFor="descuento-pct">Descuento (%)</label>
-        <input
-          id="descuento-pct"
-          inputMode="decimal"
-          value={valor}
-          placeholder="0"
-          onChange={(e) => {
-            setTexto(e.target.value)
-            setEstado(null)
-          }}
-        />
-      </div>
-      <p className="silencio" style={{ marginBottom: 4 }}>
-        A qué medios aplica:
+        El precio de lista cubre las cuotas; quien paga con un medio que tiene descuento lo tiene en todo el cobro. En
+        la Caja se aplica solo al elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. El % de
+        cada medio es el que viene y también el tope: quien cobra lo puede bajar en un cobro, o ponerlo en 0, o escribir
+        el total para redondear, y sacárselo a un producto del ticket; pasarlo, solo quien está al mando. Con pago mixto
+        va el más chico de los medios, y si un medio no tiene, no hay descuento. Vacío o 0: sin descuento.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
         {TODOS_LOS_MEDIOS.map((m) => (
-          <label key={m} style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 400, margin: 0 }}>
+          <div className="campo" key={m} style={{ maxWidth: 140, margin: 0 }}>
+            <label htmlFor={`descuento-pct-${m}`}>{m} (%)</label>
             <input
-              type="checkbox"
-              style={{ width: 'auto' }}
-              checked={elegidos.includes(m)}
+              id={`descuento-pct-${m}`}
+              inputMode="decimal"
+              value={valor(m)}
+              placeholder="sin descuento"
               onChange={(e) => {
-                setMedios(e.target.checked ? [...elegidos, m] : elegidos.filter((x) => x !== m))
+                setTextos((t) => ({ ...t, [m]: e.target.value }))
                 setEstado(null)
               }}
             />
-            {m}
-          </label>
+          </div>
         ))}
       </div>
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}

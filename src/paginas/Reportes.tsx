@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { db, esRecargo } from '../db/db'
+import { db, esRecargo, MEDIOS_PAGO } from '../db/db'
 import { costoDesactualizado, desglosarGastos, resumirMes } from '../lib/calculos'
 import { vendidoEnLiquidacion } from '../lib/liquidacion'
 import { fechaLinda, mesActualISO, mesLindo, plata, porcentaje, numero } from '../lib/formato'
 import DesgloseGastos from '../componentes/DesgloseGastos'
 import ReporteAnual from '../componentes/ReporteAnual'
-import { descontadoEn } from '../lib/descuentoEfectivo'
+import { descontadoEn, NOMBRE_DEL_MEDIO } from '../lib/descuentoEfectivo'
 import { soloMira } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import { costoDeLaVenta } from '../lib/bolsa'
@@ -38,7 +38,7 @@ export default function Reportes() {
     [ventas, movimientos, opciones],
   )
   const desglose = useMemo(() => desglosarGastos(movimientos ?? []), [movimientos])
-  // Lo que se descontó por pago en efectivo (COD-050): ya está restado de lo vendido.
+  // Lo que se descontó por medio de pago (COD-050, COD-062): ya está restado de lo vendido.
   const descontado = useMemo(() => descontadoEn(ventas ?? []), [ventas])
   // Lo vendido en liquidación (COD-012): para que el margen se entienda.
   const liquidacion = useMemo(() => vendidoEnLiquidacion(ventas ?? []), [ventas])
@@ -182,10 +182,16 @@ export default function Reportes() {
               <span className="fila-valor">{plata(resumen.ventasEfectivo)}</span>
             </div>
             {descontado.ventas > 0 && (
-              <div className="fila" aria-label="Descuento por pago en efectivo">
+              <div className="fila" aria-label="Descuento por medio de pago">
                 <span className="fila-etiqueta silencio">
-                  Descuento por pago en efectivo ({descontado.ventas} {descontado.ventas === 1 ? 'renglón' : 'renglones'}),
+                  Descuento por medio de pago ({descontado.ventas} {descontado.ventas === 1 ? 'renglón' : 'renglones'}),
                   ya restado de lo vendido
+                  {/* Por medio (COD-062): efectivo, débito, transferencia… */}
+                  <span className="item-sub" style={{ display: 'block' }} aria-label="Descontado por medio">
+                    {MEDIOS_PAGO.filter((m) => descontado.porMedio[m])
+                      .map((m) => `${NOMBRE_DEL_MEDIO[m]} ${plata(descontado.porMedio[m]!)}`)
+                      .join(' · ')}
+                  </span>
                 </span>
                 <span className="fila-valor silencio">{plata(descontado.monto)}</span>
               </div>
