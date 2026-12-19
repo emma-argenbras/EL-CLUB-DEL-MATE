@@ -2,7 +2,7 @@
 // Ajustes; en la compu, un ticket en efectivo lo aplica solo y se ve el
 // precio de lista, el descuento y el total; «sin descuento» lo saca; con
 // pago mixto no hay y lo dice. (Desde COD-051, «sin descuento» es poner 0.) En el celular, la venta suelta en efectivo
-// lo aplica y con débito no. Lo guardado lleva el precio sin descuento y el
+// lo aplica y con débito no. (Desde COD-062, un % por medio en Ajustes.) Lo guardado lleva el precio sin descuento y el
 // %, el efectivo esperado cuadra y Reportes dice cuánto se descontó. La
 // empleada no ve Ajustes. Precios y porcentaje inventados.
 const { chromium } = require('playwright')
@@ -28,8 +28,8 @@ const hoy = A.dia(0)
   const s = await A.entrar(await b.newContext({ ...base, viewport: { width: 1280, height: 900 } }), 'sandra@prueba.test')
   s.on('dialog', (d) => void d.accept())
   await s.goto(A.URL + '#/ajustes'); await s.waitForTimeout(2500)
-  const tarjeta = s.locator('[aria-label="Descuento por pago en efectivo"]')
-  await tarjeta.locator('#descuento-pct').fill('10')
+  const tarjeta = s.locator('[aria-label="Descuento por medio de pago"]')
+  await tarjeta.locator('#descuento-pct-EFECTIVO').fill('10')
   await tarjeta.locator('button', { hasText: 'Guardar' }).click(); await s.waitForTimeout(800)
   console.log('ajustes:', await tarjeta.locator('.aviso').innerText())
   await tarjeta.screenshot({ path: `${CAP}/descuento-ajustes.png` })
@@ -78,7 +78,7 @@ const hoy = A.dia(0)
   await esperar(g, async () => (await A.listar('ventas')).length >= 6)
   await g.waitForTimeout(1500)
   console.log('esperado en caja (celular):', await g.locator('.fila', { hasText: 'Efectivo esperado en caja' }).innerText().then((t) => t.replace(/\n/g, ' ')))
-  console.log('empleada en Ajustes:', await g.goto(A.URL + '#/ajustes').then(() => g.waitForTimeout(1500)).then(() => g.locator('[aria-label="Descuento por pago en efectivo"]').count()))
+  console.log('empleada en Ajustes:', await g.goto(A.URL + '#/ajustes').then(() => g.waitForTimeout(1500)).then(() => g.locator('[aria-label="Descuento por medio de pago"]').count()))
 
   console.log('\nen el servidor:\n  ' + (await ventasDe()).sort().join('\n  '))
 
@@ -93,6 +93,6 @@ const hoy = A.dia(0)
 
   // 7) Reportes.
   await s.goto(A.URL + '#/reportes'); await s.waitForTimeout(2500)
-  console.log('reportes:', await s.locator('[aria-label="Descuento por pago en efectivo"]').innerText().then((t) => t.replace(/\n/g, ' ')).catch(() => '(no aparece)'))
+  console.log('reportes:', await s.locator('[aria-label="Descuento por medio de pago"]').innerText().then((t) => t.replace(/\n/g, ' ')).catch(() => '(no aparece)'))
   await b.close()
 })().catch((e) => { console.error('FALLO:', e); process.exit(1) })
