@@ -13,6 +13,7 @@ import { cajaVirtualPorCuenta } from '../lib/cuentaDelCobro'
 import ArqueoCaja from '../componentes/ArqueoCaja'
 import { useSesion } from '../sync/useSesion'
 import CampoPlata from '../componentes/CampoPlata'
+import SaldoDeLasCuentas from '../componentes/SaldoDeLasCuentas'
 
 /**
  * La caja grande, con su saldo (punto 13 del pedido del 06/11).
@@ -253,6 +254,9 @@ export default function CajaGrande() {
           )}
         </div>
       )}
+
+      {/* El banco, Mercado Pago y las que se agreguen (COD-064). */}
+      <SaldoDeLasCuentas cuentas={cuentas} />
 
       <div className="tarjeta">
         <p className="tarjeta-titulo">Caja virtual</p>
