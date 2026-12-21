@@ -151,8 +151,8 @@ def _():
 
 @caso("la misma venta anotada en efectivo y en tarjetas: se cuenta una vez")
 def _():
-    ventas, ef, tj, avisos = procesar([fila(16, "A", 1, 25500, f=25500, g=25500)])
-    assert (ef, tj) == (25500, 0), (ef, tj)
+    ventas, ef, tj, avisos = procesar([fila(16, "A", 1, 30000, f=30000, g=30000)])
+    assert (ef, tj) == (30000, 0), (ef, tj)
     assert len(ventas) == 1
     assert len(avisos) == 1
 

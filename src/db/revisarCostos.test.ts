@@ -83,30 +83,30 @@ describe('productosParaRevisar', () => {
 describe('guardarCosto', () => {
   it('guarda el costo y le pone la fecha de hoy', async () => {
     await db.productos.put(prod('A'))
-    expect(await guardarCosto('A', 31000, null)).toEqual({ estado: 'guardado' })
+    expect(await guardarCosto('A', 20000, null)).toEqual({ estado: 'guardado' })
     const a = await db.productos.get('A')
-    expect(a!.precioCompra).toBe(31000)
+    expect(a!.precioCompra).toBe(20000)
     expect(a!.fechaCompra).toBe(hoyISO())
   })
 
   it('NO toca nada mas que el costo y su fecha', async () => {
     await db.productos.put(
-      prod('A', { precioVenta: 71900, rentabilidad: 1.3, stock: 5, proveedorId: 'mohicano', proveedor: 'MOHICANO' }),
+      prod('A', { precioVenta: 50400, rentabilidad: 1.5, stock: 5, proveedorId: 'proveedor-uno', proveedor: 'PROVEEDOR UNO' }),
     )
-    await guardarCosto('A', 31000, null)
+    await guardarCosto('A', 20000, null)
     const a = await db.productos.get('A')
-    expect(a!.precioVenta).toBe(71900)
-    expect(a!.rentabilidad).toBe(1.3)
+    expect(a!.precioVenta).toBe(50400)
+    expect(a!.rentabilidad).toBe(1.5)
     expect(a!.stock).toBe(5)
-    expect(a!.proveedorId).toBe('mohicano')
-    expect(a!.proveedor).toBe('MOHICANO')
+    expect(a!.proveedorId).toBe('proveedor-uno')
+    expect(a!.proveedor).toBe('PROVEEDOR UNO')
   })
 
   it('no pisa lo que alguien cambio entre la lista y el guardado', async () => {
     await db.productos.put(prod('A', { precioCompra: 1000 }))
     // la lista se dibujo cuando el costo era 1000, pero ya es 2000
     await db.productos.update('A', { precioCompra: 2000 })
-    const r = await guardarCosto('A', 31000, 1000)
+    const r = await guardarCosto('A', 20000, 1000)
     expect(r).toEqual({ estado: 'cambio-mientras-tanto', costoAhora: 2000 })
     expect((await db.productos.get('A'))!.precioCompra).toBe(2000)
   })
@@ -118,13 +118,13 @@ describe('guardarCosto', () => {
 
   it('queda en el historial, con su motivo y con quien lo hizo', async () => {
     await db.productos.put(prod('A'))
-    await guardarCosto('A', 31000, null)
+    await guardarCosto('A', 20000, null)
     await historialAlDia()
     const renglones = await db.historial.where('tabla').equals('productos').toArray()
     const costo = renglones.find((r) => r.campo === 'precioCompra')
     expect(costo).toBeDefined()
     expect(costo!.motivo).toBe(MOTIVO_REVISION_COSTOS)
-    expect(costo!.valorNuevo).toBe(31000)
+    expect(costo!.valorNuevo).toBe(20000)
     expect(costo!.quienNombre).toBe('Sandra')
   })
 })
