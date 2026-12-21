@@ -934,9 +934,9 @@ describe('ventas que no dicen que salio', () => {
         datos({
           productos: [SALDOS, DIF],
           ventas: [
-            venta({ codigo: 'DIF', total: 39700 }),
-            venta({ codigo: 'SALDOS', total: 15000 }),
-            venta({ codigo: 'SALDOS', total: 46000 }),
+            venta({ codigo: 'DIF', total: 30000 }),
+            venta({ codigo: 'SALDOS', total: 10000 }),
+            venta({ codigo: 'SALDOS', total: 20000 }),
           ],
         }),
       ),
@@ -944,7 +944,7 @@ describe('ventas que no dicen que salio', () => {
     )
     expect(h?.nivel).toBe('importante')
     expect(h?.cantidad).toBe(3)
-    expect(h?.monto).toBe(100700)
+    expect(h?.monto).toBe(60000)
     expect(h?.detalle).toContain('«SALDOS – DE TODO»: 2 ventas')
     expect(h?.detalle).toContain('«DIF – Diferencia por cambio»: 1 venta')
   })

@@ -33,3 +33,5 @@ jobs:
       # publico: un archivo en el arbol lo lee cualquiera en github.com
       # aunque nunca llegue al hosting. Asi estuvo datos/ hasta el 15/10.
       - run: npm run revisar-versionados
+      # Las pruebas del aviso de tablas con montos en los .md (COD-065).
+      - run: python3 scripts/revisar-publicos.test.py
