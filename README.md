@@ -4460,6 +4460,55 @@ Nada de lo cargado se reescribe. Las colecciones nuevas necesitan reglas propias
 de Emmanuel en la conversación de Code. Las etapas las autoriza Emmanuel de a una (ver «Próximos
 pasos»).
 
+## El saldo de cada cuenta (21/12)
+
+Es la etapa 1 de la [administración financiera](docs/propuestas/administracion-financiera.md)
+(Bandeja Code, COD-064, la eligió Sandra). Hasta acá solo la caja grande tenía saldo. Ahora, en
+Caja grande, «Saldo de las cuentas» tiene cada cuenta que no es efectivo: el Banco Santander,
+Mercado Pago y las agregadas en Ajustes.
+
+**Cómo anda.** Quien está al mando anota el saldo que muestra el home banking. Desde ahí la app
+calcula lo que debería haber (`src/lib/saldoDeLasCuentas.ts`):
+
+- suma lo cobrado con QR o transferencia en esa cuenta;
+- suma lo de tarjeta que, según los días de su plan, ya acreditó ahí, menos el % de la
+  procesadora de su plan;
+- suma o resta los gastos, pases e ingresos de esa cuenta, con el mismo `efectoEnCuenta` que la
+  caja grande.
+
+Al volver a anotarlo se ve la diferencia antes de guardar. Esa diferencia es lo que la app no
+sabe: comisiones del banco o de Mercado Pago, impuestos, retenciones, débitos automáticos o algo
+sin cargar.
+
+**Qué es «después del saldo anotado».** En un banco vale la fecha de lo que pasó, no cuándo se
+cargó: un gasto del 15 cargado el 22 ya estaba en el saldo del 21. De ese mismo día, cuenta solo
+lo cargado después de anotarlo. Lo de tarjeta que acredita el día del saldo anotado se toma como
+que ya estaba; el débito en el día, como un QR. La caja grande sigue con su regla de siempre.
+
+**Donde un plan no tiene los datos, lo dice.** Arriba aparece qué plan no tiene los días, el % o
+la cuenta (se carga en Ajustes → «Tarjetas y planes»). En cada cuenta se avisa:
+
+- los cobros con tarjeta sin días no entran, porque no se sabe si ya acreditaron;
+- los que no guardaron el % entran enteros;
+- los que vienen a la cuenta de Ajustes porque su plan no dice cuál.
+
+**Lo que no cambia.** No hay colecciones nuevas ni reglas nuevas. El saldo anotado es un
+`arqueosCuenta` como el conteo de la caja grande, con la cuenta del banco. No se escribe nada en
+las ventas ni en los gastos, y la caja grande, la caja virtual y «Tarjetas a cobrar» quedan
+igual.
+
+**Probado.** Pruebas con números inventados, rotas de 19 maneras: las 19 en rojo. En el
+navegador, con `pruebas/e2e/saldo-de-las-cuentas.cjs`:
+
+- el banco con un saldo anotado hace días, un gasto, un depósito y una tarjeta que acreditó;
+- un gasto viejo cargado después, que no se resta;
+- una tarjeta que acredita después de hoy y otra sin los días;
+- Mercado Pago anotado, y una venta con QR de la empleada que se le suma;
+- la diferencia antes de guardar, y lo que queda en el servidor;
+- el celular, y que la empleada no entra.
+
+Con el saldo guardado siempre en el banco, a propósito, la prueba falla.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -5594,11 +5643,15 @@ sigue.
 - [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
       «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
       (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
-- [ ] **Elegir qué etapas de la administración financiera se hacen** (COD-063): Emmanuel, después
-      de leer [la propuesta](docs/propuestas/administracion-financiera.md) con Sandra. Para la
-      etapa 2 hace falta un extracto de ejemplo de cada cuenta. Para la 3, una liquidación de
-      Getnet y una de Payway, con los números tapados y por un canal privado (no van al
-      repositorio).
+- [ ] **Anotar el saldo de cada cuenta** (COD-064): quien está al mando, en Caja grande →
+      «Saldo de las cuentas», con lo que muestra hoy el home banking de cada una. Antes, cargar en
+      cada plan de Ajustes → «Tarjetas y planes» los días, el % y la cuenta: la pantalla dice a
+      cuál le falta.
+- [ ] **Las etapas 2 a 4 de la administración financiera** (COD-063): las decide Emmanuel, con
+      [la propuesta](docs/propuestas/administracion-financiera.md). La 1, el saldo de cada
+      cuenta, ya está (COD-064). Para la 2 hace falta un extracto de ejemplo de cada cuenta. Para
+      la 3, una liquidación de Getnet y una de Payway, con los números tapados y por un canal
+      privado (no van al repositorio).
 - [ ] **Marcar el aguinaldo de Gabriela del 18/12** (COD-061): si quedó cargado como sueldo, quien
       está al mando, en Gastos → «Ver sueldos», toca «¿Es aguinaldo?» en ese pago. Hasta entonces
       baja lo que se le debe de las semanas.

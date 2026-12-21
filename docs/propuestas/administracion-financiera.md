@@ -338,7 +338,8 @@ cobrar, Gastos, Cuentas corrientes y Reportes. Lo nuevo suma pantallas y
 vínculos.
 
 **Etapa 1 — El saldo de cada cuenta.** Tamaño: mediano (2 a 3 días). Sin
-colecciones nuevas ni reglas.
+colecciones nuevas ni reglas. **Hecha el 21/12 (COD-064):** ver «El saldo de
+cada cuenta» en el README.
 
 - **Qué es:** la pantalla de Caja grande pasa a mostrar cada cuenta. En un
   banco o en Mercado Pago, «contar» es anotar el saldo del home banking.
