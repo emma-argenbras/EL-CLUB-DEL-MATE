@@ -64,8 +64,8 @@ corriendo la nueva. Con la app de antes, el mismo guion no muestra el cartel.
 ## Todo 2026 ya está cargado
 
 Los ocho meses que había anotados en las planillas viejas (de enero al 18 de
-agosto) se cargan solos la primera vez que abrís la app: **2.141 ventas, 482
-jornadas, 245 gastos y 40 pases a caja grande**.
+agosto) se cargan solos la primera vez que abrís la app: las ventas, los turnos,
+los gastos y los pases a caja grande de esos meses.
 
 La carga es **turno por turno y no pisa nada**: un turno que abrió y cerró una
 persona desde la app queda intacto aunque la planilla tenga ese mismo día. Solo
@@ -74,21 +74,8 @@ cuando se corrige el importador, sin riesgo para lo que se cargó a mano.
 
 ### El año, mes por mes
 
-| Mes | Ventas | Margen de contribución | % | Resultado |
-|---|--:|--:|--:|--:|
-| enero | $4.722.605 | $2.363.716 | 50 % | $574.676 |
-| febrero | $4.656.790 | $2.344.721 | 50 % | $641.921 |
-| marzo | $5.622.635 | $1.941.754 | 35 % | $194.754 |
-| abril | $4.913.540 | $2.705.735 | 55 % | $656.235 |
-| mayo | $7.029.250 | $4.476.266 | 64 % | $2.344.166 |
-| junio | $6.760.617 | $3.803.201 | 56 % | $1.194.141 |
-| julio | $7.427.650 | $3.826.247 | 52 % | $1.546.497 |
-| agosto *(en curso, hasta el 18)* | $3.869.780 | $2.190.615 | 57 % | $370.365 |
-| **Año 2026** | **$45.002.867** | **$23.652.255** | **52,6 %** | **$7.522.755** |
-
-Mejor mes: **julio** ($7.427.650). Más flojo: **febrero** ($4.656.790). Promedio
-de los meses ya cerrados: **$5.876.155**. Agosto no entra en esa comparación
-porque todavía le faltan días — sí suma al total del año.
+Los números de cada mes y del año están en la app, en Reportes («Por mes» y «Por año»). No van
+acá: el repositorio es público.
 
 ### Cómo sabemos que no se perdió ninguna venta
 
@@ -97,20 +84,20 @@ en cada hoja. De **482 turnos, 480 cierran al peso**. Los dos que no cierran son
 errores de la planilla, no de la app:
 
 - **7 de marzo, tarde**: la fórmula de la planilla era `=SUM(G8:G27)` y había una
-  venta real de $26.250 anotada en la fila 28. La planilla no la sumaba; la app sí.
-- **21 de julio, mañana**: la planilla anotó la misma venta de $25.500 en la
+  venta real anotada en la fila 28. La planilla no la sumaba; la app sí.
+- **21 de julio, mañana**: la planilla anotó la misma venta en la
   columna de efectivo y en la de tarjetas. La app la cuenta una sola vez.
 
 ⚠️ **Dos cosas a revisar en los números del año:**
 
-1. **239 ventas por $4.227.370 no tienen el costo de compra cargado.** Ese monto
+1. **Hay ventas importadas sin el costo de compra cargado.** Lo vendido
    entra entero como ganancia, así que el margen real es más bajo que el que
    muestra el reporte. A medida que actualices costos, se corrige solo.
-2. **Hay $1.403.000 anotados como venta que no son ventas**: una devolución de
-   Mercado Pago del 13 de mayo ($1.210.000) y otra del 21 de marzo ($193.000).
+2. **Hay dos cosas anotadas como venta que no son ventas**: una devolución de
+   Mercado Pago del 13 de mayo y otra del 21 de marzo.
    Están en el renglón de ventas de la planilla, sin código de producto. Se
    dejaron como estaban para que el arqueo de esos días siga cerrando, pero
-   inflan la venta del año en un 3 %.
+   inflan la venta del año.
 
 Para cargar otro mes histórico, ver "Importar un mes ya cargado en la planilla
 vieja" más abajo.
@@ -477,7 +464,7 @@ El aumento de costos de un proveedor es la única acción que cambia cientos de
 productos con un solo toque. Antes lo hacía sin preguntar: un 50 donde iba un 5 no
 tenía vuelta atrás más que a mano, producto por producto. Ahora pregunta diciendo
 **a cuántos productos va a tocar** y muestra un ejemplo concreto con el más caro
-("de $ 20.000 a $ 21.600"), porque un porcentaje es abstracto y un precio no. Los
+(por ejemplo, «de $ 10.000 a $ 10.800»), porque un porcentaje es abstracto y un precio no. Los
 renglones quedan agrupados en el historial con el motivo «Aumento +8% a Fulano».
 
 ---
@@ -905,8 +892,8 @@ cargarlos a mano.
 
 > Esto se agregó el 21/10, después de que pasara. El lector se quedaba con la **primera**
 > fila, y en el bloque `LST` la primera no es la que quedó en la app: `LST009` es "TABLAS
-> GUAYUBIRA SURTIDAS CHICAS" ($ 1.800) en una fila y "MATERA BOLSO" ($ 40.000) en otra, y
-> la app tiene la segunda. Entró con un costo 95 % más barato. Lo destapó el aviso de
+> GUAYUBIRA SURTIDAS CHICAS" en una fila y "MATERA BOLSO" en otra, y
+> la app tiene la segunda. Entró con el costo de la primera, mucho más barato. Lo destapó el aviso de
 > "costo que no cierra", que marcó cinco. Los otros dos afectados —`221-264` y
 > `151-327`— no lo dispararon porque el costo equivocado era plausible.
 >
@@ -1040,7 +1027,8 @@ Emmanuel, o con una tercera cuenta de servicio (`FIREBASE_HOSTING_SERVICE_ACCOUN
 
 ### El aviso de "costo que no cierra"
 
-Caso real: **TM051**, costo $ 3.100 y precio $ 71.900. Al costo le faltaba un cero.
+Caso real: **TM051**, al costo le faltaba un cero. Un ejemplo con números inventados: costo
+$ 1.000, rentabilidad del 100 % y precio $ 20.000. Con $ 10.000 de costo, el precio cierra.
 
 Es el problema opuesto a vender bajo costo, y hasta ahora no lo miraba nadie. Lo
 peligroso no es el reporte: es que **el precio que la app sugiere sale diez veces más
@@ -1052,13 +1040,13 @@ los más desviados de la base real son costos viejos de artículos baratos —in
 error— y el aviso sería puro ruido. Contra la propia rentabilidad, un cero de menos da
 exactamente 10×.
 
-El umbral es **6**. Con la base real: los markups van de 1,0 a 2,2 y el desvío casi
+El umbral es **6**. Con la base real, el desvío casi
 nunca pasa de 3, así que en 6 no entra ninguna oferta normal de las 1.152 que tienen los
 tres datos cargados, y sí entran las dos que están mal. Sin rentabilidad cargada no hay
 contra qué comparar, así que ahí se mira el precio pelado con una vara más alta (15).
 
 Cuando el cero de más deja el precio donde corresponde, el aviso lo dice: *"¿no será
-$ 31.000?"*. Cuando no cierra, avisa igual pero sin sugerir un número inventado.
+$ 10.000?"*, en el ejemplo de arriba. Cuando no cierra, avisa igual pero sin sugerir un número inventado.
 
 Aparece en el Panel como hallazgo crítico, en Productos como filtro, y en cada renglón
 de la lista.
@@ -1092,14 +1080,14 @@ Los descontinuados quedan afuera: nadie los va a reponer y solo llenarían la li
 
 ### Y un bug viejo que esto destapó
 
-`leerNumero()` leía **"31.000" como 31**. No era de esta pantalla: era de todas —Caja,
-Productos, Proveedores— porque `Number("31.000")` da 31, y el punto de los miles es lo
+`leerNumero()` leía **"12.000" como 12**. No era de esta pantalla: era de todas —Caja,
+Productos, Proveedores— porque `Number("12.000")` da 12, y el punto de los miles es lo
 más natural del mundo escribiendo acá.
 
 Ahora un punto seguido de grupos de exactamente tres dígitos es separador de miles
-(`31.000` → 31000, `1.500.000` → 1500000) y cualquier otro punto sigue siendo decimal
+(`12.000` → 12000, `1.500.000` → 1500000) y cualquier otro punto sigue siendo decimal
 (`3.5` → 3.5). Se encontró probando la pantalla en el navegador, no en las pruebas: el
-primer costo que cargué quedó en $ 31.
+primer costo que cargué quedó mil veces más chico.
 
 ---
 
@@ -1537,8 +1525,8 @@ mañana con su caja.
 
 La app no tenía cómo registrar un cambio (el cliente devuelve uno, se lleva otro y paga o
 recibe la diferencia), y Sandra lo resolvía con productos comodín sin proveedor, costo ni
-precio: «DIF – Diferencia por cambio» y «SALDOS – DE TODO». Al 26/10 eran $100.700
-vendidos sin saber qué salió, sin margen y sin mover stock. Esas ventas no se tocaron:
+precio: «DIF – Diferencia por cambio» y «SALDOS – DE TODO». Al 26/10 había
+ventas así sin saber qué salió, sin margen y sin mover stock. Esas ventas no se tocaron:
 cambiar datos ya cargados necesita el OK de Emmanuel.
 
 En Caja, **"↔ Cambio"** (`src/db/cambioProducto.ts`, `src/componentes/FormularioCambio.tsx`).
@@ -1567,7 +1555,7 @@ deshace entero, nunca la mitad, y no se puede pasar al otro turno de a un rengl�
 
 ## El mismo egreso del cajón, dos veces
 
-El 23/10 el pago a Dosanto por $37.500 se registró desde Proveedores con la plata del
+El 23/10 un pago a un proveedor se registró desde Proveedores con la plata del
 cajón —eso ya lo descuenta del turno— y después se cargó a mano como egreso en Caja. El
 cierre lo descontó dos veces.
 
@@ -1585,7 +1573,7 @@ ser de verdad.
 La app ya dejaba «Vender igual, sin código», y está bien que sea así: frenar la venta con
 el cliente esperando para dar de alta un producto termina en productos hechos a las
 apuradas. Pero se aceptaba cualquier texto, y se usaban productos comodín para lo mismo.
-Al 26/10, «SALDOS – DE TODO» y «DIF – Diferencia por cambio» sumaban $100.700 que no
+Al 26/10, «SALDOS – DE TODO» y «DIF – Diferencia por cambio» tenían ventas que no
 dicen qué salió.
 
 Lo que aprobó Emmanuel (`src/lib/ventaSinCodigo.ts`):
@@ -2308,8 +2296,8 @@ Probado: 5 pruebas (rotas a propósito: sin mirar la marca cae 1; aceptando «sa
 
 ## El cierre de caja: conteo ciego, recuento y pistas (06/11)
 
-Punto 5 del pedido del 06/11. Hay 9 cierres con diferencia esperando visto bueno, por
-$ 644.700, y la mayoría se explica después, mirando el día a mano. El cierre ahora hace
+Punto 5 del pedido del 06/11. Hay 9 cierres con diferencia esperando visto bueno, y
+la mayoría se explica después, mirando el día a mano. El cierre ahora hace
 esa mirada en el momento:
 
 - **Conteo ciego.** Mientras se cuenta no se ve cuánto debería haber; aparece con «Ya
@@ -4618,6 +4606,45 @@ navegador, con `pruebas/e2e/saldo-de-las-cuentas.cjs`:
 
 Con el saldo guardado siempre en el banco, a propósito, la prueba falla.
 
+## Sin números del negocio en el repositorio (21/12)
+
+Pedido de la Bandeja Code (COD-065). El repositorio es público, y el README tenía números
+reales del negocio:
+
+- la tabla del año, con las ventas, el margen y el resultado de cada mes;
+- ventas, devoluciones y asientos de Mercado Pago con montos y fechas;
+- un pago a un proveedor con su nombre y su monto;
+- lo vendido con los productos comodín;
+- la diferencia de los cierres esperando visto bueno;
+- el costo y el precio de un producto con su código.
+
+**Qué cambió en el README.**
+
+- La tabla del año ya no está: los números de cada mes están en la app, en Reportes.
+- «Todo 2026 ya está cargado» dice qué se cargó, sin cantidades ni montos.
+- Donde un texto explica cómo anda algo («costo que no cierra», cómo se leen los miles, el
+  aumento de precios, el mensaje de WhatsApp), los números son de ejemplo y lo dice.
+- En «Próximos pasos», los asientos de Mercado Pago dicen las fechas, no los montos.
+
+**Las pruebas.** Las que copiaban un caso real ahora usan números inventados con la misma
+forma: el egreso repetido, el costo al que le falta un cero, los comodines y el guardado de
+un costo, y una del importador histórico. Se rompieron a propósito de 4 maneras: las 4 dan
+rojo.
+
+**El aviso.** `npm run revisar-versionados`, que corre en el CI, ahora mira también los `.md`
+del repositorio. Una tabla con dos o más celdas de plata (desde $ 1.000) lo hace fallar,
+salvo que en los tres renglones de antes diga que los números son de ejemplo o inventados.
+Sus pruebas están en `scripts/revisar-publicos.test.py`, que también corre en el CI; rotas a
+propósito de 6 maneras, las 6 en rojo.
+
+**Lo que esto no arregla.**
+
+- El historial de git conserva lo de antes. Eso se cierra solo con el repositorio privado
+  (ver «Próximos pasos»).
+- Quedan números reales en comentarios del código y en dos respuestas de la Ayuda, que
+  también sale en la app publicada. No se tocaron porque el pedido era no tocar el código de
+  la app (ver «Próximos pasos»).
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -5350,16 +5377,16 @@ un dueño: quien atiende el mostrador es justamente quien contesta los mensajes.
 Abre el WhatsApp que la persona ya tiene instalado, con el mensaje escrito:
 
 ```
-🧉 *MATE IMPERIAL VIROLA ALPACA LISA*
-$ 45.000
+🧉 *MATE DE EJEMPLO*
+$ 10.000
 
-Código TM015
+Código EJ001
 
 Mirá todo el catálogo 👉 https://app.elclubdelmate.com/catalogo/
 El Club del Mate · Concordia
 ```
 
-Es un enlace `wa.me`: no manda nada solo, la persona elige el destinatario y toca
+(El producto y el precio son de ejemplo.) Es un enlace `wa.me`: no manda nada solo, la persona elige el destinatario y toca
 enviar. Funciona con WhatsApp común o Business, con el número de siempre.
 
 ### El catálogo público
@@ -5609,7 +5636,8 @@ avisar nunca que sus datos no llegan a ningún lado.
 ## Qué se revisa antes de publicar
 
 Dos workflows, y los dos corren lo mismo (`typecheck`, `test`, `build`,
-`revisar-publicos`):
+`revisar-publicos`). Verificar corre además `revisar-versionados`, que mira los JSON y las
+tablas con montos de los `.md` del repositorio:
 
 - **Verificar** — en cada pull request y en cada push a `main`.
 - **Publicar en GitHub Pages** — al mergear a `main`. Corre los chequeos **antes** de
@@ -5806,6 +5834,10 @@ sigue.
 - [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
       «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
       (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
+- [ ] **Sacar los números reales que quedan en el código** (COD-065): son comentarios y dos
+      respuestas de la Ayuda, que también sale en la app publicada. Está el costo y el precio
+      del caso del costo que no cierra, y el pago repetido a un proveedor con su nombre. No
+      cambia cómo anda nada, pero es código de la app: va con su propio pedido.
 - [ ] **Anotar el saldo de cada cuenta** (COD-064): quien está al mando, en Caja grande →
       «Saldo de las cuentas», con lo que muestra hoy el home banking de cada una. Antes, cargar en
       cada plan de Ajustes → «Tarjetas y planes» los días, el % y la cuenta: la pantalla dice a
@@ -6232,30 +6264,22 @@ productos. Publicados juntos a las 21:12.
       tenían de verdad, así que la app los pone en la lista de lo que hay que
       actualizar. Es a propósito: el margen del reporte miente hasta que se revisen.
 - [ ] Los ~10 códigos duplicados que la planilla colapsó en uno.
-- [ ] **Los tres asientos de Mercado Pago cargados como ventas, $ 1.623.000.** No son
+- [ ] **Los tres asientos de Mercado Pago cargados como ventas.** No son
       ventas ni devoluciones a clientes: es plata que entró de Emmanuel desde Mercado
       Pago y terminó en la caja grande. Los tres tienen la misma forma — una "venta"
       sin código de producto y, **el mismo día y por el mismo monto, un movimiento
-      `A_CAJA_GRANDE`**:
+      `A_CAJA_GRANDE`**. Son del 21/03, del 30/04 y del 13/05; los montos están en la app.
 
-      | Fecha | Monto | Cómo figura |
-      |---|---|---|
-      | 21/03 | $ 193.000 | DEVOLUCION POR TRANSFERENCIA A EMMA DE MERCADO PAGO |
-      | 30/04 | $ 220.000 | INGRESO EN CAJA GRANDE (POR UNA TRANSFERENCIA EMMA ) |
-      | 13/05 | $ 1.210.000 | DEVOLUCION EMMA (MERCADO PAGO) |
+      La plata **nunca pasó por el cajón**: el arqueo de esos días no la tiene. La "venta" y
+      el `A_CAJA_GRANDE` se anulan entre sí dentro del turno; son dos asientos para que la
+      planilla cerrara, no dos movimientos de plata.
 
-      La plata **nunca pasó por el cajón**: el 13/05 el arqueo abrió en $ 97.630 y
-      cerró en $ 136.630, cuando la mediana del mes es $ 145.130. La "venta" y el
-      `A_CAJA_GRANDE` se anulan entre sí dentro del turno; son dos asientos para que
-      la planilla cerrara, no dos movimientos de plata.
+      Inflan la venta del año y, como van sin costo, entran enteros al margen de
+      contribución.
 
-      Inflan la venta del año en 3,6 % ($ 45.002.867 → $ 43.379.867) y, como van sin
-      costo, entran enteros al margen de contribución.
-
-      > Una versión anterior de esta lista decía que "3 movimientos de Mercado Pago
-      > ($ 1.623.000)" era un dato que yo había escrito mal, y que lo documentado eran
-      > dos devoluciones por $ 1.403.000. **Esa corrección estaba equivocada: el dato
-      > original era el correcto.** Son tres asientos y suman exactamente $ 1.623.000.
+      > Una versión anterior de esta lista decía que el dato de los tres movimientos de
+      > Mercado Pago estaba mal escrito, y que lo documentado eran dos devoluciones. **Esa
+      > corrección estaba equivocada: el dato original era el correcto.** Son tres asientos.
       > Se verificó contra `datos/historico-2026-03/04/05.seed.json` en el historial de
       > git, que es donde están los registros de la planilla vieja.
 

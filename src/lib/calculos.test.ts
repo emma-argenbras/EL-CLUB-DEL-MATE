@@ -585,21 +585,22 @@ describe('esCierreTardio', () => {
 })
 
 describe('costoSospechoso', () => {
-  it('EL CASO TM051: costo al que le falta un cero', () => {
-    // costo 3.100 y venta 71.900 con 130% de markup: el precio que esa
-    // rentabilidad pide seria 7.130, o sea diez veces menos.
+  it('el caso de TM051: costo al que le falta un cero', () => {
+    // Numeros inventados, con la forma del caso real: costo 2.000 y venta
+    // 50.400 con 150% de markup. El precio que esa rentabilidad pide seria
+    // 5.000, o sea diez veces menos.
     const r = costoSospechoso(
-      producto({ precioCompra: 3100, precioVenta: 71900, rentabilidad: 1.3 }),
+      producto({ precioCompra: 2000, precioVenta: 50400, rentabilidad: 1.5 }),
     )
     expect(r).not.toBeNull()
     expect(r!.veces).toBeCloseTo(10.08, 1)
     expect(r!.segun).toBe('rentabilidad')
-    expect(r!.costoProbable).toBe(31000)
+    expect(r!.costoProbable).toBe(20000)
   })
 
   it('un producto normal no salta', () => {
     expect(
-      costoSospechoso(producto({ precioCompra: 31000, precioVenta: 71900, rentabilidad: 1.3 })),
+      costoSospechoso(producto({ precioCompra: 20000, precioVenta: 50400, rentabilidad: 1.5 })),
     ).toBeNull()
   })
 
@@ -641,14 +642,14 @@ describe('costoSospechoso', () => {
   })
 
   it('sin costo o sin precio no se puede decir nada', () => {
-    expect(costoSospechoso(producto({ precioVenta: 71900, rentabilidad: 1.3 }))).toBeNull()
-    expect(costoSospechoso(producto({ precioCompra: 3100, rentabilidad: 1.3 }))).toBeNull()
+    expect(costoSospechoso(producto({ precioVenta: 50400, rentabilidad: 1.5 }))).toBeNull()
+    expect(costoSospechoso(producto({ precioCompra: 2000, rentabilidad: 1.5 }))).toBeNull()
   })
 
   it('un archivado no molesta', () => {
     expect(
       costoSospechoso(
-        producto({ precioCompra: 3100, precioVenta: 71900, rentabilidad: 1.3, archivado: true }),
+        producto({ precioCompra: 2000, precioVenta: 50400, rentabilidad: 1.5, archivado: true }),
       ),
     ).toBeNull()
   })

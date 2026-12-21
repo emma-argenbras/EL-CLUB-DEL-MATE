@@ -46,6 +46,7 @@ otra carpeta.
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -112,6 +113,68 @@ def revisar(archivo):
     return [f"expone {PROHIBIDAS[clave]} ({clave}, en {camino})" for clave, camino in vistas.items()]
 
 
+# Una tabla con montos en un .md versionado (21/12, COD-065). El README tuvo
+# meses enteros la tabla del año con las ventas, el margen y el resultado de
+# cada mes: los numeros del negocio, a la vista de cualquiera en github.com.
+# Una tabla con dos o mas celdas de plata (desde $ 1.000), en uno o en
+# varios renglones, avisa. Salvo que en los tres renglones de antes diga
+# que los numeros son de ejemplo o inventados.
+MONTO = re.compile(r"\$\s?\d{1,3}(?:\.\d{3})+")
+DE_EJEMPLO = re.compile(r"ejemplo|inventad", re.I)
+
+
+def tablas_con_montos(texto):
+    """Los renglones (desde 1) de las tablas de markdown con montos."""
+    lineas = texto.splitlines()
+    hallados = []
+    i = 0
+    while i < len(lineas):
+        if not lineas[i].lstrip().startswith("|"):
+            i += 1
+            continue
+        inicio = i
+        while i < len(lineas) and lineas[i].lstrip().startswith("|"):
+            i += 1
+        antes = " ".join(lineas[max(0, inicio - 3) : inicio])
+        if DE_EJEMPLO.search(antes):
+            continue
+        con_plata = [
+            n
+            for n in range(inicio, i)
+            for c in lineas[n].strip().strip("|").split("|")
+            if MONTO.search(c)
+        ]
+        if len(con_plata) >= 2:
+            hallados.append(con_plata[0] + 1)
+    return hallados
+
+
+def markdown_versionados():
+    """Los .md que estan dentro del repositorio, segun git."""
+    salida = subprocess.run(
+        ["git", "ls-files", "-z", "*.md"],
+        cwd=RAIZ,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    for nombre in salida.split("\0"):
+        ruta = RAIZ / nombre
+        if nombre and ruta.is_file() and "node_modules" not in ruta.parts:
+            yield ruta
+
+
+def revisar_markdown(archivo):
+    try:
+        texto = archivo.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return []
+    return [
+        f"renglon {n}: una tabla con montos. Si son del negocio, no van en el repositorio; si son de ejemplo, decilo justo antes de la tabla"
+        for n in tablas_con_montos(texto)
+    ]
+
+
 def versionados():
     """Los JSON que estan dentro del repositorio, segun git."""
     salida = subprocess.run(
@@ -167,6 +230,9 @@ def main():
         ]
 
     problemas = [(a, m) for a in archivos for m in revisar(a)]
+    if args.versionados:
+        textos = sorted(markdown_versionados())
+        problemas += [(a, m) for a in textos for m in revisar_markdown(a)]
 
     if problemas:
         print("SE ESTA PUBLICANDO INFORMACION PRIVADA\n")
@@ -178,7 +244,10 @@ def main():
             print(linea)
         sys.exit(1)
 
-    print(f"{donde} revisado: {len(archivos)} archivos JSON, ninguno expone datos privados.")
+    if args.versionados:
+        print(f"{donde} revisado: {len(archivos)} archivos JSON y {len(textos)} .md, ninguno expone datos privados.")
+    else:
+        print(f"{donde} revisado: {len(archivos)} archivos JSON, ninguno expone datos privados.")
 
 
 if __name__ == "__main__":
