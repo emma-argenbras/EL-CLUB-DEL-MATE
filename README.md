@@ -4544,6 +4544,31 @@ dentro: las dos quedan guardadas justas. También el pago mixto con el más chic
 diferencia escrita y Reportes por medio. Con el campo del total roto a propósito, la prueba falla.
 Las de COD-050 y COD-051 siguen pasando.
 
+## Administración financiera: diagnóstico y plan por etapas (21/12, propuesta)
+
+Pedido de Sandra (Bandeja Code, COD-063). Es solo diagnóstico y propuesta: no cambia nada de la
+app. Está entero en [`docs/propuestas/administracion-financiera.md`](docs/propuestas/administracion-financiera.md).
+Contesta cómo se registran hoy los ingresos y egresos, cómo se conectan Caja grande, Caja virtual
+y Gastos, cómo se actualizan los saldos y cómo se podrían sumar los extractos de los bancos y las
+liquidaciones de Getnet y Payway. También dice qué haría falta en la base y qué riesgos hay de
+duplicar movimientos o de alterar lo histórico.
+
+**Lo principal.** La caja grande es la única cuenta con saldo. Lo cobrado con tarjeta, QR o
+transferencia nunca se vuelve un movimiento del banco. Lo que se descuenta en el camino tampoco
+está: arancel, cuotas, retenciones, impuesto y comisiones del banco. Las comisiones de Reportes
+son una estimación con el % de cada plan.
+
+**El plan,** en cuatro etapas que se publican y sirven solas:
+
+1. El saldo de cada cuenta, contado como la caja grande.
+2. Importar el extracto sin duplicar y conciliarlo.
+3. Las liquidaciones contra lo cobrado y lo acreditado.
+4. Reportes con lo real.
+
+Nada de lo cargado se reescribe. Las colecciones nuevas necesitan reglas propias, y eso pide el OK
+de Emmanuel en la conversación de Code. Las etapas las autoriza Emmanuel de a una (ver «Próximos
+pasos»).
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -5732,6 +5757,11 @@ sigue.
 - [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
       «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
       (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
+- [ ] **Elegir qué etapas de la administración financiera se hacen** (COD-063): Emmanuel, después
+      de leer [la propuesta](docs/propuestas/administracion-financiera.md) con Sandra. Para la
+      etapa 2 hace falta un extracto de ejemplo de cada cuenta. Para la 3, una liquidación de
+      Getnet y una de Payway, con los números tapados y por un canal privado (no van al
+      repositorio).
 - [ ] **Marcar el aguinaldo de Gabriela del 18/12** (COD-061): si quedó cargado como sueldo, quien
       está al mando, en Gastos → «Ver sueldos», toca «¿Es aguinaldo?» en ese pago. Hasta entonces
       baja lo que se le debe de las semanas.
