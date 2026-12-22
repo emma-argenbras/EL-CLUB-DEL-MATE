@@ -47,6 +47,7 @@ import {
   type SeccionId,
   ID_ARRANQUE_HISTORIAL,
 } from '../db/db'
+import { sinCamposSueltos } from '../db/rutasConPunto'
 import { aClaveDeNube, aClaveLocal } from './claves'
 import { aplicarCambiosRemotos, type FalloAlRecibir } from './aplicarRemotos'
 import { colaPorClave, esperarLoBajado } from './enOrden'
@@ -445,7 +446,7 @@ async function explicarRechazoDeProducto(
       const fresco = await getDocFromServer(intento.referencia)
       if (fresco.exists()) {
         // Lo del servidor se trae antes; adentro solo se guarda.
-        const delServidor = { ...fresco.data() }
+        const delServidor = sinCamposSueltos({ ...fresco.data() })
         await comoRemoto(db.table('productos'), async () => {
           await db.table('productos').put(delServidor)
         })
