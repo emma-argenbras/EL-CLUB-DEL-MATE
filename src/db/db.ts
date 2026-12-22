@@ -1,5 +1,6 @@
 import { idDeProveedor } from '../lib/idProveedor'
 import { mismoValorDelCampo } from '../lib/valorEquivalente'
+import { subirRutasConPunto } from './rutasConPunto'
 import Dexie, {
   type CreatingHookContext,
   type DeletingHookContext,
@@ -1563,6 +1564,12 @@ class BaseECDM extends Dexie {
             combinados[campo] = (obj as Record<string, unknown>)[campo]
           }
         }
+        // Un campo suelto con punto que ya estaba en el registro (bajado
+        // del servidor antes de que se limpiara al recibir) no es una
+        // ruta: no se toca ni se manda (COD-066).
+        for (const campo of Object.keys(combinados)) {
+          if (campo.includes('.') && Object.prototype.hasOwnProperty.call(obj, campo)) delete combinados[campo]
+        }
 
         // Anotamos quien edito y guardamos un renglon de historial por cada
         // campo que cambio, para poder responder "quien tocó esto y cuándo"
@@ -1572,7 +1579,9 @@ class BaseECDM extends Dexie {
           const autor = obtenerAutor?.()
           if (autor) {
             if (nombre === 'productos') combinados.actualizadoPor = autor.email
-            const cambios = mods as Record<string, unknown>
+            // Un cambio adentro de un objeto viene como «porMedio.QR»: va el
+            // campo de arriba entero, ya modificado (COD-066, ver rutasConPunto.ts).
+            const cambios = subirRutasConPunto(obj as Record<string, unknown>, combinados)
             const antesTodo = obj as Record<string, unknown>
             // Archivar no es borrar, pero tampoco es una edicion mas: en
             // esta app es la forma de sacar algo de circulacion, asi que
@@ -1615,21 +1624,19 @@ class BaseECDM extends Dexie {
             ? tomarDiferenciaDeStock(transaccion, String(clave))
             : undefined
         if (avisarSync || entradasHistorial.length > 0) {
-          // Solo lo que cambio (ver AccionCambio). Una clave con punto es
-          // una ruta adentro de un objeto (Dexie lo permite); el servidor
-          // la mezclaria distinto, asi que en ese caso raro va el
-          // documento entero como antes.
-          const parcial = Object.keys(combinados).every((k) => !k.includes('.'))
-          const enviar = parcial ? combinados : { ...obj, ...combinados }
+          // Solo lo que cambio (ver AccionCambio), con los objetos de
+          // adentro enteros: el servidor reemplaza cada campo nombrado. Se
+          // arma aca, despues de anotar quien edito (actualizadoPor).
+          const enviar = subirRutasConPunto(obj as Record<string, unknown>, combinados)
           this.onsuccess = () => {
             anotarEnHistorial(entradasHistorial)
             if (avisarSync) {
               alCambiar!(
                 nombre,
-                parcial ? 'actualizar' : 'guardar',
+                'actualizar',
                 String(clave),
                 enviar,
-                parcial && stockDiferencia !== undefined ? { stockDiferencia } : undefined,
+                stockDiferencia !== undefined ? { stockDiferencia } : undefined,
               )
             }
           }
