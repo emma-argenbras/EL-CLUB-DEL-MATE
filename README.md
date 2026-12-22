@@ -4536,6 +4536,77 @@ propósito de 6 maneras, las 6 en rojo.
   también sale en la app publicada. No se tocaron porque el pedido era no tocar el código de
   la app (ver «Próximos pasos»).
 
+## Un cambio adentro de un objeto llega al servidor (22/12)
+
+Pedido de la Bandeja Code (COD-066). El domingo 21/12 Sandra puso el % de QR en Ajustes →
+«Descuento por medio de pago». La pantalla dijo «Listo», pero el campo volvió a «sin
+descuento». En el servidor, el descuento quedó con el QR viejo y un campo **suelto** que se
+llama literalmente `porMedio.QR`.
+
+**Por qué.** Dexie 4 le pasa al hook `updating` la diferencia entre el registro de antes y el
+de después, y un cambio adentro de un objeto viene como una ruta: `porMedio.QR`,
+`arqueoApertura.billetes.1000`. Esas rutas no se pueden mandar tal cual: con `mergeFields`
+falta el dato, y con `setDoc` entero Firestore guarda un campo con ese nombre. Desde las
+ediciones parciales (31/10), en ese caso se mandaba el documento **de antes** más el campo
+suelto. El servidor se quedaba con lo viejo, el aparato lo bajaba y el cambio se perdía.
+
+Una prueba vieja tenía este caso, pero solo miraba que viajaran el `id` y la `fecha`, no el
+valor nuevo, y decía «nadie la usa hoy». No era así: Dexie arma esas rutas solo, en cada
+guardado que cambia algo adentro de un objeto.
+
+**Qué tocaba.** Todo campo que es un objeto y se edita:
+
+- el descuento por medio y la cuenta de cada medio (Ajustes);
+- los conteos de apertura y de cierre de un turno (al corregir la apertura, por ejemplo);
+- el visto bueno y la solicitud de cierre;
+- las cuotas de un vencimiento;
+- el flete de una compra;
+- la solicitud de borrado de un producto.
+
+El historial tampoco anotaba esos cambios.
+
+**El arreglo** (`src/db/rutasConPunto.ts`):
+
+- Cada ruta se cambia por su campo de arriba, con el valor completo ya modificado: viaja
+  `porMedio` entero, con el QR nuevo. El servidor reemplaza ese campo y nada más. Las rutas
+  se aplican con las mismas funciones de Dexie, así queda igual que en el aparato.
+- El historial anota el cambio del campo entero, con el de antes y el de ahora.
+- Lo que baja del servidor entra a la copia local **sin** los campos sueltos. Si quedaban,
+  estorbaban: al guardar el formulario, Dexie informaba `porMedio.QR` como borrado, encima
+  del cambio de verdad. Con el arreglo solo, el próximo cambio de otro medio sacaba el QR.
+- Si un registro local todavía tiene un campo suelto, el hook no lo toma como ruta.
+
+**Qué no hace.** Los campos sueltos que ya están en el servidor quedan como están. Son
+inofensivos, porque la app ya no los lee. Limpiarlos va aparte, con el OK de Emmanuel.
+
+**El conteo, de solo lectura** (`scripts/campos-con-punto.js`). Se pega en la consola del
+navegador, en la app y con el usuario dueño, después de sincronizar. Mira el caché que
+Firebase guarda en el aparato, con cada documento como está en el servidor, así que no gasta
+lecturas ni escribe nada. Dice:
+
+- cuántos documentos tienen campos sueltos, en qué tabla y en qué campo;
+- si el valor suelto es distinto del de adentro: si es distinto, ese cambio no llegó, o llegó
+  otro después (el historial dice cuál).
+
+Los valores salen solo si se piden.
+
+**Probado.**
+
+- Pruebas nuevas: un % del descuento, dos a la vez y uno que se saca, billetes que cambian y
+  que se sacan, el historial, la copia local igual a lo que viaja, lo que baja sin campos
+  sueltos y sin reescribirse, un registro que ya traía uno, y que un producto siga viajando
+  con quién lo editó. Rotas a propósito de 13 maneras, las 13 en rojo.
+- En el navegador contra los emuladores (`pruebas/e2e/cambio-adentro-de-un-objeto.cjs`):
+  - el descuento arranca como en el servidor de verdad, con un `porMedio.QR` suelto;
+  - Sandra pone el QR: llega adentro, no aparece ningún campo suelto nuevo, y la pantalla
+    sigue en el valor al rato y al volver a entrar;
+  - después cambia débito y el QR no se pierde;
+  - corrige la apertura: llegan el efectivo y los billetes;
+  - el historial lo muestra;
+  - el conteo encuentra los campos sueltos y dice cuál quedó distinto.
+- La misma prueba, con el código de antes: 9 en rojo. Con el conteo o la limpieza rotos a
+  propósito, también falla.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -5671,6 +5742,11 @@ sigue.
 - [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
       «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
       (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
+- [ ] **Contar y limpiar los campos sueltos con punto del servidor** (COD-066). Contarlos es
+      de solo lectura: `scripts/campos-con-punto.js`, en la consola, con el usuario dueño.
+      Limpiarlos escribe en muchos documentos y espera el OK de Emmanuel. Donde el valor suelto
+      quedó distinto del de adentro, hay que decidir cuál vale: un conteo de billetes o un %
+      que se cambió y no llegó.
 - [ ] **Sacar los números reales que quedan en el código** (COD-065): son comentarios y dos
       respuestas de la Ayuda, que también sale en la app publicada. Está el costo y el precio
       del caso del costo que no cierra, y el pago repetido a un proveedor con su nombre. No

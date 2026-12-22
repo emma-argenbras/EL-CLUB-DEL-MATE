@@ -429,3 +429,32 @@ describe('aplicarCambiosRemotos', () => {
     })
   })
 })
+
+describe('los campos sueltos con punto que dejo el error del 22/12 (COD-066)', () => {
+  // Numeros inventados. En el servidor, el conteo de cierre quedo con el
+  // valor viejo adentro y el nuevo en un campo suelto «arqueoCierre.billetes.1000».
+  const turno = (extra: Record<string, unknown> = {}) => ({
+    id: 'j1', fecha: '2026-11-20', turno: 'T', estado: 'cerrado', vendedor: null, cajaInicial: 0,
+    horaApertura: '16:30', horaCierre: '20:30', arqueoApertura: null,
+    arqueoCierre: { billetes: { '1000': 4 }, monedas: 0 }, notas: null, ...extra,
+  })
+
+  it('no entran a la copia de este aparato: queda lo de adentro del objeto', async () => {
+    await aplicarCambiosRemotos('jornadas', [llega(turno({ 'arqueoCierre.billetes.1000': 5 }), 'j1')], nunca, nada)
+    const fila = (await db.jornadas.get('j1')) as unknown as Record<string, unknown>
+    expect(Object.keys(fila).filter((k) => k.includes('.'))).toEqual([])
+    expect(fila.arqueoCierre).toEqual({ billetes: { '1000': 4 }, monedas: 0 })
+  })
+
+  it('una fila que ya los tenia se limpia una vez, y despues no se vuelve a escribir', async () => {
+    await db.jornadas.put(turno({ 'arqueoCierre.billetes.1000': 5 }) as never)
+    const cambio = llega(turno({ 'arqueoCierre.billetes.1000': 5 }), 'j1')
+    await aplicarCambiosRemotos('jornadas', [cambio], nunca, nada)
+    const fila = (await db.jornadas.get('j1')) as unknown as Record<string, unknown>
+    expect(Object.keys(fila).filter((k) => k.includes('.'))).toEqual([])
+    const escrita = fila.actualizadoEn
+    await new Promise((listo) => setTimeout(listo, 5))
+    await aplicarCambiosRemotos('jornadas', [cambio], nunca, nada)
+    expect(((await db.jornadas.get('j1')) as unknown as Record<string, unknown>).actualizadoEn).toBe(escrita)
+  })
+})

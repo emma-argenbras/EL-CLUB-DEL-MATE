@@ -1,4 +1,5 @@
 import { comoRemoto, db, type NombreTabla } from '../db/db'
+import { sinCamposSueltos } from '../db/rutasConPunto'
 import { aClaveLocal } from './claves'
 
 /**
@@ -118,6 +119,8 @@ export async function aplicarCambiosRemotos(
 ): Promise<FalloAlRecibir[]> {
   const fallos: FalloAlRecibir[] = []
   const t = db.table(tabla)
+  // Sin los campos sueltos con punto que dejó el error del 22/12 (COD-066).
+  cambios = cambios.map((c) => (c.datos ? { ...c, datos: sinCamposSueltos(c.datos) } : c))
   const anotarFallo = (cambio: CambioRemoto, e: unknown) =>
     fallos.push({ id: cambio.id, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })
 
