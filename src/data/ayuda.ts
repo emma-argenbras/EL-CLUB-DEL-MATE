@@ -1450,6 +1450,17 @@ export const AYUDA: EntradaAyuda[] = [
     requiereSeccion: 'gastos',
   },
   {
+    id: 'cobros-por-cuenta',
+    categoria: 'Gastos',
+    pregunta: '¿Cómo saco la lista de lo que se cobró en una cuenta (el Macro, por ejemplo), para facturar?',
+    respuesta:
+      'En Gastos → «Ver caja grande», abajo de «Caja virtual», tocá «Ver cobro por cobro, por cuenta». Elegí la cuenta y el mes (o «Desde» y «Hasta»). Arriba dice el titular de esa cuenta, que es con quien se factura. Si no está cargado, se carga en Ajustes → «Cuentas del negocio».\n\nCada renglón es un cobro: la fecha, la hora y el turno, lo que se vendió, cómo se cobró (QR, transferencia o la tarjeta con su plan) y cuánto entró en esa cuenta. Abajo va el total.\n\n• Un ticket pagado con dos medios va con la parte de esa cuenta nada más, y dice de cuánto era el ticket entero.\n• Con tarjeta, cuenta la cuenta de su plan (Ajustes → «Tarjetas y planes»).\n• Un cambio de producto va con la diferencia que se cobró.\n• El efectivo no aparece: no entra en una cuenta.\n\nOjo con lo de antes del 9/12: los cobros con QR o transferencia de antes no guardaron la cuenta, y la app los pone todos en la de Ajustes → «Cuentas del negocio» → «Dónde acredita cada cobro». Lo mismo con un cambio de producto, o con un plan de tarjeta que no tenía cuenta. En la lista salen marcados «SIN CUENTA ELEGIDA»: revisalos antes de facturar.\n\n«Bajar la lista (para Excel)» baja un archivo que se abre con Excel o con Google Sheets, con un renglón por cobro y el total al final.\n\nNo cambia nada de lo cargado: es solo una lista.',
+    palabrasClave: ['facturar', 'factura', 'macro', 'santander', 'mercado pago', 'listado', 'lista de ventas', 'por cuenta', 'qr', 'transferencia', 'titular', 'cuit', 'excel', 'csv', 'bajar'],
+    // La pantalla es solo para quien esta al mando, como la caja grande.
+    soloOwner: true,
+    requiereSeccion: 'gastos',
+  },
+  {
     id: 'ingreso-caja-grande',
     categoria: 'Gastos',
     pregunta: 'Saqué plata del cajero para la caja grande, ¿cómo la cargo?',

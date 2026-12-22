@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useUnaVez } from '../lib/unaVez'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, nuevoId, type Arqueo, type CuentaDePago } from '../db/db'
@@ -291,6 +292,9 @@ export default function CajaGrande() {
             )}
           </div>
         ))}
+        <Link className="boton-chico" to="/cobros-por-cuenta" style={{ display: 'inline-block', marginTop: 10 }}>
+          Ver cobro por cobro, por cuenta (para facturar)
+        </Link>
       </div>
 
       {aCobrar.length > 0 && (

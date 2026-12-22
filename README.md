@@ -4716,6 +4716,64 @@ Los valores salen solo si se piden.
 - La misma prueba, con el código de antes: 9 en rojo. Con el conteo o la limpieza rotos a
   propósito, también falla.
 
+## Cobros por cuenta, para facturar (22/12)
+
+Pedido de la Bandeja Code (COD-067). Sandra preguntó: «¿puedo tirar un listado de las ventas
+de diciembre que se hayan vendido con Macro para saber qué facturar?». La Caja virtual da el
+total por medio y por cuenta, pero no el detalle de cada cobro.
+
+**La pantalla** (`src/paginas/CobrosPorCuenta.tsx`, en `#/cobros-por-cuenta`). Se entra desde
+la caja grande, abajo de «Caja virtual», con «Ver cobro por cobro, por cuenta». Es para quien
+está al mando, como la caja grande; a una empleada la manda a la Caja.
+
+- Se elige la cuenta y el mes, o «Desde» y «Hasta».
+- Arriba sale el titular de la cuenta, que es con quien se factura. Si no está cargado, dice
+  dónde se carga.
+- Cada renglón es un cobro: fecha, hora y turno, lo que se vendió, cómo se cobró (QR,
+  transferencia o la tarjeta con su plan) y lo que entró en esa cuenta. Abajo, el total.
+- «Bajar la lista (para Excel)» baja un CSV con punto y coma y coma decimal, que es como lo
+  abre Excel en castellano. Trae un renglón por cobro y el total al final.
+- No escribe nada.
+
+**La cuenta de cada cobro** (`src/lib/cobrosPorCuenta.ts`) es la misma que usa la Caja
+virtual (`cuentaDelCobro`):
+
+- con QR o transferencia, la que se eligió al cobrar;
+- con tarjeta, la del plan;
+- si el cobro no guardó la cuenta, la de Ajustes → «Dónde acredita cada cobro».
+
+**Cómo cuenta un ticket.**
+
+- Es una sola fila. Si se pagó con más de un medio, va solo la parte de esa cuenta, y dice de
+  cuánto era el ticket entero.
+- El recargo de tarjeta suma en lo cobrado, pero no sale como producto.
+- Un cambio de producto es una fila con la diferencia que se cobró o se devolvió.
+- El efectivo no aparece nunca.
+
+**Lo de antes del 9/12.** Antes del 9/12 los cobros con QR o transferencia no guardaban la
+cuenta, y la app los pone en la de Ajustes. Lo mismo pasa con un cambio de producto, que
+todavía no pregunta la cuenta, y con un plan de tarjeta sin cuenta.
+
+- Si el período empieza antes del 9/12, la pantalla lo avisa.
+- Cada cobro sin cuenta guardada sale marcado «SIN CUENTA ELEGIDA», y arriba dice cuántos
+  son, para revisarlos antes de facturar.
+
+**Probado.**
+
+- Pruebas nuevas: la parte de la cuenta en un ticket con dos medios, la tarjeta con su
+  recargo, el efectivo afuera, lo que va a la de Ajustes marcado, el cambio, el turno, el
+  orden, el redondeo y el CSV. Rotas a propósito de 14 maneras, las 14 en rojo.
+- En el navegador contra los emuladores (`pruebas/e2e/cobros-por-cuenta.cjs`), con datos
+  inventados:
+  - Sandra entra desde la caja grande y elige el Macro y diciembre;
+  - ve el titular, un QR, un ticket pagado en parte en efectivo (solo la parte del Macro) y
+    una tarjeta con recargo;
+  - no ve lo de Mercado Pago ni el efectivo;
+  - baja la lista, y el archivo trae lo mismo;
+  - en la de Ajustes aparece un QR de antes del 9/12, marcado, y el aviso lo cuenta;
+  - en el celular no se corre de costado;
+  - la empleada no entra.
+
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
 Auditoría del 16/12 (Bandeja Code, COD-037). El registro de cuentas de Firebase está abierto: la
@@ -5905,6 +5963,10 @@ sigue.
 - [ ] **Cargar el % de débito y transferencia** (COD-062): quien está al mando, en Ajustes →
       «Descuento por medio de pago», con los números que decidió Emmanuel. El de efectivo ya está
       (se migró solo). Hasta que se carguen, débito y transferencia cobran el precio de lista.
+- [ ] **Facturar lo cobrado en el Macro** (COD-067, con la versión del 22/12 publicada):
+      Sandra, en Gastos → «Ver caja grande» → «Ver cobro por cobro, por cuenta». Antes, conviene
+      cargar el titular de cada cuenta en Ajustes → «Cuentas del negocio» y revisar los cobros
+      marcados «sin cuenta elegida»: van a la de Ajustes, y pudieron entrar en otra.
 - [ ] **Contar y limpiar los campos sueltos con punto del servidor** (COD-066). Contarlos es
       de solo lectura: `scripts/campos-con-punto.js`, en la consola, con el usuario dueño.
       Limpiarlos escribe en muchos documentos y espera el OK de Emmanuel. Donde el valor suelto

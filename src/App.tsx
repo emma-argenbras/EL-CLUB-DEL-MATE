@@ -24,6 +24,7 @@ import ConsultaPrecios from './paginas/ConsultaPrecios'
 import Asistente from './paginas/Asistente'
 import { ASISTENTE_PRENDIDO } from './lib/asistente'
 import CajaGrande from './paginas/CajaGrande'
+import CobrosPorCuenta from './paginas/CobrosPorCuenta'
 import IngresoMercaderia from './paginas/IngresoMercaderia'
 import Notificaciones from './componentes/Notificaciones'
 import ActualizarApp, { BotonActualizarApp } from './componentes/ActualizarApp'
@@ -355,6 +356,10 @@ export default function App() {
           <Route
             path="/caja-grande"
             element={alMando ? <CajaGrande /> : <Navigate to="/caja" replace />}
+          />
+          <Route
+            path="/cobros-por-cuenta"
+            element={alMando ? <CobrosPorCuenta /> : <Navigate to="/caja" replace />}
           />
           <Route
             path="/gastos"
