@@ -21,7 +21,7 @@ import {
 } from '../lib/ventaSinCodigo'
 import BuscadorProducto from './BuscadorProducto'
 import CampoPlata from './CampoPlata'
-import { cobroConDescuento, listaDeMedios, mediosConDescuento, nombreDelDescuento, SIN_ESCRIBIR, textoDelPct, vaElMasChico, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
+import { cobroConDescuento, NOMBRE_DEL_MEDIO, nombreDelDescuento, SIN_ESCRIBIR, textoDelPct, type EscritoDelDescuento } from '../lib/descuentoEfectivo'
 import CampoDescuento from './CampoDescuento'
 import { useSesion } from '../sync/useSesion'
 import { estaAlMando } from '../sync/permisos'
@@ -163,7 +163,8 @@ export default function FormularioTicket({
       precioUnitario: leerNumero(l.precio) ?? 0,
     }
   })
-  // Lo que se cobra: con el descuento si todo se paga con medios que lo tienen (COD-050).
+  // Lo que se cobra: con el descuento de cada medio (COD-050); en un pago
+  // mixto con % distintos, cada parte con el suyo (COD-068).
   const medios = pagos.map((p) => p.medio)
   const delCobro = cobroConDescuento(
     descuento,
@@ -172,6 +173,7 @@ export default function FormularioTicket({
     lineas.map((l) => !sinDescuentoEn.has(l.clave)),
     escrito,
     alMando,
+    pagos.map((p) => ({ medio: p.medio, monto: p.auto ? null : (leerNumero(p.monto) ?? 0) })),
   )
   const renglones: RenglonTicket[] = delCobro.renglones
   const subtotalDeLista = totalesDelTicket(renglonesDeLista, []).subtotal
@@ -186,6 +188,8 @@ export default function FormularioTicket({
     monto: montoDe(p),
     planId: p.planId,
     cuenta: cuentaParaGuardar(p.medio, p.cuenta, cuentas.acreditaEn),
+    // En un pago mixto con el % de cada medio, el suyo: para repartir lo descontado en Reportes (COD-068).
+    ...(delCobro.mixto && delCobro.pct > 0 && escrito.pct === null ? { descuentoPct: descuento.porMedio[p.medio] ?? 0 } : {}),
   }))
   const totales = totalesDelTicket(renglones, pagosTicket)
 
@@ -456,6 +460,17 @@ export default function FormularioTicket({
               <span>{plata(totales.total)}</span>
             </div>
           </div>
+          {delCobro.porMedio && (
+            <p className="silencio" aria-label="Descuento de cada medio" style={{ margin: '6px 0' }}>
+              Con pago mixto, cada medio con su descuento:
+              {delCobro.porMedio.map((p, i) => (
+                <span key={i} style={{ display: 'block' }}>
+                  • {NOMBRE_DEL_MEDIO[p.medio]} {p.pct > 0 ? `${textoDelPct(p.pct)} %` : 'sin descuento'}: {plata(p.monto)}{' '}
+                  cubre {plata(p.cubre)} de lista{p.descontado > 0 ? ` (−${plata(p.descontado)})` : ''}
+                </span>
+              ))}
+            </p>
+          )}
           {(delCobro.pct > 0 || delCobro.porque === 'sacado' || delCobro.problema) && delCobro.tope > 0 && (
             <CampoDescuento
               id="descuento-ticket"
@@ -465,17 +480,6 @@ export default function FormularioTicket({
               onCambiar={setEscrito}
               alMando={alMando}
             />
-          )}
-          {delCobro.pct > 0 && vaElMasChico(descuento, medios) && (
-            <p className="silencio" style={{ margin: '6px 0' }}>
-              Con pago mixto va el descuento más chico de los medios: {textoDelPct(delCobro.tope)} %.
-            </p>
-          )}
-          {delCobro.porque === 'mixto' && (
-            <p className="silencio" style={{ margin: '6px 0' }}>
-              Con pago mixto no hay descuento: va solo si todo se paga con medios que lo tienen (
-              {listaDeMedios(mediosConDescuento(descuento))}).
-            </p>
           )}
           {problema && <p className="item-sub negativo">{problema}</p>}
         </>

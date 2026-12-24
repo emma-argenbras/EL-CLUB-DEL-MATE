@@ -7,8 +7,11 @@ import { textoDelPct, type CobroConDescuento, type EscritoDelDescuento } from '.
  * el 19/12, COD-062). Viene el % del medio, que también es el tope: quien
  * cobra lo puede bajar, o poner 0 para cobrar sin descuento, o escribir el
  * total que cobra («por cuestiones de cambio redondeamos») y la app saca
- * el % exacto; pasar el tope, solo quien está al mando. La cuenta está en
- * lib/descuentoEfectivo.ts (cobroConDescuento).
+ * el % exacto; pasar el tope, solo quien está al mando. Para redondear,
+ * quien no está al mando puede bajar hasta el «redondeo permitido» de
+ * Ajustes (COD-068). En un pago mixto con % distintos, el tope es lo que
+ * da cada medio con el suyo. La cuenta está en lib/descuentoEfectivo.ts
+ * (cobroConDescuento).
  */
 export default function CampoDescuento({
   id,
@@ -22,7 +25,7 @@ export default function CampoDescuento({
   id: string
   /** «Descuento efectivo». */
   nombre: string
-  cobro: Pick<CobroConDescuento<unknown>, 'tope' | 'pct' | 'redondeadoA' | 'conElTope' | 'deLista' | 'problema'>
+  cobro: Pick<CobroConDescuento<unknown>, 'tope' | 'pct' | 'redondeadoA' | 'conElTope' | 'minimo' | 'deLista' | 'problema' | 'mixto'>
   escrito: EscritoDelDescuento
   onCambiar: (escrito: EscritoDelDescuento) => void
   alMando: boolean
@@ -61,8 +64,10 @@ export default function CampoDescuento({
         </div>
       )}
       <div className="item-sub">
-        Viene el del medio ({textoDelPct(tope)} %). Se puede bajar, o poner 0 para cobrar sin descuento, o escribir{' '}
-        {queEs} para redondear: entre {plata(cobro.conElTope)} y {plata(cobro.deLista)}
+        {cobro.mixto ? `Viene lo que da cada medio con su % (${textoDelPct(tope)} % en total)` : `Viene el del medio (${textoDelPct(tope)} %)`}. Se
+        puede bajar, o poner 0 para cobrar sin descuento, o escribir {queEs} para redondear: entre {plata(cobro.minimo)}
+        {cobro.minimo < cobro.conElTope ? ` (con el redondeo permitido de ${plata(cobro.conElTope - cobro.minimo)})` : ''} y{' '}
+        {plata(cobro.deLista)}
         {alMando ? '; menos también, porque estás al mando.' : '; menos, solo quien está al mando.'}
       </div>
       {cobro.problema && <div className="item-sub negativo">{cobro.problema}</div>}

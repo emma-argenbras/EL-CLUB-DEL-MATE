@@ -1,7 +1,7 @@
 // COD-050 (17/12): el descuento por pago en efectivo. Sandra lo carga en
 // Ajustes; en la compu, un ticket en efectivo lo aplica solo y se ve el
 // precio de lista, el descuento y el total; «sin descuento» lo saca; con
-// pago mixto no hay y lo dice. (Desde COD-051, «sin descuento» es poner 0.) En el celular, la venta suelta en efectivo
+// pago mixto con débito sin descuento, el efectivo lleva el suyo y lo dice (hasta el 24/12, COD-068, no había). (Desde COD-051, «sin descuento» es poner 0.) En el celular, la venta suelta en efectivo
 // lo aplica y con débito no. (Desde COD-062, un % por medio en Ajustes.) Lo guardado lleva el precio sin descuento y el
 // %, el efectivo esperado cuadra y Reportes dice cuánto se descontó. La
 // empleada no ve Ajustes. Precios y porcentaje inventados.
