@@ -614,6 +614,13 @@ export interface PagoDeVenta {
   comisionPct?: number | null
   diasAcreditacion?: number | null
   cuenta?: string | null
+  /**
+   * En un pago mixto con el % de cada medio (24/12, COD-068): el % de SU
+   * medio (0 si no tenía). Es para que Reportes reparta lo descontado del
+   * ticket entre los medios según lo que descontó cada uno. Los cobros de
+   * antes no lo tienen.
+   */
+  descuentoPct?: number | null
 }
 
 /**
@@ -788,6 +795,11 @@ export interface Configuracion {
    */
   porcentaje?: number | null
   medios?: MedioPago[]
+  /**
+   * Cuántos pesos por debajo de lo que da con los % puede cobrar quien no
+   * está al mando, para redondear (24/12, COD-068). Sin esto, nada.
+   */
+  redondeo?: number | null
   creadoEn?: number
   actualizadoEn?: number
 }
@@ -1413,7 +1425,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porMedio', 'porcentaje', 'medios'],
+      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porMedio', 'porcentaje', 'medios', 'redondeo'],
     }
 
     /**

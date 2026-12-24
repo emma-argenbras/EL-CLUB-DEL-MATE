@@ -11,6 +11,7 @@ import { descuentoDeLaConfiguracion, mediosConDescuento, NOMBRE_DEL_MEDIO, texto
 /** Nombres de campo como los lee una persona, no como se llaman en el código. */
 export const ETIQUETA_CAMPO: Record<string, string> = {
   porMedio: 'descuento de cada medio',
+  redondeo: 'redondeo permitido',
   descripcion: 'nombre',
   precioCompra: 'costo',
   fechaCompra: 'fecha del costo',
@@ -49,6 +50,8 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
 
 /** Los campos que son plata, para mostrarlos con formato de plata. */
 const CAMPOS_DE_PLATA = new Set([
+  // El redondeo permitido del descuento (COD-068).
+  'redondeo',
   'precioCompra',
   'precioVenta',
   'precioLiquidacion',

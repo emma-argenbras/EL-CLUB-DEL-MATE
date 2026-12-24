@@ -47,7 +47,7 @@ import { useEstadoNube } from '../sync/useEstadoNube'
 import { obtenerEstadoNube } from '../sync/estado'
 import { pideSegundaConfirmacion, preguntaDeBorrarElAparato } from '../lib/borrarAparato'
 import { guardarDescuentoPorMedio } from '../db/configuracion'
-import { NOMBRE_DEL_MEDIO, textoDelPct } from '../lib/descuentoEfectivo'
+import { NOMBRE_DEL_MEDIO, redondeoPermitido, textoDelPct } from '../lib/descuentoEfectivo'
 import { useDescuentoEfectivo } from '../lib/useDescuentoEfectivo'
 import { MEDIOS_PAGO as TODOS_LOS_MEDIOS, type MedioPago as MedioDePago } from '../db/db'
 import { estaAlMando } from '../sync/permisos'
@@ -550,7 +550,14 @@ function TarjetaDescuentoEfectivo() {
     const t = valor(m).trim()
     return t === '' ? null : Number(t.replace(',', '.'))
   }
-  const cambio = TODOS_LOS_MEDIOS.some((m) => textos[m] !== undefined && textos[m]!.trim() !== comoEsta(m))
+  // El redondeo permitido (COD-068): en pesos, vacío es 0.
+  const [textoRedondeo, setTextoRedondeo] = useState<string | null>(null)
+  const redondeoGuardado = redondeoPermitido(actual)
+  const valorRedondeo = textoRedondeo ?? (redondeoGuardado ? String(redondeoGuardado) : '')
+  const redondeoLeido = valorRedondeo.trim() === '' ? 0 : leerNumero(valorRedondeo)
+  const cambio =
+    TODOS_LOS_MEDIOS.some((m) => textos[m] !== undefined && textos[m]!.trim() !== comoEsta(m)) ||
+    (textoRedondeo !== null && redondeoLeido !== redondeoGuardado)
 
   async function guardar() {
     const porMedio: Partial<Record<MedioDePago, number | null>> = {}
@@ -561,16 +568,21 @@ function TarjetaDescuentoEfectivo() {
       }
       porMedio[m] = p
     }
+    if (redondeoLeido === null || redondeoLeido < 0) {
+      return setEstado({ ok: false, texto: 'El redondeo permitido tiene que ser un monto en pesos, 0 o más.' })
+    }
     try {
-      await guardarDescuentoPorMedio(porMedio)
+      await guardarDescuentoPorMedio(porMedio, redondeoLeido)
       setTextos({})
+      setTextoRedondeo(null)
       const con = TODOS_LOS_MEDIOS.filter((m) => porMedio[m])
+      const deRedondeo = redondeoLeido > 0 ? ` Quien no está al mando puede redondear hasta ${plata(redondeoLeido)} por debajo.` : ''
       setEstado({
         ok: true,
         texto:
-          con.length > 0
+          (con.length > 0
             ? `Listo: desde ahora, ${con.map((m) => `${NOMBRE_DEL_MEDIO[m]} ${textoDelPct(porMedio[m]!)} %`).join(', ')}; los demás medios, sin descuento. Lo ya cobrado no cambia.`
-            : 'Listo: desde ahora no hay descuento por medio de pago.',
+            : 'Listo: desde ahora no hay descuento por medio de pago.') + deRedondeo,
       })
     } catch (e) {
       setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
@@ -584,8 +596,9 @@ function TarjetaDescuentoEfectivo() {
         El precio de lista cubre las cuotas; quien paga con un medio que tiene descuento lo tiene en todo el cobro. En
         la Caja se aplica solo al elegir el medio, y se ve el precio de lista, el descuento y el total a cobrar. El % de
         cada medio es el que viene y también el tope: quien cobra lo puede bajar en un cobro, o ponerlo en 0, o escribir
-        el total para redondear, y sacárselo a un producto del ticket; pasarlo, solo quien está al mando. Con pago mixto
-        va el más chico de los medios, y si un medio no tiene, no hay descuento. Vacío o 0: sin descuento.
+        el total para redondear, y sacárselo a un producto del ticket; pasarlo, solo quien está al mando. Con pago mixto,
+        cada parte lleva el % de su medio, y un medio sin descuento paga su parte a precio de lista. Vacío o 0: sin
+        descuento.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>
         {TODOS_LOS_MEDIOS.map((m) => (
@@ -603,6 +616,22 @@ function TarjetaDescuentoEfectivo() {
             />
           </div>
         ))}
+      </div>
+      <div className="campo" style={{ maxWidth: 260 }}>
+        <label htmlFor="descuento-redondeo">Redondeo permitido ($)</label>
+        <CampoPlata
+          id="descuento-redondeo"
+          value={valorRedondeo}
+          placeholder="sin redondeo"
+          onChange={(texto) => {
+            setTextoRedondeo(texto)
+            setEstado(null)
+          }}
+        />
+        <div className="item-sub">
+          Cuánto por debajo de lo que da con los % puede cobrar quien no está al mando, al escribir «O el total a
+          cobrar» (por ejemplo, para que el vuelto sea redondo). Vacío: nada.
+        </div>
       </div>
       {estado && <div className={estado.ok ? 'aviso aviso-ok' : 'aviso aviso-error'}>{estado.texto}</div>}
       <button className="boton-principal" style={{ width: '100%' }} disabled={!cambio} onClick={() => void guardar()}>
