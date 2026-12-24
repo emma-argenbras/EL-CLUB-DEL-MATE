@@ -1,5 +1,6 @@
 import { conMotivo, db, type Producto } from './db'
 import { costoDesactualizado, precioAtrasado } from '../lib/calculos'
+import type { Bolsa } from '../lib/bolsa'
 import { hoyISO, plata } from '../lib/formato'
 
 /**
@@ -120,8 +121,8 @@ export interface PrecioParaPoner {
  */
 export function preciosParaPoner(
   filas: EnPlanilla[],
-  /** El costo de la bolsa de regalo: el precio que pide la suma sin margen (COD-001). */
-  bolsa = 0,
+  /** La bolsa de regalo: el precio que pide la suma sin margen, si el producto la lleva (COD-001, COD-069). */
+  bolsa: Bolsa = 0,
 ): PrecioParaPoner[] {
   const lista: PrecioParaPoner[] = []
   for (const { producto, estado } of filas) {

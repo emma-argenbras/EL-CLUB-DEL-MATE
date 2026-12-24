@@ -12,6 +12,9 @@ import { descuentoDeLaConfiguracion, mediosConDescuento, NOMBRE_DEL_MEDIO, texto
 export const ETIQUETA_CAMPO: Record<string, string> = {
   porMedio: 'descuento de cada medio',
   redondeo: 'redondeo permitido',
+  // La bolsa de regalo (COD-069).
+  sinBolsaDebajoDe: 'sin bolsa los productos de menos de',
+  llevaBolsa: 'lleva bolsa de regalo',
   descripcion: 'nombre',
   precioCompra: 'costo',
   fechaCompra: 'fecha del costo',
@@ -52,6 +55,7 @@ export const ETIQUETA_CAMPO: Record<string, string> = {
 const CAMPOS_DE_PLATA = new Set([
   // El redondeo permitido del descuento (COD-068).
   'redondeo',
+  'sinBolsaDebajoDe',
   'precioCompra',
   'precioVenta',
   'precioLiquidacion',
@@ -79,6 +83,8 @@ export function comoSeLee(
 ): string {
   // Sin nada, un pago de sueldo es sueldo (COD-061).
   if (campo === 'tipoSueldo') return nombreDelTipoDePago(typeof valor === 'string' ? valor : null)
+  // Sin elegir, la bolsa va según el monto de Ajustes (COD-069).
+  if (campo === 'llevaBolsa') return valor === 'si' ? 'sí' : valor === 'no' ? 'no' : 'según el monto'
   if (valor === null || valor === undefined || valor === '') return '—'
   if (campo === 'persona' && typeof valor === 'string') return nombres?.get(valor) ?? valor
   if (campo === 'periodoSueldo' && typeof valor === 'string') return mesLindo(valor)

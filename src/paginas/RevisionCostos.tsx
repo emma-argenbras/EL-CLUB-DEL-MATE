@@ -19,7 +19,8 @@ import {
 } from '../db/revisarCostos'
 import { useSinGuardar } from '../lib/sinGuardar'
 import CampoPlata from '../componentes/CampoPlata'
-import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
+import { useBolsa } from '../lib/useBolsa'
+import { bolsaDe } from '../lib/bolsa'
 
 /** Lo que paso con cada renglon despues de guardar. */
 type Estado = { tipo: 'guardado'; texto: string } | { tipo: 'error'; texto: string }
@@ -44,7 +45,7 @@ export const MOTIVO_REMARCAR_PLANILLA = 'Remarcado desde la planilla del proveed
 export default function RevisionCostos() {
   const [params, setParams] = useSearchParams()
   // La bolsa de regalo cuenta en el margen y en el precio que pide (COD-001).
-  const bolsa = useCostoDeBolsa()
+  const bolsa = useBolsa()
   // El proveedor y la vista viven en la direccion: se puede llegar
   // directo desde la ficha del proveedor, y recargar no los pierde.
   const proveedorId = params.get('proveedor') ?? ''
@@ -351,7 +352,7 @@ export default function RevisionCostos() {
             // no después.
             const margenNuevo =
               escrito !== null && escrito > 0 && p.precioVenta
-                ? margenPorcentual(p.precioVenta, escrito + bolsa)
+                ? margenPorcentual(p.precioVenta, escrito + bolsaDe(p, bolsa))
                 : null
             // Sin nada escrito, un costo que ya está se puede confirmar
             // tal cual: muchas veces el proveedor cobra lo mismo y solo

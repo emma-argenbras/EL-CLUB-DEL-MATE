@@ -20,6 +20,15 @@ import { esRecargo } from '../db/db'
  * - Por eso las compras de bolsas (categoría BOLSAS DE REGALO) no restan
  *   otra vez en el resultado: ya restó cada bolsa al venderse.
  *
+ * Qué productos la llevan (24/12, COD-069, decisión de Emmanuel: los muy
+ * baratos van sin bolsa). En Ajustes, «No llevan bolsa los productos de
+ * menos de $…» (`sinBolsaDebajoDe`, contra el precio de lista de hoy), y en
+ * la ficha de cada producto, «Lleva bolsa de regalo» (`llevaBolsa`): según
+ * el monto (de entrada), sí o no, para las excepciones. El que no la lleva
+ * cuenta 0 de bolsa en todo: lo que guarda la venta, el precio sugerido, el
+ * aviso de bajo costo y el margen. Lo ya vendido no cambia: cada venta
+ * guardó la suya.
+ *
  * Ningún monto va en el código: el costo lo carga quien está al mando.
  */
 
@@ -35,14 +44,86 @@ export function costoDeLaBolsa(config: Pick<Configuracion, 'costoPorArticulo'> |
   return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0
 }
 
+/** Lo de Ajustes: el costo de la bolsa y desde qué precio la llevan los productos. */
+export interface ReglaDeBolsa {
+  costo: number
+  /** Los productos de lista por debajo de esto no la llevan; 0 = todos la llevan. */
+  sinBolsaDebajoDe: number
+}
+
+/**
+ * La bolsa: lo de Ajustes, o solo el costo (como antes del 24/12, cuando
+ * todos los productos la llevaban).
+ */
+export type Bolsa = number | ReglaDeBolsa
+
+/** Lo de Ajustes; sin cargar, costo 0 y todos la llevan. */
+export function reglaDeLaBolsa(config: Pick<Configuracion, 'costoPorArticulo' | 'sinBolsaDebajoDe'> | null | undefined): ReglaDeBolsa {
+  const debajo = config?.sinBolsaDebajoDe
+  return {
+    costo: costoDeLaBolsa(config),
+    sinBolsaDebajoDe: typeof debajo === 'number' && Number.isFinite(debajo) && debajo > 0 ? debajo : 0,
+  }
+}
+
+/** Lo que dice la ficha: «según el monto» (de entrada), «sí» o «no». */
+export type LlevaBolsa = 'si' | 'no'
+
+/** Lo de un producto que decide si lleva la bolsa. */
+export type ProductoDeBolsa = { precioVenta?: number | null; llevaBolsa?: LlevaBolsa | null }
+
+/** Si el producto lleva la bolsa, y por qué. */
+export function llevaLaBolsa(
+  producto: ProductoDeBolsa | null | undefined,
+  bolsa: Bolsa,
+): { lleva: boolean; porque: 'ficha' | 'monto' | null } {
+  if (producto?.llevaBolsa === 'no') return { lleva: false, porque: 'ficha' }
+  if (producto?.llevaBolsa === 'si') return { lleva: true, porque: 'ficha' }
+  const debajo = typeof bolsa === 'number' ? 0 : bolsa.sinBolsaDebajoDe
+  const precio = producto?.precioVenta
+  if (debajo > 0 && typeof precio === 'number' && precio > 0 && precio < debajo) return { lleva: false, porque: 'monto' }
+  return { lleva: true, porque: debajo > 0 ? 'monto' : null }
+}
+
+/** El costo de la bolsa de ESE producto: el de Ajustes, o 0 si no la lleva. */
+export function bolsaDe(producto: ProductoDeBolsa | null | undefined, bolsa: Bolsa): number {
+  const costo = typeof bolsa === 'number' ? bolsa : bolsa.costo
+  if (!(costo > 0)) return 0
+  return llevaLaBolsa(producto, bolsa).lleva ? costo : 0
+}
+
+/**
+ * Cuántos productos no llevan la bolsa con esa regla (los archivados no
+ * cuentan): por el monto de Ajustes, y por lo elegido en su ficha.
+ */
+export function cuantosSinBolsa(
+  productos: (ProductoDeBolsa & { archivado?: boolean })[],
+  bolsa: ReglaDeBolsa,
+): { porMonto: number; porFicha: number; total: number } {
+  let porMonto = 0
+  let porFicha = 0
+  for (const p of productos) {
+    if (p.archivado) continue
+    const { lleva, porque } = llevaLaBolsa(p, bolsa)
+    if (lleva) continue
+    if (porque === 'ficha') porFicha++
+    else porMonto++
+  }
+  return { porMonto, porFicha, total: porMonto + porFicha }
+}
+
 /**
  * El costo de la bolsa que se guarda en un renglón nuevo de venta. El
- * recargo de tarjeta no lleva bolsa, y sin bolsa cargada el renglón queda
- * como siempre: sin el campo.
+ * recargo de tarjeta no lleva bolsa, ni un producto que no la lleva
+ * (COD-069); sin bolsa, el renglón queda como siempre: sin el campo.
  */
-export function conBolsa(codigo: string, bolsa: number): Pick<Venta, 'costoBolsa'> {
-  if (esRecargo({ codigo }) || !(bolsa > 0)) return {}
-  return { costoBolsa: bolsa }
+export function conBolsa(
+  producto: { codigo: string } & ProductoDeBolsa,
+  bolsa: Bolsa,
+): Pick<Venta, 'costoBolsa'> {
+  const suya = bolsaDe(producto, bolsa)
+  if (esRecargo({ codigo: producto.codigo }) || !(suya > 0)) return {}
+  return { costoBolsa: suya }
 }
 
 /**

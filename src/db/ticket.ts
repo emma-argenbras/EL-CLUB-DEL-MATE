@@ -3,8 +3,8 @@ import { borrarVenta } from './borrarVenta'
 import { moverVenta } from './moverVenta'
 import { plata } from '../lib/formato'
 import { planesDe, planPorId, recargoDe } from '../lib/tarjetas'
-import { conBolsa } from '../lib/bolsa'
-import { leerCostoDeBolsa } from './configuracion'
+import { conBolsa, type Bolsa } from '../lib/bolsa'
+import { leerBolsa } from './configuracion'
 import { cargarPlanesDeTarjeta } from './tarjetas'
 import { marcaDeLiquidacion } from '../lib/liquidacion'
 
@@ -156,8 +156,8 @@ export function armarTicket(
   pagos: PagoTicket[],
   hora: string,
   ids: { ticketId: string; renglones: string[]; recargos: string[] },
-  /** El costo de la bolsa de regalo de hoy: cada unidad lleva una (ver lib/bolsa.ts). */
-  bolsa = 0,
+  /** La bolsa de regalo de hoy: cada unidad de un producto que la lleva, una (ver lib/bolsa.ts). */
+  bolsa: Bolsa = 0,
 ): Venta[] {
   const pagosDeVenta = cobrosParaGuardar(pagos)
   const totales = renglones.map(totalDelRenglon)
@@ -178,7 +178,7 @@ export function armarTicket(
       precioUnitario: r.precioUnitario,
       ...(r.descuentoPct ? { precioSinDescuento: r.precioSinDescuento ?? null, descuentoPct: r.descuentoPct } : {}),
       costoUnitario: r.producto.precioCompra ?? null,
-      ...conBolsa(r.producto.codigo, bolsa),
+      ...conBolsa(r.producto, bolsa),
       // Si estaba en liquidacion, el renglon queda marcado (COD-012).
       ...marcaDeLiquidacion(r.producto, jornada.fecha),
       medioPago: medioPrincipal(suyas, pagos.at(0)?.medio ?? 'EFECTIVO'),
@@ -231,7 +231,7 @@ export async function registrarTicket(
     pagos,
     hora,
     { ticketId, renglones: renglones.map(() => nuevoId()), recargos: pagos.map(() => nuevoId()) },
-    await leerCostoDeBolsa(),
+    await leerBolsa(),
   )
   await guardarFilas(filas, renglones)
   return { ticketId, filas }
@@ -276,7 +276,7 @@ export async function registrarCobro(
     pagos,
     hora,
     { ticketId, renglones: renglones.map(() => nuevoId()), recargos: pagos.map(() => nuevoId()) },
-    await leerCostoDeBolsa(),
+    await leerBolsa(),
   )
   const sola = comoVentaSola(filas)
   await guardarFilas(sola ? [sola] : filas, renglones)

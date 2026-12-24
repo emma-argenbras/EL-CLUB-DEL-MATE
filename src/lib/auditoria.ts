@@ -20,6 +20,7 @@ import {
   sinStock,
   totalArqueo,
 } from './calculos'
+import type { Bolsa } from './bolsa'
 import { seEsperaCaja } from './feriados'
 import { fechaLinda, plata } from './formato'
 import { fantasmasDeLosProductos } from './proveedorDeProducto'
@@ -94,8 +95,8 @@ export interface DatosAuditoria {
   vencimientos?: Vencimiento[]
   /** Los pedidos de insumos (06/11). Opcional, como la agenda. */
   pedidos?: PedidoInsumo[]
-  /** El costo de la bolsa de regalo (30/11, COD-001): entra en el precio que pide cada producto. */
-  bolsa?: number
+  /** La bolsa de regalo (30/11, COD-001): entra en el precio que pide cada producto que la lleva (COD-069). */
+  bolsa?: Bolsa
   estadoNube: 'sin-configurar' | 'desconectado' | 'conectando' | 'sincronizado' | 'error'
   errorNube: string | null
   /**
@@ -413,6 +414,7 @@ function auditarProductos(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
 
   // Contando la bolsa de regalo de cada artículo (COD-059).
   const bolsa = datos.bolsa ?? 0
+  const costoBolsa = typeof bolsa === 'number' ? bolsa : bolsa.costo
   const bajoCosto = visibles.filter((p) => precioBajoCosto(p, bolsa))
   if (bajoCosto.length > 0) {
     const perdida = bajoCosto.reduce((suma, p) => suma + perdidaPorUnidad(p, bolsa), 0)
@@ -421,7 +423,7 @@ function auditarProductos(datos: DatosAuditoria, hallazgos: Hallazgo[]): void {
       modulo: 'productos',
       nivel: 'critico',
       titulo: `${bajoCosto.length} ${plural(bajoCosto.length, 'producto se vende', 'productos se venden')} al costo o por debajo`,
-      detalle: `Cada unidad que sale pierde plata${bolsa > 0 ? `, contando la bolsa de regalo de ${plata(bolsa)}` : ''}: entre todos son ${plata(perdida)} de pérdida por unidad vendida. Pasa cuando el proveedor aumenta y el precio de venta queda sin actualizar, o con productos baratos que llevan bolsa.`,
+      detalle: `Cada unidad que sale pierde plata${costoBolsa > 0 ? `, contando la bolsa de regalo de ${plata(costoBolsa)} en los que la llevan` : ''}: entre todos son ${plata(perdida)} de pérdida por unidad vendida. Pasa cuando el proveedor aumenta y el precio de venta queda sin actualizar, o con productos baratos que llevan bolsa.`,
       comoSeResuelve: 'Abrí cada uno y poné el precio de venta que sugiere la app según su rentabilidad.',
       ruta: '/productos?bajoCosto=1',
       cantidad: bajoCosto.length,

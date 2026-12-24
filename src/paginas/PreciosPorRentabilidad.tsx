@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Producto } from '../db/db'
 import { aplicarPreciosPorRentabilidad } from '../db/preciosPorRentabilidad'
-import { leerCostoDeBolsa } from '../db/configuracion'
-import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
+import { leerBolsa } from '../db/configuracion'
+import { useBolsa } from '../lib/useBolsa'
 import { leerNumero, plata } from '../lib/formato'
 import {
   cambiosAAplicar,
@@ -30,7 +30,7 @@ export default function PreciosPorRentabilidad() {
   const puedeAplicar = esDueno(sesion.perfil) && !soloMira(sesion.perfil)
   const productos = useLiveQuery(() => db.productos.toArray(), [])
   const proveedores = useLiveQuery(() => db.proveedores.orderBy('nombre').toArray(), [])
-  const bolsa = useCostoDeBolsa()
+  const bolsa = useBolsa()
   const [porcentaje, setPorcentaje] = useState('')
   const [proveedorId, setProveedorId] = useState('')
   const [tambienBajar, setTambienBajar] = useState(false)
@@ -76,7 +76,7 @@ export default function PreciosPorRentabilidad() {
         codigos: elegidos.map((c) => c.codigo),
         rentabilidad,
         // La de este momento, no la de cuando se abrió la pantalla.
-        bolsa: await leerCostoDeBolsa(),
+        bolsa: await leerBolsa(),
         tambienBajar,
         motivo: motivoDePrecios(pct, elegidos.length),
       })

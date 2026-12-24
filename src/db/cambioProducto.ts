@@ -2,8 +2,8 @@ import { CODIGO_RECARGO, cobrosDe, conMotivo, db, moverStock, nuevoId, type Jorn
 import { hora24 } from '../lib/formato'
 import { borrarVenta } from './borrarVenta'
 import { detalleDelCobro } from '../lib/detalleDelTicket'
-import { conBolsa } from '../lib/bolsa'
-import { leerCostoDeBolsa } from './configuracion'
+import { conBolsa, type Bolsa } from '../lib/bolsa'
+import { leerBolsa } from './configuracion'
 import { marcaDeLiquidacion } from '../lib/liquidacion'
 
 /**
@@ -213,7 +213,7 @@ export function armarCambio(
    * El costo de la bolsa de regalo de hoy (ver lib/bolsa.ts). Como el
    * costo, va con el signo de la cantidad: la bolsa del que vuelve resta.
    */
-  bolsa = 0,
+  bolsa: Bolsa = 0,
 ): Venta[] {
   const diferencia = diferenciaCambio(vuelve, lleva)
   const medio: MedioPago = diferencia === 0 ? 'EFECTIVO' : medioPago
@@ -231,7 +231,7 @@ export function armarCambio(
     // que vuelve es una aproximacion --no se sabe a que costo se habia
     // vendido--, y es la misma que usa el stock al reponerlo.
     costoUnitario: lado.producto.precioCompra ?? null,
-    ...conBolsa(lado.producto.codigo, bolsa),
+    ...conBolsa(lado.producto, bolsa),
     // Lo que se lleva, si estaba en liquidacion, queda marcado (COD-012).
     ...(cual === 'lleva' ? marcaDeLiquidacion(lado.producto, jornada.fecha) : {}),
     medioPago: medio,
@@ -259,7 +259,7 @@ export async function registrarCambio(
   if (problema) throw new Error(problema)
 
   const ids = { cambioId: nuevoId(), vuelve: nuevoId(), lleva: nuevoId() }
-  const renglones = armarCambio(jornada, vuelve, lleva, medioPago, hora, ids, await leerCostoDeBolsa())
+  const renglones = armarCambio(jornada, vuelve, lleva, medioPago, hora, ids, await leerBolsa())
 
   await conMotivo(MOTIVO_CAMBIO, async () =>
     db.transaction('rw', db.ventas, db.productos, async () => {

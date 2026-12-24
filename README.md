@@ -4743,6 +4743,60 @@ No toca reglas: `configuracion` y `ventas` van por la regla general.
   la empleada, sin el % de cada cobro), la prueba falla. `descuento-por-medio.cjs` se cambió a
   la regla nueva, y `descuento-efectivo.cjs` y `descuento-por-cobro.cjs` siguen pasando.
 
+## Los productos baratos sin bolsa de regalo (24/12)
+
+Pedido de la Bandeja Code (COD-069). Emmanuel decidió el 24/12 que los productos muy baratos van
+sin bolsa, y que Sandra define cuáles. Hasta ahora la app sumaba el costo de la bolsa a todo
+artículo vendido, y el Panel avisaba como «bajo costo» a muchos productos baratos solo por la
+bolsa.
+
+**Qué productos la llevan** (`llevaLaBolsa` y `bolsaDe` en `src/lib/bolsa.ts`):
+
+- En Ajustes → «Bolsa de regalo», «No llevan bolsa los productos de menos de $…». Se guarda en
+  `configuracion/bolsa-de-regalo` como `sinBolsaDebajoDe`. Vacío: todos la llevan, como antes. Se
+  compara con el precio de lista de hoy: «de menos de», así que el que vale justo eso la lleva.
+- Antes de guardar, la tarjeta dice cuántos productos quedan sin bolsa (`cuantosSinBolsa`): por el
+  monto y por lo elegido en la ficha. Los archivados no cuentan.
+- En cada producto (Editar), «Lleva bolsa de regalo»: «Según el monto de Ajustes» (de entrada),
+  «Sí» o «No». Se guarda en el producto como `llevaBolsa` ('si', 'no' o null), y manda sobre el
+  monto. Lo elige quien está al mando: a una empleada no se le muestra. El servidor no lo
+  restringe; para eso habría que tocar las reglas.
+- Cambiar el monto no mueve el «Rige desde» del costo. Los dos campos quedan en el historial.
+
+**El que no la lleva cuenta 0 de bolsa en todo:**
+
+- lo que guarda cada venta nueva (`costoBolsa`), en la venta suelta, el ticket y el cambio de
+  producto;
+- el precio sugerido (también en el ingreso de mercadería, la revisión de costos y los precios por
+  rentabilidad) y el precio atrasado;
+- el aviso de bajo costo del Panel y el filtro de Productos (el texto dice «contando la bolsa de
+  $ … en los que la llevan»);
+- el margen real de la ficha y del formulario, que dicen si el producto no lleva bolsa y por qué.
+
+Lo ya vendido no cambia: cada venta guardó su bolsa. Las funciones que recibían el costo de la
+bolsa ahora reciben la regla (`Bolsa`: el costo solo, como antes, o `ReglaDeBolsa` con el monto), y
+la resuelven con el producto. No toca reglas: `configuracion` va por la regla general y
+`productos` no restringe campos. Ningún monto queda en el código.
+
+**Probado.**
+
+- Pruebas nuevas en `src/lib/bolsaPorProducto.test.ts`, con números inventados: el monto y su
+  borde, la ficha en los dos sentidos, sin precio, sin costo, el conteo de Ajustes, la venta, el
+  ticket, el cambio, el bajo costo, la pérdida, el sugerido, el atrasado, el Panel, el ingreso de
+  mercadería, la revisión de costos, los precios por rentabilidad, lo guardado en Ajustes y el
+  historial. Rotas a propósito de 23 maneras, 22 en rojo. La que no: sacar el «sin costo, 0» de
+  `bolsaDe`, que da lo mismo porque con costo 0 la bolsa ya es 0.
+- En el navegador contra los emuladores (`pruebas/e2e/bolsa-por-producto.cjs`):
+  - el barato sale como bajo costo;
+  - Sandra escribe el monto en Ajustes y ve cuántos quedan sin bolsa;
+  - guarda, y el servidor lo tiene sin mover «Rige desde»;
+  - el barato deja de salir como bajo costo, y su ficha y su formulario dicen que no lleva bolsa;
+  - a uno caro le pone «No» y lo vuelve a «según el monto», y el servidor lo guarda;
+  - Gabi vende en un ticket y en el celular, y solo el que la lleva guarda su bolsa.
+
+  Rota a propósito (sin guardar el monto, y la venta con la bolsa siempre), la prueba falla; con
+  solo lo de la venta, también.
+
 ## Las tarjetas y sus planes, editables, y «Tarjetas a cobrar» (30/11)
 
 Pedido de Emmanuel (Bandeja Code, COD-007), después de las cuentas (COD-008). Los planes de
@@ -4853,7 +4907,8 @@ otro con Consumax en 3 pagos y su recargo, en la compu y en el celular.
 
 Lo decidieron los dueños el 24/11 (Bandeja Code, COD-001): cada artículo vendido lleva una bolsa
 de regalo, y esa bolsa también cuesta. Emmanuel eligió el 28/11 la **opción B, la bolsa sin
-margen**.
+margen**. **Desde el 24/12** (COD-069) los productos baratos pueden ir sin bolsa: ver «Los
+productos baratos sin bolsa de regalo».
 
 - **Dónde se pone:** Ajustes → «Bolsa de regalo» (Ajustes lo ve solo quien está al mando). Un
   solo valor para todo el local, con el día desde el que rige. Vive en una tabla nueva,
@@ -5886,6 +5941,11 @@ sigue.
       está al mando, en Ajustes → «Descuento por medio de pago». Vacío, nadie que no esté al
       mando puede cobrar menos de lo que dan los %. Después, probar un ticket con efectivo y
       transferencia y mirar que el detalle de cada medio diga lo que corresponde.
+- [ ] **Elegir qué productos van sin bolsa** (COD-069, con la versión publicada): Sandra, en
+      Ajustes → «Bolsa de regalo», escribe el monto de «No llevan bolsa los productos de menos
+      de» (la tarjeta dice cuántos quedan sin bolsa antes de guardar), y marca en cada producto
+      las excepciones. Después, mirar que el Panel ya no avise como «bajo costo» a los que
+      quedaron sin bolsa.
 - [ ] **Contar y limpiar los campos sueltos con punto del servidor** (COD-066). Contarlos es
       de solo lectura: `scripts/campos-con-punto.js`, en la consola, con el usuario dueño.
       Limpiarlos escribe en muchos documentos y espera el OK de Emmanuel. Donde el valor suelto

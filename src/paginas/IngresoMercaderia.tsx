@@ -28,7 +28,7 @@ import { estaAlMando } from '../sync/permisos'
 import { useSesion } from '../sync/useSesion'
 import BuscadorProducto from '../componentes/BuscadorProducto'
 import CampoPlata from '../componentes/CampoPlata'
-import { leerCostoDeBolsa } from '../db/configuracion'
+import { leerBolsa } from '../db/configuracion'
 import { corregirIngreso } from '../db/corregirIngreso'
 import {
   diferenciasDelIngreso,
@@ -345,7 +345,7 @@ export default function IngresoMercaderia() {
     }
     setGuardando(true)
     try {
-      const { subieron } = cambiosDeCosto(validos, porUnidad, await leerCostoDeBolsa(), fecha)
+      const { subieron } = cambiosDeCosto(validos, porUnidad, await leerBolsa(), fecha)
       const { costos, sinStock } = await registrarIngreso({
         proveedor: { id: proveedor.id, nombre: proveedor.nombre },
         fecha,

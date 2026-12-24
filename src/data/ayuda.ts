@@ -747,16 +747,25 @@ export const AYUDA: EntradaAyuda[] = [
     categoria: 'Productos',
     pregunta: '¿Por qué el precio sugerido incluye la bolsa de regalo?',
     respuesta:
-      'Cada artículo que se vende lleva una bolsa de regalo, y esa bolsa también cuesta. Su costo es uno solo para todo el local y lo pone quien está al mando en Ajustes → «Bolsa de regalo». Va aparte del costo del proveedor: no lo cambian la planilla del proveedor, el ingreso de mercadería ni los aumentos.\n\nEl precio sugerido es el costo con su rentabilidad, más la bolsa: a la bolsa no se le gana, el precio sube justo lo que cuesta. El aviso de precio atrasado se mide contra ese mismo precio, y el margen de un producto ya descuenta la bolsa.\n\nCada venta guarda lo que costaba la bolsa ese día, y en el margen y el resultado del mes cuenta como costo de esa venta. Si se cambia el costo de la bolsa, rige para las ventas que vienen: las de antes no cambian. El recargo de tarjeta no lleva bolsa.',
-    palabrasClave: ['bolsa', 'bolsa de regalo', 'packaging', 'precio sugerido', 'margen', 'costo de la bolsa', 'precio atrasado'],
+      'Cada artículo que se vende lleva una bolsa de regalo, y esa bolsa también cuesta. Su costo es uno solo para todo el local y lo pone quien está al mando en Ajustes → «Bolsa de regalo». Va aparte del costo del proveedor: no lo cambian la planilla del proveedor, el ingreso de mercadería ni los aumentos.\n\nEl precio sugerido es el costo con su rentabilidad, más la bolsa: a la bolsa no se le gana, el precio sube justo lo que cuesta. El aviso de precio atrasado se mide contra ese mismo precio, y el margen de un producto ya descuenta la bolsa.\n\nCada venta guarda lo que costaba la bolsa ese día, y en el margen y el resultado del mes cuenta como costo de esa venta. Si se cambia el costo de la bolsa, rige para las ventas que vienen: las de antes no cambian. El recargo de tarjeta no lleva bolsa.\n\nLos productos muy baratos pueden ir sin bolsa (desde el 24/12): un producto que no la lleva cuenta 0 de bolsa en el precio sugerido, el margen, el aviso de bajo costo y sus ventas. En la ficha del producto dice si la lleva.',
+    palabrasClave: ['bolsa', 'bolsa de regalo', 'packaging', 'precio sugerido', 'margen', 'costo de la bolsa', 'precio atrasado', 'sin bolsa'],
     requiereSeccion: 'productos',
+  },
+  {
+    id: 'productos-sin-bolsa',
+    categoria: 'Productos',
+    pregunta: '¿Cómo hago para que los productos baratos no lleven bolsa de regalo?',
+    respuesta:
+      'En Ajustes → «Bolsa de regalo», en «No llevan bolsa los productos de menos de», escribí el monto: los productos con precio de lista por debajo de eso no la llevan. Antes de guardar, ahí mismo dice cuántos productos quedan sin bolsa. Vacío: todos la llevan, como antes.\n\nPara las excepciones, en cada producto (Editar) está «Lleva bolsa de regalo»: «Según el monto de Ajustes» (de entrada), «Sí» o «No». Lo elegido en el producto manda sobre el monto.\n\nUn producto que no lleva bolsa cuenta 0 de bolsa en todo: el precio sugerido, el margen real, el aviso de bajo costo y lo que guarda cada venta nueva. Lo ya vendido no cambia: cada venta guardó su bolsa. El monto se compara con el precio de lista de hoy: si un producto sube de precio y pasa el monto, empieza a llevarla. Todo queda en el historial.',
+    palabrasClave: ['bolsa', 'sin bolsa', 'bolsa de regalo', 'productos baratos', 'no lleva bolsa', 'excepcion', 'bajo costo', 'margen'],
+    soloOwner: true,
   },
   {
     id: 'bajo-costo',
     categoria: 'Productos',
     pregunta: '¿Qué significa "BAJO COSTO" en rojo al lado de un producto?',
     respuesta:
-      'Que el precio de venta es igual o menor que el precio de compra más la bolsa de regalo que lleva cada artículo: cada vez que se vende ese producto, el local pierde plata. Pasa cuando el proveedor aumentó y el precio de venta quedó sin actualizar, o con productos baratos (vasos, pines, imanes) en los que la bolsa se come el margen. El aviso dice con qué bolsa se cuenta, y la ficha muestra el «Margen real» con la bolsa, en pesos y en %, de la misma cuenta.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en el mate 🧉 de arriba y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
+      'Que el precio de venta es igual o menor que el precio de compra más la bolsa de regalo, si el producto la lleva: cada vez que se vende ese producto, el local pierde plata. Pasa cuando el proveedor aumentó y el precio de venta quedó sin actualizar, o con productos baratos (vasos, pines, imanes) en los que la bolsa se come el margen (quien está al mando puede sacarles la bolsa en Ajustes → «Bolsa de regalo»). El aviso dice con qué bolsa se cuenta, y la ficha muestra el «Margen real» con la bolsa, en pesos y en %, de la misma cuenta.\n\nEs el aviso más urgente de la app, por eso aparece primero y en rojo en el mate 🧉 de arriba y, para quien está al mando, en los avisos de Productos (abajo del buscador, «Ver los avisos»). Tocando "Ver esos productos" quedan filtrados los que hay que corregir. Al abrir cada uno, el precio sugerido según la rentabilidad te da el valor al que debería estar.',
     palabrasClave: ['bajo costo', 'perdida', 'pierdo plata', 'margen negativo', 'vender a perdida', 'bolsa', 'productos baratos', 'margen real'],
   },
   {

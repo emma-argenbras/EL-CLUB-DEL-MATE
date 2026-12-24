@@ -10,7 +10,7 @@ import {
   cobrosDe,
   esRecargo,
 } from '../db/db'
-import { costoDeLaVenta, porQueNoResta, restaEnElResultado } from './bolsa'
+import { bolsaDe, costoDeLaVenta, porQueNoResta, restaEnElResultado, type Bolsa } from './bolsa'
 import { cuentaDelCobro } from './cuentaDelCobro'
 import { hoyISO } from './formato'
 import { precioDeLiquidacion } from './liquidacion'
@@ -49,11 +49,12 @@ export function redondearPrecio(monto: number): number {
 
 /**
  * Precio de venta sugerido segun el markup objetivo del producto, mas la
- * bolsa de regalo sin margen (30/11, COD-001, ver lib/bolsa.ts).
+ * bolsa de regalo sin margen (30/11, COD-001, ver lib/bolsa.ts), si el
+ * producto la lleva (COD-069).
  */
-export function precioSugerido(producto: Producto, bolsa = 0): number | null {
+export function precioSugerido(producto: Producto, bolsa: Bolsa = 0): number | null {
   if (!producto.precioCompra || !producto.rentabilidad) return null
-  return redondearPrecio(producto.precioCompra * (1 + producto.rentabilidad) + bolsa)
+  return redondearPrecio(producto.precioCompra * (1 + producto.rentabilidad) + bolsaDe(producto, bolsa))
 }
 
 /** Margen unitario en pesos: lo que deja el producto por unidad. */
@@ -428,8 +429,8 @@ export function precioDesactualizado(producto: Producto, mesesLimite = 12): bool
  */
 export function precioAtrasado(
   producto: Producto,
-  /** El costo de la bolsa de regalo: el sugerido la suma sin margen (ver lib/bolsa.ts). */
-  bolsa = 0,
+  /** La bolsa de regalo: el sugerido la suma sin margen, si el producto la lleva (ver lib/bolsa.ts). */
+  bolsa: Bolsa = 0,
   tolerancia = 0.05,
   hoy = hoyISO(),
 ): { actual: number; sugerido: number; falta: number } | null {
@@ -442,7 +443,7 @@ export function precioAtrasado(
   if (precioDeLiquidacion(producto, hoy) !== null) return null
   const { precioCompra: compra, rentabilidad: rent, precioVenta: venta } = producto
   if (!compra || !rent || !venta) return null
-  const sugerido = redondearPrecio(compra * (1 + rent) + bolsa)
+  const sugerido = redondearPrecio(compra * (1 + rent) + bolsaDe(producto, bolsa))
   // Una diferencia chica es redondeo o una decision de precio, no un
   // olvido: recien se avisa cuando se despego de verdad.
   if (venta >= sugerido * (1 - tolerancia)) return null
@@ -514,18 +515,19 @@ export function costoSospechoso(producto: Producto): CostoSospechoso | null {
  * Se vende al costo o por debajo, contando la bolsa de regalo que lleva
  * cada artículo (18/12, COD-059): desde el 28/11 la bolsa es parte del
  * costo de cada venta, así que un producto barato puede perder plata
- * aunque su precio pase el costo del proveedor.
+ * aunque su precio pase el costo del proveedor. Un producto que no lleva
+ * bolsa (24/12, COD-069) se mide sin ella.
  */
-export function precioBajoCosto(producto: Producto, bolsa = 0): boolean {
+export function precioBajoCosto(producto: Producto, bolsa: Bolsa = 0): boolean {
   if (producto.archivado) return false
   if (!producto.precioCompra || !producto.precioVenta) return false
-  return producto.precioVenta <= producto.precioCompra + bolsa
+  return producto.precioVenta <= producto.precioCompra + bolsaDe(producto, bolsa)
 }
 
-/** Lo que pierde cada unidad vendida, con la bolsa; 0 si no pierde. */
-export function perdidaPorUnidad(producto: Producto, bolsa = 0): number {
+/** Lo que pierde cada unidad vendida, con su bolsa; 0 si no pierde. */
+export function perdidaPorUnidad(producto: Producto, bolsa: Bolsa = 0): number {
   if (!precioBajoCosto(producto, bolsa)) return 0
-  return (producto.precioCompra ?? 0) + bolsa - (producto.precioVenta ?? 0)
+  return (producto.precioCompra ?? 0) + bolsaDe(producto, bolsa) - (producto.precioVenta ?? 0)
 }
 
 /**

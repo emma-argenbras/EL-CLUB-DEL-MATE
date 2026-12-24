@@ -14,7 +14,7 @@ import {
 import { haceCuanto, hoyISO, leerNumero, numero, porcentaje } from '../lib/formato'
 import { armarArchivoCatalogo, textoDeLaFecha } from '../lib/archivoCatalogo'
 import CampoPlata from '../componentes/CampoPlata'
-import { CATEGORIA_BOLSAS, costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
+import { CATEGORIA_BOLSAS, costoDeLaBolsa, cuantosSinBolsa, ID_BOLSA } from '../lib/bolsa'
 import { guardarCostoDeBolsa } from '../db/configuracion'
 import { useCuentas } from '../lib/useCuentas'
 import {
@@ -489,19 +489,31 @@ function TarjetaBolsa() {
   const actual = costoDeLaBolsa(config)
   const valor = texto ?? (actual > 0 ? String(actual) : '')
   const escrito = leerNumero(valor)
-  const cambio = texto !== null && (escrito ?? 0) !== actual
+  // Los productos baratos sin bolsa (24/12, COD-069).
+  const [textoDebajo, setTextoDebajo] = useState<string | null>(null)
+  const debajoGuardado = typeof config?.sinBolsaDebajoDe === 'number' && config.sinBolsaDebajoDe > 0 ? config.sinBolsaDebajoDe : 0
+  const valorDebajo = textoDebajo ?? (debajoGuardado ? String(debajoGuardado) : '')
+  const debajo = valorDebajo.trim() === '' ? 0 : leerNumero(valorDebajo)
+  const productos = useLiveQuery(() => db.productos.toArray(), [])
+  const sinBolsa = productos && debajo !== null ? cuantosSinBolsa(productos, { costo: escrito ?? 0, sinBolsaDebajoDe: debajo }) : null
+  const cambio =
+    (texto !== null && (escrito ?? 0) !== actual) || (textoDebajo !== null && debajo !== debajoGuardado)
 
   async function guardar() {
     if (escrito !== null && escrito < 0) return setEstado({ ok: false, texto: 'El costo no puede ser negativo.' })
+    if (debajo === null || debajo < 0) return setEstado({ ok: false, texto: 'El monto de los productos sin bolsa tiene que ser en pesos, 0 o más.' })
     try {
-      await guardarCostoDeBolsa(escrito, hoyISO())
+      await guardarCostoDeBolsa(escrito, hoyISO(), debajo)
       setTexto(null)
+      setTextoDebajo(null)
+      const deLosBaratos =
+        debajo > 0 ? ` Los productos de menos de ${plata(debajo)} no la llevan${sinBolsa ? ` (hoy, ${sinBolsa.porMonto})` : ''}.` : ''
       setEstado({
         ok: true,
         texto:
-          escrito && escrito > 0
+          (escrito && escrito > 0
             ? `Listo: cada artículo vendido desde ahora cuenta ${plata(escrito)} de bolsa. Las ventas de antes no cambian.`
-            : 'Listo: desde ahora las ventas no cuentan bolsa.',
+            : 'Listo: desde ahora las ventas no cuentan bolsa.') + (escrito && escrito > 0 ? deLosBaratos : ''),
       })
     } catch (e) {
       setEstado({ ok: false, texto: e instanceof Error ? e.message : String(e) })
@@ -515,7 +527,8 @@ function TarjetaBolsa() {
         Lo que cuesta la bolsa que lleva cada artículo vendido. Se suma al precio sugerido sin rentabilidad encima, el
         precio atrasado se mide contra eso, y en el margen y el resultado cuenta como costo de cada venta. Va aparte del
         costo del proveedor: no la tocan la planilla ni los aumentos. Las compras de bolsas van en Gastos con la categoría
-        «{CATEGORIA_BOLSAS}», que no resta en el resultado.
+        «{CATEGORIA_BOLSAS}», que no resta en el resultado. Un producto que no lleva bolsa (los más baratos, o los elegidos
+        en su ficha) cuenta 0 en todo eso.
       </p>
       <div className="campo">
         <label htmlFor="bolsa-costo">Costo por artículo</label>
@@ -523,6 +536,30 @@ function TarjetaBolsa() {
             setTexto(t)
             setEstado(null)
           }} placeholder="0" />
+      </div>
+      <div className="campo">
+        <label htmlFor="bolsa-sin-debajo">No llevan bolsa los productos de menos de</label>
+        <CampoPlata
+          id="bolsa-sin-debajo"
+          value={valorDebajo}
+          placeholder="todos la llevan"
+          onChange={(t) => {
+            setTextoDebajo(t)
+            setEstado(null)
+          }}
+        />
+        <div className="item-sub" aria-label="Productos sin bolsa">
+          Contra el precio de lista de hoy. Vacío: todos la llevan. Para las excepciones, en cada producto está «Lleva
+          bolsa de regalo».
+          {sinBolsa && sinBolsa.total > 0 && (
+            <>
+              {' '}
+              {debajo && debajo > 0 ? `Con ${plata(debajo)}, ` : 'Hoy '}
+              {sinBolsa.total === 1 ? 'queda 1 producto' : `quedan ${sinBolsa.total} productos`} sin bolsa
+              {sinBolsa.porFicha > 0 ? ` (${sinBolsa.porMonto} por el monto y ${sinBolsa.porFicha} elegidos en su ficha)` : ''}.
+            </>
+          )}
+        </div>
       </div>
       {config?.desde && actual > 0 && !cambio && (
         <p className="silencio">Rige desde el {fechaLinda(config.desde)}.</p>

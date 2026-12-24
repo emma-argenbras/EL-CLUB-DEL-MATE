@@ -1,5 +1,6 @@
 import type { Producto } from '../db/db'
 import { costoDesactualizado, precioSugerido } from './calculos'
+import type { Bolsa } from './bolsa'
 import { plata } from './formato'
 
 /**
@@ -53,7 +54,7 @@ export function rentabilidadDelCampo(porcentaje: number | null | undefined): num
 }
 
 /** Lo que pasaría con cada producto elegido, antes de tocar nada. */
-export function planDePrecios(productos: Producto[], rentabilidad: number, bolsa = 0): PlanDePrecios {
+export function planDePrecios(productos: Producto[], rentabilidad: number, bolsa: Bolsa = 0): PlanDePrecios {
   const plan: PlanDePrecios = {
     suben: [],
     bajarian: [],
