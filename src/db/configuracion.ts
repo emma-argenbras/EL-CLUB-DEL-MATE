@@ -46,7 +46,15 @@ export async function leerDescuentoEfectivo(): Promise<DescuentoPorMedio> {
  * justo ese. Los otros, en ese aparato, van sin descuento hasta que se
  * actualice.
  */
-export async function guardarDescuentoPorMedio(porMedio: Partial<Record<MedioPago, number | null>>): Promise<void> {
+export async function guardarDescuentoPorMedio(
+  porMedio: Partial<Record<MedioPago, number | null>>,
+  /** El redondeo permitido, en pesos (COD-068); undefined: no se toca. 0 o null: sin redondeo. */
+  redondeo?: number | null,
+): Promise<void> {
+  if (redondeo != null && (!Number.isFinite(redondeo) || redondeo < 0)) {
+    throw new Error('El redondeo permitido tiene que ser un monto en pesos, 0 o más.')
+  }
+  const conRedondeo = redondeo === undefined ? {} : { redondeo: redondeo ? redondeo : null }
   const limpio: Partial<Record<MedioPago, number | null>> = {}
   for (const m of MEDIOS_PAGO) {
     const p = porMedio[m]
@@ -67,14 +75,15 @@ export async function guardarDescuentoPorMedio(porMedio: Partial<Record<MedioPag
   await db.transaction('rw', db.configuracion, async () => {
     const actual = await db.configuracion.get(ID_DESCUENTO_EFECTIVO)
     if (!actual) {
-      await db.configuracion.add({ id: ID_DESCUENTO_EFECTIVO, porMedio: limpio, porcentaje, medios })
+      await db.configuracion.add({ id: ID_DESCUENTO_EFECTIVO, porMedio: limpio, porcentaje, medios, ...conRedondeo })
       return
     }
     const igual =
       JSON.stringify(actual.porMedio ?? null) === JSON.stringify(limpio) &&
       (actual.porcentaje ?? null) === porcentaje &&
-      JSON.stringify(actual.medios ?? []) === JSON.stringify(medios)
+      JSON.stringify(actual.medios ?? []) === JSON.stringify(medios) &&
+      (redondeo === undefined || (actual.redondeo ?? null) === conRedondeo.redondeo)
     if (igual) return
-    await db.configuracion.update(ID_DESCUENTO_EFECTIVO, { porMedio: limpio, porcentaje, medios })
+    await db.configuracion.update(ID_DESCUENTO_EFECTIVO, { porMedio: limpio, porcentaje, medios, ...conRedondeo })
   })
 }

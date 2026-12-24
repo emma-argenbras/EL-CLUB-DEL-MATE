@@ -4516,6 +4516,8 @@ efectivo y otro para débito y transferencia, y la app tenía un solo % para los
 - **Pago mixto:** si todos los medios del cobro tienen descuento, va el más chico, sobre todo el
   cobro, y la pantalla lo dice. Si uno no tiene, no hay descuento, como antes. No se reparte por
   medio porque el total cambiaría según cuánto se pone en cada uno, y es fácil cobrar mal.
+  **Cambió el 24/12** (COD-068): cada parte con el % de su medio. Ver «Pago mixto: cada parte con
+  el % de su medio».
 - **El nombre en pantalla** dice el medio: «Descuento efectivo», «Descuento débito»; con varios,
   «Descuento por medio de pago».
 - **Reportes:** «Descuento por medio de pago», con lo descontado de cada medio (`descontadoEn`). Un
@@ -4773,6 +4775,82 @@ todavía no pregunta la cuenta, y con un plan de tarjeta sin cuenta.
   - en la de Ajustes aparece un QR de antes del 9/12, marcado, y el aviso lo cuenta;
   - en el celular no se corre de costado;
   - la empleada no entra.
+
+## Pago mixto: cada parte con el % de su medio, y el redondeo permitido (24/12)
+
+Pedido de la Bandeja Code (COD-068, con el OK de Emmanuel). En la caja pasó un ticket pagado
+una parte en efectivo y otra por transferencia, con % distintos. La app ponía el % más chico
+sobre todo el cobro, y no había manera de cobrar justo lo que correspondía.
+
+**La regla nueva** (`repartoPorMedio` y `cobroConDescuento` en `src/lib/descuentoEfectivo.ts`):
+
+- Cada parte lleva el % de su medio. Lo que se paga con un medio cubre parte ÷ (1 − %) de
+  precio de lista. Con números inventados: con efectivo al 25 %, $ 30.000 cubren $ 40.000 de
+  lista.
+- La parte que se completa sola (la que dice «lo que falta»; si no hay, la última) es lo que
+  falta de lista con el % de su medio. Por eso «Poner lo que falta» da lo justo sin nada
+  nuevo: con transferencia al 15 %, los $ 10.000 que faltan son $ 8.500.
+- El total es la suma de las partes. Cada renglón guarda el precio de lista y el % que
+  resulta (1 − cobrado ÷ lista), el mismo para todos.
+- Un medio sin descuento (de entrada, crédito) paga su parte a precio de lista y no le saca el
+  descuento a los otros. Antes, con un medio sin descuento no había ninguno.
+- Un producto destildado «Con descuento» va a precio de lista. Si una parte alcanza para lo que
+  lleva descuento y sobra plata, lo que sobra lo paga peso por peso.
+- Con un solo medio, o con varios del mismo %, es como siempre.
+
+**En pantalla.** Abajo del total del ticket, «Con pago mixto, cada medio con su descuento»
+dice, de cada medio, lo que paga, cuánto de lista cubre y cuánto se le descontó. El campo del %
+dice «Viene lo que da cada medio con su %», con el % que resulta en total.
+
+- Un % escrito va sobre todo el cobro, igual para todos los medios. Más que el que resulta,
+  solo quien está al mando.
+- Un total escrito tiene que quedar entre lo que da cada medio y el precio de lista, salvo el
+  redondeo permitido.
+
+**El redondeo permitido.** En Ajustes → «Descuento por medio de pago» se agregó «Redondeo
+permitido ($)», que se guarda en `configuracion/descuento-efectivo` como `redondeo`. Vacío o 0
+es nada. Quien no está al mando puede escribir un total hasta esa plata por debajo de lo que dan
+los %, para que el vuelto sea redondo. Más abajo, solo quien está al mando, y la pantalla dice
+hasta dónde. Vale en el ticket, en la venta de un producto del celular y en un cambio (sobre la
+diferencia). El cambio queda en el historial como «redondeo permitido», en pesos.
+
+**Reportes.** Desde ahora, en un pago mixto con % distintos, cada cobro guarda el % de su medio
+(`descuentoPct` en `pagos`). «Descuento por medio de pago» reparte lo descontado del ticket
+entero según lo que descontó cada medio (lo pagado × % ÷ (100 − %)), y no según lo pagado. Los
+tickets de antes y los que llevan un % escrito a mano siguen como antes, según lo pagado.
+
+No toca reglas: `configuracion` y `ventas` van por la regla general.
+
+**Probado.**
+
+- Pruebas nuevas (`src/lib/pagoMixtoPorMedio.test.ts`) con números inventados:
+  - el caso de la caja;
+  - «Poner lo que falta»;
+  - mixto con crédito, en los dos órdenes;
+  - un producto sin descuento;
+  - una parte escrita de más;
+  - un % escrito;
+  - el redondeo adentro y afuera del permitido, para la empleada y para quien está al mando,
+    también con un solo medio y en un cambio;
+  - Ajustes y el historial;
+  - lo de Reportes.
+
+  Rotas a propósito de 24 maneras, 23 en rojo. La que no: tomar el % que falta como
+  «sin dato» en vez de 0, que da lo mismo porque un 0 no se guarda.
+- En el navegador contra los emuladores (`pruebas/e2e/pago-mixto-por-medio.cjs`):
+  - Sandra carga el redondeo y el servidor lo guarda;
+  - Gabi cobra efectivo más transferencia: la transferencia se completa con su %, y la
+    pantalla dice lo de cada medio;
+  - «Poner lo que falta» da lo mismo;
+  - Gabi no puede bajar más que el redondeo, y sí redondear adentro;
+  - registra, y lo guardado da justo, con el % de cada cobro;
+  - Reportes reparte con el % de cada medio;
+  - con crédito, el efectivo conserva su descuento;
+  - Sandra, al mando, baja más.
+
+  Rota a propósito de cuatro maneras (sin las partes, sin guardar el redondeo, sin el límite de
+  la empleada, sin el % de cada cobro), la prueba falla. `descuento-por-medio.cjs` se cambió a
+  la regla nueva, y `descuento-efectivo.cjs` y `descuento-por-cobro.cjs` siguen pasando.
 
 ## Leer el negocio pide perfil activo (16/12, en la rama)
 
@@ -5967,6 +6045,10 @@ sigue.
       Sandra, en Gastos → «Ver caja grande» → «Ver cobro por cobro, por cuenta». Antes, conviene
       cargar el titular de cada cuenta en Ajustes → «Cuentas del negocio» y revisar los cobros
       marcados «sin cuenta elegida»: van a la de Ajustes, y pudieron entrar en otra.
+- [ ] **Cargar el «Redondeo permitido»** (COD-068, con la versión del 24/12 publicada): quien
+      está al mando, en Ajustes → «Descuento por medio de pago». Vacío, nadie que no esté al
+      mando puede cobrar menos de lo que dan los %. Después, probar un ticket con efectivo y
+      transferencia y mirar que el detalle de cada medio diga lo que corresponde.
 - [ ] **Contar y limpiar los campos sueltos con punto del servidor** (COD-066). Contarlos es
       de solo lectura: `scripts/campos-con-punto.js`, en la consola, con el usuario dueño.
       Limpiarlos escribe en muchos documentos y espera el OK de Emmanuel. Donde el valor suelto

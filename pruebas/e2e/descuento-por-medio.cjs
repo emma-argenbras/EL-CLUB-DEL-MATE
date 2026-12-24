@@ -6,7 +6,7 @@
 // total; lo guardado lleva el % con decimales y da justo. En el celular,
 // Gabi (empleada) no puede bajar del tope con el total, y sí redondear
 // dentro; en efectivo trae el 20. Un cambio se redondea escribiendo la
-// diferencia. Con pago mixto va el más chico. Reportes dice lo descontado
+// diferencia. Con pago mixto, cada parte con el % de su medio (COD-068). Reportes dice lo descontado
 // por medio. Precios y porcentajes inventados.
 const { chromium } = require('playwright')
 const A = require('./ayudas.cjs')
@@ -71,14 +71,16 @@ const debe = (cond, que) => {
   const v1 = (await ventas())[0]
   debe(v1 && v1.total === 1850 && v1.precioUnitario === 1850 && v1.precioSinDescuento === 2000 && v1.descuentoPct === 7.5 && v1.medioPago === 'DEBITO', `guardado justo: ${JSON.stringify(v1 && [v1.total, v1.precioSinDescuento, v1.descuentoPct, v1.medioPago])}`)
 
-  // 3) Pago mixto efectivo y débito: va el más chico.
+  // 3) Pago mixto efectivo y débito: cada parte con el suyo (COD-068; hasta el 24/12 iba el más chico).
   await sumar(s, 'M2')
   await s.locator('input[id^="pago-monto-"]').first().click(); await s.locator('input[id^="pago-monto-"]').first().fill('1000'); await s.locator('.caja-cobro').click({ position: { x: 5, y: 5 } }); await s.waitForTimeout(200)
   await s.locator('button', { hasText: '+ Otro medio de pago' }).click(); await s.waitForTimeout(200)
   await s.locator('select[id^="pago-medio-"]').nth(1).selectOption('DEBITO'); await s.waitForTimeout(300)
-  const mixto = await A.texto(s.locator('.caja-cobro p.silencio', { hasText: 'pago mixto' }))
+  const mixto = (await A.texto(s.locator('.caja-cobro p.silencio', { hasText: 'pago mixto' }))).replace(/\u00a0/g, ' ')
   console.log('mixto:', await A.texto(totales), '·', mixto)
-  debe(mixto.includes('más chico') && mixto.includes('10 %'), 'con efectivo y débito va el 10')
+  // M2 de lista 3.000: 1.000 en efectivo cubren 1.250; lo que falta (1.750) con el 10 % de débito, 1.575.
+  debe(mixto.includes('efectivo 20 %: $ 1.000 cubre $ 1.250') && mixto.includes('débito 10 %: $ 1.575 cubre $ 1.750'), 'con efectivo y débito, cada uno con el suyo')
+  debe(/Total a cobrar[\s|]*\$\s?2\.575/.test(await A.texto(totales)), 'el total es la suma de las partes')
   await s.locator('.caja-cobro button.boton-principal').click()
   await esperar(s, async () => (await A.listar('ventas')).length >= 2)
 

@@ -45,6 +45,8 @@ export interface PagoTicket {
   planId?: string | null
   /** Con QR o transferencia: a qué cuenta entra (COD-025). Sin esto, la de Ajustes. */
   cuenta?: string | null
+  /** En un pago mixto con el % de cada medio: el de su medio (COD-068). */
+  descuentoPct?: number | null
 }
 
 export const MOTIVO_BORRAR_TICKET = 'Ticket borrado desde Caja'
@@ -131,17 +133,20 @@ export function cobrosParaGuardar(pagos: PagoTicket[]): PagoDeVenta[] {
       ...(plan && plan.cuenta ? { cuenta: plan.cuenta } : {}),
       // Con QR o transferencia, la cuenta que se eligió al cobrar (COD-025).
       ...(!plan && p.cuenta ? { cuenta: p.cuenta } : {}),
+      // En un pago mixto con el % de cada medio, el suyo (COD-068).
+      ...(typeof p.descuentoPct === 'number' ? { descuentoPct: p.descuentoPct } : {}),
     }
   })
 }
 
 /**
  * Si un renglon necesita sus `pagos`: pagado con mas de un medio, o con
- * algo que el medio solo no dice (la tarjeta, la cuenta). Si no, queda
- * como cualquier venta de antes, sin `pagos`.
+ * algo que el medio solo no dice (la tarjeta, la cuenta, el % de su medio
+ * en un pago mixto). Si no, queda como cualquier venta de antes, sin
+ * `pagos`.
  */
 export function necesitaPagos(suyas: PagoDeVenta[]): boolean {
-  return suyas.length > 1 || suyas.some((p) => p.tarjeta || p.cuenta)
+  return suyas.length > 1 || suyas.some((p) => p.tarjeta || p.cuenta || typeof p.descuentoPct === 'number')
 }
 
 /** Los renglones de venta del ticket, sin guardarlos. */
