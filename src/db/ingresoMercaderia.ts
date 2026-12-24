@@ -10,6 +10,7 @@ import {
   type Producto,
 } from './db'
 import { precioAtrasado, precioSugerido } from '../lib/calculos'
+import type { Bolsa } from '../lib/bolsa'
 import { hoyISO } from '../lib/formato'
 
 /**
@@ -179,8 +180,8 @@ export interface CambioDeCosto {
 export function cambiosDeCosto(
   renglones: RenglonIngreso[],
   porUnidad: number[],
-  /** El costo de la bolsa de regalo: el sugerido la suma sin margen (COD-001). */
-  bolsa = 0,
+  /** La bolsa de regalo: el sugerido la suma sin margen, si el producto la lleva (COD-001, COD-069). */
+  bolsa: Bolsa = 0,
   /**
    * La fecha del ingreso (COD-045): con ella, un producto que no cambia de
    * costo (ingreso anterior, o vino solo bonificado) no aparece. Sin ella,

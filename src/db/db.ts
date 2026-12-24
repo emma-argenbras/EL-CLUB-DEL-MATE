@@ -106,6 +106,11 @@ export interface Producto {
   precioLiquidacion?: number | null
   /** Hasta que dia vale (yyyy-mm-dd, inclusive). null: hasta que se saque. */
   liquidacionHasta?: string | null
+  /**
+   * Si lleva la bolsa de regalo (24/12, COD-069): 'si' o 'no' para las
+   * excepciones; sin esto, segun el monto de Ajustes (ver lib/bolsa.ts).
+   */
+  llevaBolsa?: 'si' | 'no' | null
   /** Un empleado pidio archivarlo; espera que un dueño lo autorice. */
   solicitudBorrado?: SolicitudBorrado | null
   creadoPor?: string | null
@@ -776,6 +781,11 @@ export interface Configuracion {
   id: string
   /** Lo que cuesta la bolsa de regalo que lleva cada artículo vendido. */
   costoPorArticulo?: number | null
+  /**
+   * Bolsa de regalo (24/12, COD-069): los productos de lista por debajo de
+   * esto no la llevan. Vacío: todos la llevan.
+   */
+  sinBolsaDebajoDe?: number | null
   /** Desde qué día rige (yyyy-mm-dd). */
   desde?: string | null
   /** Las cuentas del negocio (documento `cuentas`, COD-008, ver lib/cuentas.ts). */
@@ -1344,6 +1354,8 @@ class BaseECDM extends Dexie {
         // El precio de liquidacion y hasta cuando (7/12, COD-012).
         'precioLiquidacion',
         'liquidacionHasta',
+        // Si lleva la bolsa de regalo (24/12, COD-069).
+        'llevaBolsa',
       ],
       // turno entra porque un turno abierto en el horario equivocado se
       // puede corregir (cambiarTurno.ts), y eso cambia en que caja del
@@ -1425,7 +1437,7 @@ class BaseECDM extends Dexie {
       // El alta queda como 'creo'; lo que importa despues es quien lo paso
       // de estado.
       pedidos: ['que', 'cantidad', 'nota', 'estado'],
-      configuracion: ['costoPorArticulo', 'desde', 'lista', 'acreditaEn', 'planes', 'porMedio', 'porcentaje', 'medios', 'redondeo'],
+      configuracion: ['costoPorArticulo', 'sinBolsaDebajoDe', 'desde', 'lista', 'acreditaEn', 'planes', 'porMedio', 'porcentaje', 'medios', 'redondeo'],
     }
 
     /**

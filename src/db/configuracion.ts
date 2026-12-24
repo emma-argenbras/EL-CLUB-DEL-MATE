@@ -1,11 +1,11 @@
 import { db } from './db'
-import { costoDeLaBolsa, ID_BOLSA } from '../lib/bolsa'
+import { ID_BOLSA, reglaDeLaBolsa, type ReglaDeBolsa } from '../lib/bolsa'
 import { MEDIOS_PAGO, type MedioPago } from './db'
 import { descuentoDeLaConfiguracion, ID_DESCUENTO_EFECTIVO, NOMBRE_DEL_MEDIO, type DescuentoPorMedio } from '../lib/descuentoEfectivo'
 
-/** El costo de la bolsa de regalo que rige hoy; 0 si no está cargado. */
-export async function leerCostoDeBolsa(): Promise<number> {
-  return costoDeLaBolsa(await db.configuracion.get(ID_BOLSA))
+/** La bolsa de regalo que rige hoy: su costo (0 si no está cargado) y qué productos la llevan (COD-069). */
+export async function leerBolsa(): Promise<ReglaDeBolsa> {
+  return reglaDeLaBolsa(await db.configuracion.get(ID_BOLSA))
 }
 
 /**
@@ -13,18 +13,32 @@ export async function leerCostoDeBolsa(): Promise<number> {
  * mando, desde Ajustes. Queda en el historial con el de antes y el nuevo.
  * Rige para las ventas que se carguen desde ahora: las de antes guardaron
  * el suyo.
+ *
+ * `sinBolsaDebajoDe` (24/12, COD-069): los productos de lista por debajo de
+ * eso no la llevan; null o 0, todos la llevan. Sin decirlo, queda como
+ * estaba. «Rige desde» es del costo: cambia solo si cambia el costo.
  */
-export async function guardarCostoDeBolsa(monto: number | null, hoy: string): Promise<void> {
+export async function guardarCostoDeBolsa(monto: number | null, hoy: string, sinBolsaDebajoDe?: number | null): Promise<void> {
   if (monto !== null && (!Number.isFinite(monto) || monto < 0)) throw new Error('El costo de la bolsa tiene que ser un número, cero o más.')
+  if (sinBolsaDebajoDe != null && (!Number.isFinite(sinBolsaDebajoDe) || sinBolsaDebajoDe < 0)) {
+    throw new Error('El monto de los productos sin bolsa tiene que ser un número, cero o más.')
+  }
   const valor = monto
+  const debajo = sinBolsaDebajoDe === undefined ? undefined : sinBolsaDebajoDe ? sinBolsaDebajoDe : null
+  const conDebajo = debajo === undefined ? {} : { sinBolsaDebajoDe: debajo }
   await db.transaction('rw', db.configuracion, async () => {
     const actual = await db.configuracion.get(ID_BOLSA)
     if (!actual) {
-      await db.configuracion.add({ id: ID_BOLSA, costoPorArticulo: valor, desde: hoy })
+      await db.configuracion.add({ id: ID_BOLSA, costoPorArticulo: valor, desde: hoy, ...conDebajo })
       return
     }
-    if ((actual.costoPorArticulo ?? null) === valor) return
-    await db.configuracion.update(ID_BOLSA, { costoPorArticulo: valor, desde: hoy })
+    const cambiaCosto = (actual.costoPorArticulo ?? null) !== valor
+    const cambiaDebajo = debajo !== undefined && (actual.sinBolsaDebajoDe ?? null) !== debajo
+    if (!cambiaCosto && !cambiaDebajo) return
+    await db.configuracion.update(ID_BOLSA, {
+      ...(cambiaCosto ? { costoPorArticulo: valor, desde: hoy } : {}),
+      ...(cambiaDebajo ? conDebajo : {}),
+    })
   })
 }
 

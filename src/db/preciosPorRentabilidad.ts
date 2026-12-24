@@ -1,5 +1,6 @@
 import { conMotivo, db } from './db'
 import { costoDesactualizado, precioSugerido } from '../lib/calculos'
+import type { Bolsa } from '../lib/bolsa'
 import { hoyISO } from '../lib/formato'
 
 /**
@@ -13,7 +14,7 @@ import { hoyISO } from '../lib/formato'
 export async function aplicarPreciosPorRentabilidad(datos: {
   codigos: string[]
   rentabilidad: number
-  bolsa: number
+  bolsa: Bolsa
   tambienBajar: boolean
   motivo: string
 }): Promise<number> {
