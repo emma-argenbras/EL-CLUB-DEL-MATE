@@ -33,9 +33,9 @@ describe('el costo de la bolsa (COD-001)', () => {
   })
 
   it('cada renglón de venta guarda su bolsa; el recargo de tarjeta no, y sin bolsa cargada el renglón queda como siempre', () => {
-    expect(conBolsa('M1', BOLSA)).toEqual({ costoBolsa: BOLSA })
-    expect(conBolsa(CODIGO_RECARGO, BOLSA)).toEqual({})
-    expect(conBolsa('M1', 0)).toEqual({})
+    expect(conBolsa({ codigo: 'M1' }, BOLSA)).toEqual({ costoBolsa: BOLSA })
+    expect(conBolsa({ codigo: CODIGO_RECARGO }, BOLSA)).toEqual({})
+    expect(conBolsa({ codigo: 'M1' }, 0)).toEqual({})
   })
 
   it('lo que costó una venta es la mercadería más su bolsa, por unidad; sin costo no se sabe', () => {

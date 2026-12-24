@@ -104,7 +104,7 @@ import { horaDe, nombreTurno, preguntaAlAbrirTurno, turnoSegunHora } from '../li
 import { cambiarTurno, otroTurno as elOtroTurno } from '../db/cambiarTurno'
 import CampoPlata from '../componentes/CampoPlata'
 import { conBolsa } from '../lib/bolsa'
-import { leerCostoDeBolsa } from '../db/configuracion'
+import { leerBolsa } from '../db/configuracion'
 import { detalleDelTicket } from '../lib/detalleDelTicket'
 import { usePlanesDeTarjeta } from '../lib/usePlanesDeTarjeta'
 import { marcaDeLiquidacion, precioDeLiquidacion, precioParaElCampo } from '../lib/liquidacion'
@@ -797,7 +797,7 @@ function PanelVentas({
       return
     }
     const id = nuevoId()
-    const bolsa = await leerCostoDeBolsa()
+    const bolsa = await leerBolsa()
     const cuentaDelCobroNuevo = cuentaParaGuardar(medioPago, cuentaElegida, cuentas.acreditaEn)
     await db.transaction('rw', db.ventas, db.productos, async () => {
       await db.ventas.add({
@@ -814,7 +814,7 @@ function PanelVentas({
         // se mueve cuando mas adelante se actualice el precio de compra.
         costoUnitario: elegido.precioCompra ?? null,
         // Y lo que cuesta su bolsa de regalo hoy (ver lib/bolsa.ts).
-        ...conBolsa(elegido.codigo, bolsa),
+        ...conBolsa(elegido, bolsa),
         // Si estaba en liquidacion, la venta queda marcada (COD-012).
         ...marcaDeLiquidacion(elegido, jornada.fecha),
         medioPago,

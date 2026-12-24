@@ -16,7 +16,7 @@ import { seccionesVisibles } from '../sync/sesion'
 import { obtenerEstadoNube, suscribirseAEstadoNube } from '../sync/estado'
 import { useSesion } from '../sync/useSesion'
 import { soloMira, veLosNumeros } from '../sync/permisos'
-import { costoDeLaBolsa, ID_BOLSA } from './bolsa'
+import { ID_BOLSA, reglaDeLaBolsa } from './bolsa'
 
 /** Prefijo de la clave con que se guarda un hallazgo pospuesto. */
 const PREFIJO_POSPUESTO = 'pospuesto_'
@@ -122,7 +122,7 @@ async function leerParaLaAuditoria() {
     cuentaCorriente,
     vencimientos,
     pedidos,
-    bolsa: costoDeLaBolsa(configBolsa),
+    bolsa: reglaDeLaBolsa(configBolsa),
     ultimaSync: ultimaSync ? Number(ultimaSync.valor) : null,
     ventasPorJornada: agrupar(ventasDeTurnos, (v) => v.jornadaId),
     movimientosPorJornada: agrupar(movimientosDeTurnos, (m) => m.jornadaId),

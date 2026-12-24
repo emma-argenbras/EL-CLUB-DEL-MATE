@@ -57,8 +57,8 @@ import FichaProducto from '../componentes/FichaProducto'
 import { useEsCompu } from '../lib/useEsCompu'
 import { resumenDeAvisos, textoDelResumen } from '../lib/avisosProductos'
 import { rentabilidadDelPrecio } from '../lib/rentabilidadDelPrecio'
-import { costoConBolsa } from '../lib/bolsa'
-import { useCostoDeBolsa } from '../lib/useCostoDeBolsa'
+import { bolsaDe, costoConBolsa, llevaLaBolsa, type LlevaBolsa } from '../lib/bolsa'
+import { useBolsa } from '../lib/useBolsa'
 import CampoPlata from '../componentes/CampoPlata'
 import { liquidacionTerminada, precioDeLiquidacion, problemaDeLaLiquidacion } from '../lib/liquidacion'
 import PrecioConLiquidacion from '../componentes/PrecioConLiquidacion'
@@ -121,7 +121,7 @@ export default function Productos() {
   const sesion = useSesion()
   const esOwner = estaAlMando(sesion.perfil)
   // La bolsa de regalo entra en el sugerido, el margen y el precio atrasado (COD-001).
-  const bolsa = useCostoDeBolsa()
+  const bolsa = useBolsa()
   const [consulta, setConsulta] = useState('')
   const [editando, setEditando] = useState<Producto | null>(null)
   const [creando, setCreando] = useState(false)
@@ -465,7 +465,7 @@ export default function Productos() {
           >
             <strong>{bajoCosto}</strong>{' '}
             {bajoCosto === 1 ? 'producto se vende' : 'productos se venden'} al costo o por debajo
-            {bolsa > 0 ? `, contando la bolsa de ${plata(bolsa)}` : ''}: cada unidad que sale es plata perdida.
+            {bolsa.costo > 0 ? `, contando la bolsa de ${plata(bolsa.costo)} en los que la llevan` : ''}: cada unidad que sale es plata perdida.
           </Alerta>
 
           <Alerta
@@ -624,7 +624,7 @@ export default function Productos() {
                       ? 'stock sin llevar'
                       : `quedan ${p.stock}`}
                     {precioBajoCosto(p, bolsa) && (
-                      <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsa)}>
+                      <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsaDe(p, bolsa))}>
                         BAJO COSTO
                       </span>
                     )}
@@ -670,7 +670,7 @@ export default function Productos() {
           <ul className="lista">
             {resultados.map((p) => {
               const margen = p.precioVenta
-                ? margenPorcentual(p.precioVenta, costoConBolsa(p.precioCompra, bolsa))
+                ? margenPorcentual(p.precioVenta, costoConBolsa(p.precioCompra, bolsaDe(p, bolsa)))
                 : null
               return (
                 <li
@@ -713,7 +713,7 @@ export default function Productos() {
                     <div className="item-sub">
                       Margen {margen === null ? '—' : porcentaje(margen)}
                       {precioBajoCosto(p, bolsa) && (
-                        <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsa)}>
+                        <span className="chip chip-alerta" style={{ marginLeft: 6 }} title={bolsaEnElTitulo(bolsaDe(p, bolsa))}>
                           BAJO COSTO
                         </span>
                       )}
@@ -786,7 +786,7 @@ function FormularioProducto({
   const sesion = useSesion()
   const esOwner = estaAlMando(sesion.perfil)
   // La bolsa de regalo entra en el sugerido, el margen y el precio atrasado (COD-001).
-  const bolsa = useCostoDeBolsa()
+  const bolsa = useBolsa()
   const nuevo = !producto
   const [codigo, setCodigo] = useState(producto?.codigo ?? '')
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? '')
@@ -828,10 +828,12 @@ function FormularioProducto({
     producto?.precioLiquidacion != null ? String(producto.precioLiquidacion) : '',
   )
   const [liquidacionHasta, setLiquidacionHasta] = useState(producto?.liquidacionHasta ?? '')
+  // Si lleva la bolsa de regalo (COD-069): '' es «según el monto» de Ajustes.
+  const [llevaBolsa, setLlevaBolsa] = useState<LlevaBolsa | ''>(producto?.llevaBolsa ?? '')
   const [error, setError] = useState('')
   useCambiosSinGuardar(nuevo ? 'un producto nuevo' : `los cambios de ${producto?.codigo}`, [
     codigo, descripcion, proveedorId, nuevoProveedor, precioCompra, rentabilidad,
-    precioVenta, fechaCompra, stock, descontinuado, generico, precioLiquidacion, liquidacionHasta,
+    precioVenta, fechaCompra, stock, descontinuado, generico, precioLiquidacion, liquidacionHasta, llevaBolsa,
   ])
   const [mensaje, setMensaje] = useState('')
 
@@ -857,14 +859,18 @@ function FormularioProducto({
   const compraNum = leerNumero(precioCompra)
   const ventaNum = leerNumero(precioVenta)
   const rentNum = leerNumero(rentabilidad)
+  // La de este producto, con el precio escrito y lo elegido en la ficha (COD-069).
+  const conLoEscrito = { precioVenta: ventaNum, llevaBolsa: llevaBolsa || null }
+  const suBolsa = bolsaDe(conLoEscrito, bolsa)
+  const porQueSinBolsa = bolsa.costo > 0 && suBolsa === 0 ? llevaLaBolsa(conLoEscrito, bolsa).porque : null
 
   const sugerido = useMemo(() => {
     if (!compraNum || !rentNum) return null
     // La bolsa de regalo va sin margen: suma su costo y nada más (COD-001).
-    return redondearPrecio(compraNum * (1 + rentNum / 100) + bolsa)
-  }, [compraNum, rentNum, bolsa])
+    return redondearPrecio(compraNum * (1 + rentNum / 100) + suBolsa)
+  }, [compraNum, rentNum, suBolsa])
 
-  const margen = ventaNum && compraNum ? margenPorcentual(ventaNum, compraNum + bolsa) : null
+  const margen = ventaNum && compraNum ? margenPorcentual(ventaNum, compraNum + suBolsa) : null
 
   async function guardar() {
     const cod = codigo.trim().toUpperCase()
@@ -967,6 +973,8 @@ function FormularioProducto({
       // Lo mismo con la liquidacion: un producto que nunca la tuvo no viaja
       // con los campos en null.
       ...(liquidacion.precioLiquidacion != null || producto?.precioLiquidacion !== undefined ? liquidacion : {}),
+      // La bolsa (COD-069), lo mismo: solo si se eligió, o si ya estaba.
+      ...(llevaBolsa || producto?.llevaBolsa !== undefined ? { llevaBolsa: llevaBolsa || null } : {}),
     }
     await db.productos.put(registro)
     // Si el codigo fue de un producto que se borro (le cambiaron el
@@ -1149,7 +1157,7 @@ function FormularioProducto({
                 const escrito = precioAlEntrar !== null && precioVenta !== precioAlEntrar
                 setPrecioAlEntrar(null)
                 if (!escrito) return
-                const nueva = rentabilidadDelPrecio(leerNumero(precioVenta), leerNumero(precioCompra), bolsa)
+                const nueva = rentabilidadDelPrecio(leerNumero(precioVenta), leerNumero(precioCompra), suBolsa)
                 if (nueva === null || nueva === leerNumero(rentabilidad)) return
                 setRentabilidadAntes(rentabilidad)
                 setRentabilidad(String(nueva))
@@ -1169,7 +1177,7 @@ function FormularioProducto({
           <div className="fila">
             <span className="fila-etiqueta">
               Precio sugerido según rentabilidad
-              {bolsa > 0 && <span className="silencio"> (con {plata(bolsa)} de la bolsa de regalo)</span>}
+              {suBolsa > 0 && <span className="silencio"> (con {plata(suBolsa)} de la bolsa de regalo)</span>}
             </span>
             <span className="fila-valor">
               {plata(sugerido)}{' '}
@@ -1205,13 +1213,36 @@ function FormularioProducto({
           <div className="fila destacada" aria-label="Margen real">
             <span className="fila-etiqueta">
               Margen real
-              {bolsa > 0 && <span className="silencio"> (con {plata(bolsa)} de la bolsa de regalo)</span>}
+              {suBolsa > 0 && <span className="silencio"> (con {plata(suBolsa)} de la bolsa de regalo)</span>}
+              {porQueSinBolsa && <span className="silencio"> (sin bolsa de regalo)</span>}
             </span>
             {/* El monto y el % de la misma cuenta, con la bolsa (COD-059). */}
-            <span className={ventaNum - compraNum - bolsa > 0 ? 'fila-valor' : 'fila-valor negativo'}>
-              {plata(ventaNum - compraNum - bolsa)} · {porcentaje(margen)}
+            <span className={ventaNum - compraNum - suBolsa > 0 ? 'fila-valor' : 'fila-valor negativo'}>
+              {plata(ventaNum - compraNum - suBolsa)} · {porcentaje(margen)}
             </span>
           </div>
+        )}
+
+        {esOwner ? (
+          <div className="campo" style={{ marginTop: 10 }}>
+            <label htmlFor="p-lleva-bolsa">Lleva bolsa de regalo</label>
+            <select id="p-lleva-bolsa" value={llevaBolsa} onChange={(e) => setLlevaBolsa(e.target.value as LlevaBolsa | '')}>
+              <option value="">Según el monto de Ajustes</option>
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </select>
+            <div className="item-sub" aria-label="Bolsa de este producto">
+              {bolsa.costo === 0
+                ? 'Todavía no hay costo de bolsa cargado en Ajustes.'
+                : suBolsa > 0
+                  ? `Lleva la bolsa: suma ${plata(suBolsa)} al costo de cada venta.`
+                  : porQueSinBolsa === 'monto'
+                    ? `No lleva bolsa: su precio es de menos de ${plata(bolsa.sinBolsaDebajoDe)} (Ajustes → «Bolsa de regalo»).`
+                    : 'No lleva bolsa: así está elegido acá.'}
+            </div>
+          </div>
+        ) : (
+          porQueSinBolsa && <p className="silencio" style={{ marginTop: 8 }}>Este producto no lleva bolsa de regalo.</p>
         )}
 
         {producto?.fechaPrecioVenta && (

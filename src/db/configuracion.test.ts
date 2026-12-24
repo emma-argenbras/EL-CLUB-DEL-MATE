@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CODIGO_RECARGO, db, engancharAutor, historialAlDia, type Producto } from './db'
-import { guardarCostoDeBolsa, leerCostoDeBolsa } from './configuracion'
+import { guardarCostoDeBolsa, leerBolsa } from './configuracion'
 import { registrarCobro, registrarTicket } from './ticket'
 import { registrarCambio } from './cambioProducto'
 import { ID_BOLSA } from '../lib/bolsa'
@@ -23,9 +23,9 @@ beforeEach(async () => {
 
 describe('el costo de la bolsa en la base (30/11, COD-001)', () => {
   it('se guarda una vez, se cambia, y queda en el historial con el de antes y el nuevo', async () => {
-    expect(await leerCostoDeBolsa()).toBe(0)
+    expect((await leerBolsa()).costo).toBe(0)
     await guardarCostoDeBolsa(300, '2026-11-30')
-    expect(await leerCostoDeBolsa()).toBe(300)
+    expect((await leerBolsa()).costo).toBe(300)
     await guardarCostoDeBolsa(300, '2026-12-01') // lo mismo: no cambia nada
     expect((await db.configuracion.get(ID_BOLSA))?.desde).toBe('2026-11-30')
     await guardarCostoDeBolsa(350, '2026-12-02')
@@ -35,7 +35,7 @@ describe('el costo de la bolsa en la base (30/11, COD-001)', () => {
     expect(renglones.map((h) => [h.accion, h.campo, h.valorAnterior, h.valorNuevo])).toContainEqual(['edito', 'costoPorArticulo', 300, 350])
     await expect(guardarCostoDeBolsa(-1, '2026-12-02')).rejects.toThrow(/cero o más/)
     await guardarCostoDeBolsa(null, '2026-12-03')
-    expect(await leerCostoDeBolsa()).toBe(0)
+    expect((await leerBolsa()).costo).toBe(0)
   })
 
   it('cada venta guarda lo que costaba su bolsa ese día; el recargo no; las de antes no cambian', async () => {
